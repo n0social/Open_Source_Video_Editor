@@ -11,6 +11,8 @@ const PLACEHOLDER_ITEMS = [
 
 export type MediaBinPanelProps = {
   assets?: MediaAsset[];
+  selectedAssetId?: string | null;
+  onSelectAsset?: (assetId: string) => void;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
   onImport?: () => void;
@@ -20,6 +22,8 @@ export type MediaBinPanelProps = {
 
 export function MediaBinPanel({
   assets = [],
+  selectedAssetId = null,
+  onSelectAsset,
   searchQuery: controlledQuery,
   onSearchChange,
   onImport,
@@ -121,20 +125,35 @@ export function MediaBinPanel({
             {items.length === 0 && hasImportedAssets ? (
               <p className="media-bin__empty muted small">No media matches your search.</p>
             ) : (
-              items.map((item) => (
-                <div
-                  key={item.id}
-                  className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""}`}
-                  role="listitem"
-                >
-                  <div
-                    className={`media-card__thumb ${item.kind === "audio" ? "media-card__thumb--audio" : ""}`}
+              items.map((item) => {
+                const selectable = !showPlaceholders && !!onSelectAsset;
+                const selected = selectable && selectedAssetId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""} ${selected ? "media-card--selected" : ""}`}
+                    role="listitem"
+                    disabled={!selectable}
+                    aria-pressed={selectable ? selected : undefined}
+                    title={
+                      selectable
+                        ? `${item.name} — click to preview in program monitor`
+                        : item.name
+                    }
+                    onClick={() => {
+                      if (selectable) onSelectAsset(item.id);
+                    }}
                   >
-                    {item.kind === "audio" ? "♪" : ""}
-                  </div>
-                  <span className="media-card__label">{item.name}</span>
-                </div>
-              ))
+                    <div
+                      className={`media-card__thumb ${item.kind === "audio" ? "media-card__thumb--audio" : ""}`}
+                    >
+                      {item.kind === "audio" ? "♪" : ""}
+                    </div>
+                    <span className="media-card__label">{item.name}</span>
+                  </button>
+                );
+              })
             )}
           </div>
         </>

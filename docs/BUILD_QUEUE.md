@@ -23,6 +23,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **1a** **B-1.0-18** Import / Export dialogs + quality in UI (`cursor/v10-ship-gate-8a33`)
 - [x] **1a** **B-1.0-20** Mark V1.0 boxes in `FEATURES.md`
 - [x] **1b** **B-0-02** Linux `tauri build` smoke + optional release artifact (`cursor/v10-release-smoke-8a33`)
+- [x] **1c-gate** Timeline-edit gate: bin preview only; trim/inspector/timeline slice require timeline selection (`cursor/timeline-edit-gate-8a33`)
 - [ ] **1c** **Coordinator-Train-A** optional V1.0 integration tag / ship note
 
 ### Wave 2 — Train B (serialize editor-core)
