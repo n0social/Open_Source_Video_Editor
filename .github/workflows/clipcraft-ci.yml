@@ -41,7 +41,8 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
-            pkg-config
+            pkg-config \
+            ffmpeg
 
       - uses: actions/setup-node@v4
         with:
@@ -65,3 +66,7 @@ jobs:
       - name: cargo check
         working-directory: clipcraft/src-tauri
         run: cargo check --locked
+
+      - name: cargo test
+        working-directory: clipcraft/src-tauri
+        run: cargo test --locked
