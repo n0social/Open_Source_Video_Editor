@@ -53,27 +53,76 @@ The north star: *“Import → arrange → slice → export” in minutes*, not 
 - **Timeline:** Horizontal clips as blocks; selected clip uses accent border (blue family).
 - **Inspector:** Numeric trim in/out, split, delete, nudge order — no modal-heavy workflows for basics.
 
-### 2.3 Color palette — **owner input required**
+### 2.3 Color palette
 
-Implementation is **paused** until Sky confirms final tokens. The target aesthetic is **greyscale workspace + blue accents** (selection, primary buttons, playhead optional accent).
+Target aesthetic: **greyscale workspace + blue accents** (selection, primary buttons, focus rings). Resolve gives us depth and panel hierarchy; Premiere gives us a familiar **UI blue** for actions.
 
-Fill in this table (hex or OKLCH). Suggested roles are fixed; values are TBD.
+**Status:** Draft proposal below — Sky confirms (approve, tweak, or replace) before we lock CSS tokens in the app.
 
-| Token | Role | Resolve-ish feel | Premiere-ish feel | **Your value** |
-|-------|------|------------------|-------------------|----------------|
-| `bg-app` | Main window background | Deep charcoal | Neutral dark grey | _pending_ |
-| `bg-panel` | Side panels, timeline chrome | Slightly lifted panel | Flat panel grey | _pending_ |
-| `bg-monitor` | Letterbox area behind video | Near-black | Dark matte | _pending_ |
-| `border-subtle` | Dividers, track edges | Low-contrast line | Hairline grey | _pending_ |
-| `text-primary` | Labels, clip names | High contrast off-white | Soft white | _pending_ |
-| `text-muted` | Hints, secondary labels | Blue-grey muted | Mid grey | _pending_ |
-| `accent-blue` | Primary actions, selection ring | Cool blue highlight | Premiere-like blue | _pending_ |
-| `accent-blue-hover` | Button hover | Brighter blue | Slightly lighter | _pending_ |
-| `accent-blue-pressed` | Active press state | Deeper blue | Saturated | _pending_ |
-| `danger` | Destructive (delete clip) | Muted red | Standard warn red | _pending_ |
-| `playhead` | Playhead line / handle | Yellow (Resolve) or **blue** (our palette) | Red optional — **pick one** | _pending_ |
-| `clip-fill` | Default clip block | Desaturated blue-grey | Grey block | _pending_ |
-| `clip-selected` | Selected clip | Accent border + fill shift | Blue outline | _pending_ |
+| Token | Role | **Proposed (draft)** | Notes |
+|-------|------|----------------------|-------|
+| `bg-app` | Main window background | `#181818` | Premiere-adjacent charcoal |
+| `bg-panel` | Side panels, timeline chrome | `#242424` | One step lighter than app |
+| `bg-elevated` | Toolbar, inspector headers | `#2C2C2C` | Subtle lift (Resolve panel edge) |
+| `bg-monitor` | Letterbox behind video | `#0A0A0A` | True matte black |
+| `border-subtle` | Dividers, track edges | `#383838` | Hairline separation |
+| `border-strong` | Selected clip, focus | `#0D99FF` | Same hue as accent |
+| `text-primary` | Labels, clip names | `#F0F0F0` | ~15:1 on `bg-app` |
+| `text-muted` | Hints, secondary | `#9A9A9A` | Blue-grey bias optional |
+| `text-disabled` | Disabled controls | `#6B6B6B` | |
+| `accent-blue` | Primary buttons, links | `#0D99FF` | Premiere-style action blue |
+| `accent-blue-hover` | Button hover | `#33AAFF` | |
+| `accent-blue-pressed` | Active / pressed | `#087FCC` | |
+| `accent-blue-subtle` | Selected row wash | `#0D99FF22` | 13% alpha overlay |
+| `danger` | Delete clip, errors | `#D7373F` | Adobe-adjacent warn red |
+| `playhead` | Playhead line + head | `#47B5FF` | **Blue playhead** (brand-unified; not Resolve yellow) |
+| `clip-fill` | Default clip block | `#323232` | Neutral grey block |
+| `clip-fill-video` | Clip top stripe (optional) | `#3D4A5C` | Cool grey-blue strip like NLE clips |
+| `clip-selected` | Selected clip fill | `#3A4555` | Cool shift + `border-strong` |
+| `timeline-ruler` | Major ticks | `#4A4A4A` | |
+| `scrubber-fill` | Transport range track | `#404040` | |
+| `scrubber-progress` | Played portion | `#0D99FF` | |
+
+#### Swatches (draft)
+
+| | | |
+|:--:|:--:|:--:|
+| `#181818` app | `#242424` panel | `#0A0A0A` monitor |
+| `#0D99FF` accent | `#47B5FF` playhead | `#323232` clip |
+
+#### CSS variables (ready to drop into `tokens.css` after approval)
+
+```css
+:root {
+  --cc-bg-app: #181818;
+  --cc-bg-panel: #242424;
+  --cc-bg-elevated: #2c2c2c;
+  --cc-bg-monitor: #0a0a0a;
+  --cc-border-subtle: #383838;
+  --cc-border-strong: #0d99ff;
+  --cc-text-primary: #f0f0f0;
+  --cc-text-muted: #9a9a9a;
+  --cc-text-disabled: #6b6b6b;
+  --cc-accent: #0d99ff;
+  --cc-accent-hover: #33aaff;
+  --cc-accent-pressed: #087fcc;
+  --cc-accent-subtle: rgba(13, 153, 255, 0.13);
+  --cc-danger: #d7373f;
+  --cc-playhead: #47b5ff;
+  --cc-clip-fill: #323232;
+  --cc-clip-video-stripe: #3d4a5c;
+  --cc-clip-selected: #3a4555;
+  --cc-timeline-ruler: #4a4a4a;
+  --cc-scrubber-fill: #404040;
+  --cc-scrubber-progress: #0d99ff;
+}
+```
+
+If you prefer a **cooler** Resolve tilt, shift greys toward `#14161c` / `#1e222c` and keep the same blues. If you prefer **warmer** Premiere carbon, nudge app background to `#1E1E1E` (common in Adobe dark themes).
+
+| Token | Role | Resolve-ish feel | Premiere-ish feel | **Override (optional)** |
+|-------|------|------------------|-------------------|-------------------------|
+| _(use table above)_ | | | | _paste hex if replacing draft_ |
 
 **Typography (proposed, confirm with palette):**
 
@@ -91,7 +140,7 @@ Fill in this table (hex or OKLCH). Suggested roles are fixed; values are TBD.
 - Keyboard focus rings using `accent-blue` (not removed for aesthetics).
 - Slice/split and export must be reachable via keyboard shortcuts (see §5).
 
-Once you paste your palette, we will codify it as CSS variables in `clipcraft/src/styles/tokens.css` (or equivalent) and align all components.
+After you **approve or edit** §2.3, we codify tokens in `clipcraft/src/styles/tokens.css` and reskin monitor, timeline, and inspector to match §2.2.
 
 ---
 
@@ -277,8 +326,8 @@ Documented so expectations match FFmpeg reality:
 
 ## 9. Open decisions (need Sky’s call)
 
-1. **Final color tokens** — §2.3 table (blocking UI polish).
-2. **Playhead color** — Resolve-yellow vs blue-accent playhead for brand consistency.
+1. **Final color tokens** — approve or override §2.3 draft (blocking UI polish).
+2. **Playhead color** — draft uses blue (`#47B5FF`); say if you want Resolve-yellow instead.
 3. **Post-split selection** — left vs right segment.
 4. **FFmpeg bundling** — ship in installer vs require user install with wizard.
 5. **Project save in v1.0** — ship without save or slip a minimal `.clipcraft.json` into MVP.
@@ -305,10 +354,10 @@ Documented so expectations match FFmpeg reality:
 
 ## 12. What happens next
 
-1. **Sky provides color palette** (complete §2.3 table — hex codes are enough).
-2. We lock shortcuts and playhead color in §9.
-3. Resume UI implementation: design tokens → monitor/timeline/inspector reskin → slice/export QA on all three OS targets.
+1. **Sky confirms palette** — reply “approve draft”, or send hex overrides for any tokens in §2.3.
+2. Lock remaining §9 decisions (FFmpeg bundling, project save in v1.0) as we go.
+3. **Resume implementation:** tokens → Resolve/Premiere layout pass → slice + export QA on Win / macOS / Linux.
 
 ---
 
-*When you have the palette, reply with the hex values (or a small reference image), and we will plug them into the spec and continue coding against this document.*
+*Reply with “approve draft”, partial overrides (e.g. `accent-blue: #1473E6`), or a reference screenshot — then UI coding continues against this document.*
