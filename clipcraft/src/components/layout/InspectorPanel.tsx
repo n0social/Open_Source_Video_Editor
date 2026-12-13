@@ -4,6 +4,7 @@ import type { TimelineClip } from "../../types";
 
 export type InspectorPanelProps = {
   clip: TimelineClip | null;
+  sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
   onMove: (dir: -1 | 1) => void;
@@ -15,6 +16,7 @@ type InspectorTab = "edit" | "effects" | "transitions";
 
 export function InspectorPanel({
   clip,
+  sourceDurationSecs,
   onChange,
   onDelete,
   onMove,
@@ -68,6 +70,7 @@ export function InspectorPanel({
             <div className="inspector-panel__edit-core">
               <Inspector
                 clip={clip}
+                sourceDurationSecs={sourceDurationSecs}
                 onChange={onChange}
                 onDelete={onDelete}
                 onMove={onMove}

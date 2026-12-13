@@ -8,6 +8,8 @@ import { StatusBar } from "./components/layout/StatusBar";
 import { TimelineChrome } from "./components/layout/TimelineChrome";
 import { TopBar } from "./components/layout/TopBar";
 import { useEditor } from "./hooks/useEditor";
+import { formatExportError } from "./lib/exportError";
+import { shouldBlockGlobalShortcuts } from "./lib/keyboard";
 import { canSplitAtTime, clipDuration } from "./lib/time";
 import {
   exportTimeline,
@@ -22,10 +24,15 @@ import {
 } from "./lib/tauri";
 import type { ExportProgress, ExportQuality, MediaAsset, TimelineClip } from "./types";
 
+const HELP_DOCS_URL = "https://clipcraft.dev/docs";
+
 function basename(path: string): string {
   const parts = path.split(/[/\\]/);
   return parts[parts.length - 1] || path;
 }
+
+type BannerKind = "info" | "success" | "error";
+type BannerState = { message: string; kind: BannerKind };
 
 export default function App() {
   const { state, dispatch, duration, selectedClip, playheadContext, setPlaying } =
@@ -36,21 +43,26 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<BannerState | null>(null);
+
+  const showBanner = useCallback((message: string, kind: BannerKind = "info") => {
+    setBanner({ message, kind });
+  }, []);
 
   useEffect(() => {
     void getFfmpegVersion().then((v) => setFfmpegLabel(v));
     if (!isTauri()) {
-      setBanner(
+      showBanner(
         "Browser preview only — run the desktop app (npm run tauri dev) for import, export, and offline editing.",
+        "info",
       );
     }
-  }, []);
+  }, [showBanner]);
 
   const importMedia = useCallback(
     async (appendToTimeline: boolean) => {
       if (!isTauri()) {
-        setBanner("Import requires the ClipCraft desktop app.");
+        showBanner("Import requires the ClipCraft desktop app.", "error");
         return;
       }
       try {
@@ -81,10 +93,10 @@ export default function App() {
           }
         }
       } catch (err) {
-        setBanner(err instanceof Error ? err.message : String(err));
+        showBanner(err instanceof Error ? err.message : String(err), "error");
       }
     },
-    [dispatch],
+    [dispatch, showBanner],
   );
 
   const importClips = useCallback(() => importMedia(true), [importMedia]);
@@ -92,11 +104,11 @@ export default function App() {
 
   const runExport = useCallback(async () => {
     if (!isTauri()) {
-      setBanner("Export requires the ClipCraft desktop app.");
+      showBanner("Export requires the ClipCraft desktop app.", "error");
       return;
     }
     if (state.clips.length === 0) {
-      setBanner("Add at least one clip before exporting.");
+      showBanner("Add at least one clip before exporting.", "error");
       return;
     }
     const output = await pickExportPath();
@@ -119,31 +131,31 @@ export default function App() {
       onExportFinished((p) => {
         sawExportFinished = true;
         setExportStatus("Export complete");
-        setBanner(`Saved to ${p.output_path}`);
+        showBanner(`Saved to ${p.output_path}`, "success");
       }),
     ]);
 
     try {
       await exportTimeline(state.clips, output, quality);
       if (!sawExportFinished) {
-        setBanner(`Saved to ${output}`);
+        showBanner(`Saved to ${output}`, "success");
       }
     } catch (err) {
-      setBanner(err instanceof Error ? err.message : String(err));
+      showBanner(formatExportError(err), "error");
     } finally {
       await Promise.all([unlistenProgress(), unlistenStarted(), unlistenFinished()]);
       setExporting(false);
       setExportStatus(null);
     }
-  }, [quality, state.clips]);
+  }, [quality, showBanner, state.clips]);
 
   const openExportDialog = useCallback(() => {
     if (!isTauri()) {
-      setBanner("Export requires the ClipCraft desktop app.");
+      showBanner("Export requires the ClipCraft desktop app.", "error");
       return;
     }
     if (state.clips.length === 0) {
-      setBanner("Add at least one clip before exporting.");
+      showBanner("Add at least one clip before exporting.", "error");
       return;
     }
     setExportDialogOpen(true);
@@ -167,6 +179,7 @@ export default function App() {
 
   const exportDialogRef = useRef<HTMLDivElement>(null);
   const exportCancelRef = useRef<HTMLButtonElement>(null);
+  const exportButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!exportDialogOpen) return;
@@ -175,6 +188,7 @@ export default function App() {
       if (e.key === "Escape") {
         e.preventDefault();
         setExportDialogOpen(false);
+        requestAnimationFrame(() => exportButtonRef.current?.focus());
         return;
       }
       if (e.key !== "Tab" || !exportDialogRef.current) return;
@@ -217,9 +231,8 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return;
-      }
+      if (exportDialogOpen) return;
+      if (shouldBlockGlobalShortcuts(e.target)) return;
       if (e.key === "s" || e.key === "S") {
         if (canSplit) {
           e.preventDefault();
@@ -237,29 +250,43 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canSplit, duration, importClips, setPlaying, splitAtPlayhead, state.isPlaying]);
+  }, [canSplit, duration, exportDialogOpen, importClips, setPlaying, splitAtPlayhead, state.isPlaying]);
 
   const scrubTo = (t: number) => {
     dispatch({ type: "SET_PLAYING", playing: false });
     dispatch({ type: "SET_PLAYHEAD", time: t });
   };
 
+  const selectedSourceDuration = selectedClip
+    ? state.assets.find((a) => a.id === selectedClip.assetId)?.duration
+    : undefined;
+
   return (
     <>
     <EditorLayout
       topBar={
         <TopBar
+          ref={exportButtonRef}
           projectTitle="Summer Promo"
           projectVersion="v2"
           onExport={openExportDialog}
           exporting={exporting}
+          onSettings={() =>
+            showBanner("Project settings are coming soon.", "info")
+          }
+          onHelp={() => {
+            window.open(HELP_DOCS_URL, "_blank", "noopener,noreferrer");
+          }}
         />
       }
       notices={
         <>
           {banner && (
-            <div className="banner" role="status">
-              {banner}
+            <div
+              className={`banner banner--${banner.kind}`}
+              role={banner.kind === "error" ? "alert" : "status"}
+            >
+              {banner.message}
               <button type="button" className="banner-dismiss" onClick={() => setBanner(null)}>
                 ×
               </button>
@@ -286,6 +313,7 @@ export default function App() {
           onScrub={scrubTo}
           onProgramAdvance={advancePlayhead}
           onClipTrimEnd={handleClipTrimEnd}
+          onDecodeError={(message) => showBanner(message, "error")}
           transport={{
             onSkipBack: () => scrubTo(0),
             onSkipForward: () => scrubTo(duration),
@@ -311,6 +339,7 @@ export default function App() {
       inspector={
         <InspectorPanel
           clip={selectedClip}
+          sourceDurationSecs={selectedSourceDuration}
           onChange={(patch) => {
             if (selectedClip) {
               dispatch({ type: "UPDATE_CLIP", id: selectedClip.id, patch });

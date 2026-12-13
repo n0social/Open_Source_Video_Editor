@@ -3,6 +3,7 @@ import type { TimelineClip } from "../types";
 
 type Props = {
   clip: TimelineClip | null;
+  sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
   onMove: (dir: -1 | 1) => void;
@@ -12,6 +13,7 @@ type Props = {
 
 export function Inspector({
   clip,
+  sourceDurationSecs,
   onChange,
   onDelete,
   onMove,
@@ -27,7 +29,8 @@ export function Inspector({
     );
   }
 
-  const maxOut = clip.trimOut;
+  const sourceMax = Math.max(sourceDurationSecs ?? clip.trimOut, 0.1);
+  const maxOut = Math.min(clip.trimOut, sourceMax);
   const minIn = clip.trimIn;
 
   return (
@@ -40,7 +43,7 @@ export function Inspector({
             type="number"
             step={0.01}
             min={0}
-            max={clip.trimOut - 0.1}
+            max={maxOut - 0.1}
             value={clip.trimIn.toFixed(2)}
             onChange={(e) => {
               const v = parseFloat(e.target.value);
@@ -59,11 +62,12 @@ export function Inspector({
             type="number"
             step={0.01}
             min={clip.trimIn + 0.1}
+            max={sourceMax}
             value={clip.trimOut.toFixed(2)}
             onChange={(e) => {
               const v = parseFloat(e.target.value);
               if (Number.isFinite(v) && v > clip.trimIn + 0.05) {
-                onChange({ trimOut: v });
+                onChange({ trimOut: Math.min(v, sourceMax) });
               }
             }}
           />
@@ -86,7 +90,7 @@ export function Inspector({
       </div>
       <p className="muted small">
         In/out values are in seconds from the start of the source file ({minIn.toFixed(1)}–
-        {maxOut.toFixed(1)} s).
+        {maxOut.toFixed(1)} s of {sourceMax.toFixed(1)} s source).
       </p>
     </aside>
   );

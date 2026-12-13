@@ -1,3 +1,5 @@
+import { forwardRef } from "react";
+
 export type TopBarProps = {
   projectTitle?: string;
   projectVersion?: string;
@@ -7,14 +9,17 @@ export type TopBarProps = {
   onHelp?: () => void;
 };
 
-export function TopBar({
-  projectTitle = "Untitled Project",
-  projectVersion = "v1",
-  onExport,
-  exporting = false,
-  onSettings,
-  onHelp,
-}: TopBarProps) {
+export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar(
+  {
+    projectTitle = "Untitled Project",
+    projectVersion = "v1",
+    onExport,
+    exporting = false,
+    onSettings,
+    onHelp,
+  },
+  exportButtonRef,
+) {
   return (
     <header className="top-bar" role="banner">
       <div className="top-bar__brand">
@@ -32,6 +37,7 @@ export function TopBar({
       </div>
       <div className="top-bar__actions">
         <button
+          ref={exportButtonRef}
           type="button"
           className="btn btn--export"
           onClick={onExport}
@@ -58,4 +64,4 @@ export function TopBar({
       </div>
     </header>
   );
-}
+});
