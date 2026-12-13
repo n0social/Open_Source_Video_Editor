@@ -336,6 +336,7 @@ _Last pass before we call the 1.x line “full basics parity” with NLEs._
 
 - Layout: [product spec](./CLIPCRAFT_PRODUCT_SPEC.md) — Resolve monitor/timeline layout, Premiere-simple chrome
 - Colors: `#2C3333` · `#27374D` · `#526D82` · `#9DB2BF`
+- **Target look (AI reference render):** [editor-ui-target-render.jpg](./images/editor-ui-target-render.jpg) — illustrative only; final UI will match this structure and palette, not pixel-perfect copy.
 
 ---
 
