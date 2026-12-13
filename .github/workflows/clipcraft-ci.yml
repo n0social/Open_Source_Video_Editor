@@ -1,4 +1,4 @@
-# B-0-02: Linux PR checks — frontend build + Rust compile (no full `tauri build` yet).
+# B-0-02: Linux PR checks — frontend build + Rust tests + optional Linux `tauri build` smoke.
 name: ClipCraft CI
 
 on:
@@ -7,14 +7,18 @@ on:
     paths:
       - "clipcraft/**"
       - ".github/workflows/clipcraft-ci.yml"
+      - ".github/workflows/clipcraft-release.yml"
       - "docs/FFMPEG.md"
+      - "docs/RELEASE.md"
       - "clipcraft/rust-toolchain.toml"
   pull_request:
-    branches: [main]
+    branches: [main, cursor/clipcraft-mvp-8a33]
     paths:
       - "clipcraft/**"
       - ".github/workflows/clipcraft-ci.yml"
+      - ".github/workflows/clipcraft-release.yml"
       - "docs/FFMPEG.md"
+      - "docs/RELEASE.md"
       - "clipcraft/rust-toolchain.toml"
 
 jobs:
@@ -70,3 +74,71 @@ jobs:
       - name: cargo test
         working-directory: clipcraft/src-tauri
         run: cargo test --locked
+
+  linux-tauri-smoke:
+    name: linux-tauri-smoke
+    needs: build-and-check
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: clipcraft
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies (Tauri / GTK)
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            pkg-config \
+            ffmpeg
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: clipcraft/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clipcraft/src-tauri
+
+      - run: npm ci
+
+      - name: Bundle FFmpeg for installer resources (B-1.20-01)
+        working-directory: .
+        run: clipcraft/scripts/bundle-ffmpeg.sh x86_64-unknown-linux-gnu
+
+      - name: Linux tauri build smoke (.deb only)
+        env:
+          CI: true
+        run: npm run tauri build -- --bundles deb
+
+      - name: Verify bundle artifact paths
+        working-directory: .
+        run: clipcraft/scripts/collect-bundle-artifacts.sh x86_64-unknown-linux-gnu
+
+      - name: Upload Linux smoke artifact (optional retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipcraft-linux-smoke-deb
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            clipcraft/src-tauri/target/release/bundle/deb/*.deb
+            clipcraft/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb

@@ -27,7 +27,7 @@ ClipCraft ships as a **serial editor-core** pipeline with **bounded parallelism*
 | **B-1.0-18** Import/Export dialogs + quality | **done** | Import modal (dest + formats); export modal + CRF hints |
 | **B-1.0-20** FEATURES.md checkboxes | **done** | V1.0 section matches MVP on integration branch |
 | **B-0-01** CI toolchain | **done** | |
-| **B-0-02** Linux `tauri build` smoke + artifacts | **partial** | Needs green tagged release upload |
+| **B-0-02** Linux `tauri build` smoke + artifacts | **partial** | CI smoke + release paths; tagged upload validates completion |
 | **B-1.20-08** Release workflow | **done** | `cursor/release-inf-f-8a33` |
 | **B-1.20-01** Bundled FFmpeg in installers | **partial/advanced** | Work on `cursor/fix-bundle-ship-8a33`; coordinate with release tag |
 | **Research PRs** (#17–#21) | **done (docs only)** | Color decision: **Edit tab only** — no Color page |
