@@ -70,28 +70,28 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps | Status |
 |----|------|------|-------------|------|--------|
-| B-0-01 | INF | `rust-toolchain.toml` + `cargo check` + npm build in CI | — | — | planned |
-| B-0-02 | INF | Linux `tauri build` smoke (optional artifact) | shell | B-0-01 | planned |
-| B-1.0-01 | UI | Layout grid: media \| program+timeline \| inspector | shell | B-0-01 | partial |
-| B-1.0-02 | UI | Top bar: logo, project name, Export, settings, help — **no** transport | shell | B-1.0-01 | planned |
-| B-1.0-03 | UI | Project Media tab + search + grid | media bin | B-1.0-01 | planned |
-| B-1.0-04 | UI | Templates tab (disabled / “Coming soon”) | — | B-1.0-03 | planned |
-| B-1.0-05 | UI | Program monitor + bottom transport (full buttons) | preview | B-1.0-01 | partial |
-| B-1.0-06 | UI | Inspector: Edit tab only (trim, slice, delete, reorder) | timeline | B-1.0-01 | partial |
-| B-1.0-07 | UI | Effects / Transitions tabs visible, disabled state | — | B-1.0-06 | planned |
-| B-1.0-08 | UI | Timeline tools row + V1 track + footer zoom/snapping stubs | timeline | B-1.0-01 | planned |
-| B-1.0-09 | UI | Status line: timecode, export text, FFmpeg hint | status | B-1.0-02 | planned |
-| B-1.0-10 | FE | `tokens.css` drives all surfaces | design | B-1.0-01 | partial |
-| B-1.0-11 | FE | Bin asset store + append import to timeline | import | B-1.0-03 | planned |
-| B-1.0-12 | FE | Select, trim in/out, slice, lift delete, reorder | timeline | existing | partial |
-| B-1.0-13 | FE | Playhead scrub; program preview sync | preview | existing | partial |
-| B-1.0-14 | FE | Shortcuts: `Space`, `S` slice | preview | B-1.0-05 | partial |
+| B-0-01 | INF | `rust-toolchain.toml` + `cargo check` + npm build in CI | — | — | done |
+| B-0-02 | INF | Linux `tauri build` smoke (optional artifact) | shell | B-0-01 | partial |
+| B-1.0-01 | UI | Layout grid: media \| program+timeline \| inspector | shell | B-0-01 | done |
+| B-1.0-02 | UI | Top bar: logo, project name, Export, settings, help — **no** transport | shell | B-1.0-01 | done |
+| B-1.0-03 | UI | Project Media tab + search + grid | media bin | B-1.0-01 | done |
+| B-1.0-04 | UI | Templates tab (disabled / “Coming soon”) | — | B-1.0-03 | done |
+| B-1.0-05 | UI | Program monitor + bottom transport (full buttons) | preview | B-1.0-01 | done |
+| B-1.0-06 | UI | Inspector: Edit tab only (trim, slice, delete, reorder) | timeline | B-1.0-01 | done |
+| B-1.0-07 | UI | Effects / Transitions tabs visible, disabled state | — | B-1.0-06 | done |
+| B-1.0-08 | UI | Timeline tools row + V1 track + footer zoom/snapping stubs | timeline | B-1.0-01 | done |
+| B-1.0-09 | UI | Status line: timecode, export text, FFmpeg hint | status | B-1.0-02 | done |
+| B-1.0-10 | FE | `tokens.css` drives all surfaces | design | B-1.0-01 | done |
+| B-1.0-11 | FE | Bin asset store + append import to timeline | import | B-1.0-03 | done |
+| B-1.0-12 | FE | Select, trim in/out, slice, lift delete, reorder | timeline | existing | done |
+| B-1.0-13 | FE | Playhead scrub; program preview sync | preview | existing | done |
+| B-1.0-14 | FE | Shortcuts: `Space`, `S` slice | preview | B-1.0-05 | done |
 | B-1.0-15 | RS | ffprobe on import | import | existing | done |
 | B-1.0-16 | RS | Export MP4 presets + progress events | export | existing | done |
 | B-1.0-17 | RS | `assetProtocol` scopes for local preview | preview | existing | done |
 | B-1.0-18 | FE | Import / Export dialogs + quality in UI | export | B-1.0-02 | partial |
-| B-1.0-19 | INF | README quick start + system deps | — | B-0-01 | planned |
-| B-1.0-20 | DOC | Mark V1.0 boxes in FEATURES.md | — | ship gate | planned |
+| B-1.0-19 | INF | README quick start + system deps | — | B-0-01 | done |
+| B-1.0-20 | DOC | Mark V1.0 boxes in FEATURES.md | — | ship gate | partial |
 
 **V1.0.1 patch (optional):** B-1.0-21 RS+FE bin thumbnails (ffmpeg single-frame cache).
 
@@ -330,6 +330,8 @@ flowchart LR
 | B-1.20-06 | FE | Crash recovery from autosave | recovery | B-1.2-05 |
 | B-1.20-07 | DOC | Keyboard map PDF in repo | keyboard PDF | B-1.3-06 |
 | B-1.20-08 | INF | Release builds all platforms on tag | releases | B-0-02 |
+
+**Worker F (release / infra) — landed on `cursor/release-inf-f-8a33`:** B-1.20-08 workflow [`.github/workflows/clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml) (matrix: Ubuntu / macOS / Windows; tag `v*` or `workflow_dispatch`). **B-0-02** stays **partial** until a tagged release run uploads installers. **B-1.20-01** (bundled FFmpeg + `tauri.conf.json` resources) remains **Worker D** — run `bundle-ffmpeg.sh` before `tauri build` on the release tag that includes D’s merge.
 
 ---
 
