@@ -89,9 +89,9 @@ flowchart LR
 | B-1.0-15 | RS | ffprobe on import | import | existing | done |
 | B-1.0-16 | RS | Export MP4 presets + progress events | export | existing | done |
 | B-1.0-17 | RS | `assetProtocol` scopes for local preview | preview | existing | done |
-| B-1.0-18 | FE | Import / Export dialogs + quality in UI | export | B-1.0-02 | partial |
+| B-1.0-18 | FE | Import / Export dialogs + quality in UI | export | B-1.0-02 | done |
 | B-1.0-19 | INF | README quick start + system deps | — | B-0-01 | done |
-| B-1.0-20 | DOC | Mark V1.0 boxes in FEATURES.md | — | ship gate | partial |
+| B-1.0-20 | DOC | Mark V1.0 boxes in FEATURES.md | — | ship gate | done |
 
 **V1.0.1 patch (optional):** B-1.0-21 RS+FE bin thumbnails (ffmpeg single-frame cache).
 
