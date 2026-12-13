@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import type { MediaAsset, TimelineClip } from "../types";
 import { clipDuration, totalTimelineDuration } from "../lib/time";
 
@@ -126,11 +126,23 @@ export function useEditor() {
 
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number | null>(null);
+  const playheadRef = useRef(state.playhead);
+  const clipsRef = useRef(state.clips);
+  const durationRef = useRef(0);
 
   const duration = useMemo(
     () => totalTimelineDuration(state.clips),
     [state.clips],
   );
+
+  useEffect(() => {
+    playheadRef.current = state.playhead;
+  }, [state.playhead]);
+
+  useEffect(() => {
+    clipsRef.current = state.clips;
+    durationRef.current = duration;
+  }, [state.clips, duration]);
 
   const selectedClip = useMemo(
     () => state.clips.find((c) => c.id === state.selectedClipId) ?? null,
@@ -154,33 +166,40 @@ export function useEditor() {
     return null;
   }, [state.clips, state.playhead]);
 
-  const tick = useCallback(
-    (now: number) => {
-      if (lastTickRef.current == null) lastTickRef.current = now;
-      const dt = (now - lastTickRef.current) / 1000;
-      lastTickRef.current = now;
-      let next = state.playhead + dt;
-      if (next >= duration) {
-        dispatch({ type: "SET_PLAYHEAD", time: duration });
-        dispatch({ type: "SET_PLAYING", playing: false });
-        lastTickRef.current = null;
-        return;
+  const tick = useCallback((now: number) => {
+    if (lastTickRef.current == null) lastTickRef.current = now;
+    const dt = (now - lastTickRef.current) / 1000;
+    lastTickRef.current = now;
+
+    const clips = clipsRef.current;
+    const timelineDuration = durationRef.current;
+    const current = playheadRef.current;
+    let next = current + dt;
+
+    if (next >= timelineDuration) {
+      playheadRef.current = timelineDuration;
+      dispatch({ type: "SET_PLAYHEAD", time: timelineDuration });
+      dispatch({ type: "SET_PLAYING", playing: false });
+      lastTickRef.current = null;
+      rafRef.current = null;
+      return;
+    }
+
+    let offset = 0;
+    for (const clip of clips) {
+      const len = clipDuration(clip);
+      const clipEnd = offset + len;
+      if (current < clipEnd + 1e-6 && next > clipEnd - 1e-6) {
+        next = clipEnd + 1e-4;
+        break;
       }
-      let offset = 0;
-      for (const clip of state.clips) {
-        const len = clipDuration(clip);
-        const clipEnd = offset + len;
-        if (state.playhead < clipEnd + 1e-6 && next > clipEnd - 1e-6) {
-          next = clipEnd + 1e-4;
-          break;
-        }
-        offset += len;
-      }
-      dispatch({ type: "SET_PLAYHEAD", time: next });
-      rafRef.current = requestAnimationFrame(tick);
-    },
-    [duration, state.clips, state.playhead],
-  );
+      offset += len;
+    }
+
+    playheadRef.current = next;
+    dispatch({ type: "SET_PLAYHEAD", time: next });
+    rafRef.current = requestAnimationFrame(tick);
+  }, []);
 
   const setPlaying = useCallback(
     (playing: boolean) => {

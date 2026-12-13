@@ -35,6 +35,13 @@ export function ProgramMonitor({
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastClipId = useRef<string | null>(null);
   const trimEndFiredForClip = useRef<string | null>(null);
+  const playheadRef = useRef(playhead);
+  const onProgramAdvanceRef = useRef(onProgramAdvance);
+  const onClipTrimEndRef = useRef(onClipTrimEnd);
+
+  playheadRef.current = playhead;
+  onProgramAdvanceRef.current = onProgramAdvance;
+  onClipTrimEndRef.current = onClipTrimEnd;
 
   useEffect(() => {
     trimEndFiredForClip.current = null;
@@ -82,10 +89,13 @@ export function ProgramMonitor({
       if (video.currentTime >= trimEnd - 0.04) {
         if (trimEndFiredForClip.current !== clip.id) {
           trimEndFiredForClip.current = clip.id;
-          onClipTrimEnd?.();
+          onClipTrimEndRef.current?.();
         }
-      } else if (onProgramAdvance && Math.abs(globalFromVideo - playhead) > 0.12) {
-        onProgramAdvance(Math.max(timelineOffset, globalFromVideo));
+      } else if (
+        onProgramAdvanceRef.current &&
+        Math.abs(globalFromVideo - playheadRef.current) > 0.12
+      ) {
+        onProgramAdvanceRef.current(Math.max(timelineOffset, globalFromVideo));
       } else if (Math.abs(video.currentTime - active.sourceTime) > 0.12) {
         video.currentTime = Math.min(active.sourceTime, trimEnd - 0.02);
       }
@@ -94,7 +104,7 @@ export function ProgramMonitor({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, context, onClipTrimEnd, onProgramAdvance, playhead]);
+  }, [isPlaying, context]);
 
   const transportDisabled = !context || duration <= 0;
 
