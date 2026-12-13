@@ -21,6 +21,9 @@ export type TimelineChromeProps = {
   duration: number;
   onSelect: (id: string) => void;
   onScrub: (t: number) => void;
+  /** Split at playhead when razor tool is used (stub: same as shortcut S). */
+  onSlice?: () => void;
+  canSlice?: boolean;
 };
 
 export function TimelineChrome({
@@ -30,6 +33,8 @@ export function TimelineChrome({
   duration,
   onSelect,
   onScrub,
+  onSlice,
+  canSlice = false,
 }: TimelineChromeProps) {
   const width = Math.max(duration * 80, 480);
 
@@ -46,18 +51,31 @@ export function TimelineChrome({
     <section className="timeline-chrome" aria-label="Timeline">
       <div className="timeline-chrome__toolbar">
         <div className="timeline-tools" role="toolbar" aria-label="Timeline tools">
-          {TOOL_BUTTONS.map((tool) => (
-            <button
-              key={tool.id}
-              type="button"
-              className={`timeline-tools__btn ${tool.active ? "timeline-tools__btn--active" : ""}`}
-              title={tool.label}
-              aria-label={tool.label}
-              disabled={!tool.active}
-            >
-              {tool.icon}
-            </button>
-          ))}
+          {TOOL_BUTTONS.map((tool) => {
+            const isRazor = tool.id === "razor";
+            const enabled = tool.active || (isRazor && !!onSlice);
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                className={`timeline-tools__btn ${tool.active ? "timeline-tools__btn--active" : ""}`}
+                title={
+                  isRazor && onSlice ? `${tool.label} — split at playhead (S)` : tool.label
+                }
+                aria-label={tool.label}
+                disabled={!enabled || (isRazor && !canSlice)}
+                onClick={
+                  isRazor && onSlice
+                    ? () => {
+                        if (canSlice) onSlice();
+                      }
+                    : undefined
+                }
+              >
+                {tool.icon}
+              </button>
+            );
+          })}
         </div>
         <div className="timeline-chrome__options">
           <button type="button" className="btn btn--compact" disabled>

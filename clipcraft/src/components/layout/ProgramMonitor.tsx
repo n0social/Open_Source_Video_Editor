@@ -13,7 +13,7 @@ export type ProgramMonitorProps = {
   duration: number;
   onTogglePlay: () => void;
   onScrub?: (t: number) => void;
-  transport?: Partial<TransportBarProps>;
+  transport?: Partial<Omit<TransportBarProps, "onScrub">>;
 };
 
 export function ProgramMonitor({
@@ -22,6 +22,7 @@ export function ProgramMonitor({
   playhead,
   duration,
   onTogglePlay,
+  onScrub,
   transport,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -89,6 +90,7 @@ export function ProgramMonitor({
         isPlaying={isPlaying}
         disabled={transportDisabled}
         onTogglePlay={onTogglePlay}
+        onScrub={onScrub}
         {...transport}
       />
     </section>

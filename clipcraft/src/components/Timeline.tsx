@@ -1,3 +1,4 @@
+/** @deprecated Use `components/layout/TimelineChrome` — kept for reference during shell migration. */
 import { clipDuration } from "../lib/time";
 import type { TimelineClip } from "../types";
 

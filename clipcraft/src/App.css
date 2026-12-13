@@ -332,6 +332,19 @@ body {
   color: var(--cc-text-disabled);
 }
 
+.transport-bar__center {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.transport-bar__scrubber {
+  width: 100%;
+  accent-color: var(--cc-accent);
+}
+
 .transport-bar__controls {
   display: flex;
   justify-content: center;
@@ -749,6 +762,52 @@ body {
   color: var(--cc-text-disabled);
   font-size: 1.25rem;
   cursor: pointer;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal-card {
+  width: min(100%, 22rem);
+  padding: 1.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--cc-border-subtle);
+  background: var(--cc-bg-elevated, var(--elevated));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.modal-card__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 1rem 0;
+  font-size: 0.85rem;
+}
+
+.modal-field select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.5rem;
+}
+
+.modal-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 @media (max-width: 960px) {

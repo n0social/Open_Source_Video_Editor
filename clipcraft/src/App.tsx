@@ -28,7 +28,9 @@ function basename(path: string): string {
 export default function App() {
   const { state, dispatch, duration, selectedClip, playheadContext, setPlaying } =
     useEditor();
-  const [quality] = useState<ExportQuality>("balanced");
+  const [quality, setQuality] = useState<ExportQuality>("balanced");
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [mediaSearch, setMediaSearch] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
@@ -78,7 +80,7 @@ export default function App() {
     }
   }, [dispatch]);
 
-  const exportProject = useCallback(async () => {
+  const runExport = useCallback(async () => {
     if (!isTauri()) {
       setBanner("Export requires the ClipCraft desktop app.");
       return;
@@ -90,6 +92,7 @@ export default function App() {
     const output = await pickExportPath();
     if (!output) return;
 
+    setExportDialogOpen(false);
     setExporting(true);
     setExportStatus("Starting export…");
     const unlisten = await onExportProgress((p: ExportProgress) => {
@@ -107,6 +110,22 @@ export default function App() {
     }
   }, [quality, state.clips]);
 
+  const openExportDialog = useCallback(() => {
+    if (!isTauri()) {
+      setBanner("Export requires the ClipCraft desktop app.");
+      return;
+    }
+    if (state.clips.length === 0) {
+      setBanner("Add at least one clip before exporting.");
+      return;
+    }
+    setExportDialogOpen(true);
+  }, [state.clips.length]);
+
+  const splitAtPlayhead = useCallback(() => {
+    dispatch({ type: "SPLIT_AT_PLAYHEAD" });
+  }, [dispatch]);
+
   const canSplit =
     !!playheadContext &&
     playheadContext.localTime > 0.05 &&
@@ -120,17 +139,21 @@ export default function App() {
       if (e.key === "s" || e.key === "S") {
         if (canSplit) {
           e.preventDefault();
-          dispatch({ type: "SPLIT_AT_PLAYHEAD" });
+          splitAtPlayhead();
         }
       }
       if (e.key === " ") {
         e.preventDefault();
         if (duration > 0) setPlaying(!state.isPlaying);
       }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "I")) {
+        e.preventDefault();
+        void importClips();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canSplit, dispatch, duration, setPlaying, state.isPlaying]);
+  }, [canSplit, duration, importClips, setPlaying, splitAtPlayhead, state.isPlaying]);
 
   const scrubTo = (t: number) => {
     dispatch({ type: "SET_PLAYING", playing: false });
@@ -138,12 +161,13 @@ export default function App() {
   };
 
   return (
+    <>
     <EditorLayout
       topBar={
         <TopBar
           projectTitle="Summer Promo"
           projectVersion="v2"
-          onExport={exportProject}
+          onExport={openExportDialog}
           exporting={exporting}
         />
       }
@@ -160,7 +184,12 @@ export default function App() {
         </>
       }
       mediaBin={
-        <MediaBinPanel assets={state.assets} onImport={importClips} />
+        <MediaBinPanel
+          assets={state.assets}
+          searchQuery={mediaSearch}
+          onSearchChange={setMediaSearch}
+          onImport={importClips}
+        />
       }
       programMonitor={
         <ProgramMonitor
@@ -169,6 +198,7 @@ export default function App() {
           playhead={state.playhead}
           duration={duration}
           onTogglePlay={() => setPlaying(!state.isPlaying)}
+          onScrub={scrubTo}
           transport={{
             onSkipBack: () => scrubTo(0),
             onSkipForward: () => scrubTo(duration),
@@ -185,6 +215,8 @@ export default function App() {
           duration={duration}
           onSelect={(id) => dispatch({ type: "SELECT_CLIP", id })}
           onScrub={scrubTo}
+          onSlice={splitAtPlayhead}
+          canSlice={canSplit}
         />
       }
       inspector={
@@ -201,7 +233,7 @@ export default function App() {
           onMove={(dir) => {
             if (selectedClip) dispatch({ type: "MOVE_CLIP", id: selectedClip.id, direction: dir });
           }}
-          onSplit={() => dispatch({ type: "SPLIT_AT_PLAYHEAD" })}
+          onSplit={splitAtPlayhead}
           canSplit={canSplit}
         />
       }
@@ -213,5 +245,40 @@ export default function App() {
         />
       }
     />
+      {exportDialogOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setExportDialogOpen(false)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-labelledby="export-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="export-dialog-title" className="modal-card__title">
+              Export video
+            </h2>
+            <p className="muted small">Choose quality, then pick a save location.</p>
+            <label className="modal-field">
+              <span>Quality</span>
+              <select
+                value={quality}
+                onChange={(e) => setQuality(e.target.value as ExportQuality)}
+              >
+                <option value="high">High</option>
+                <option value="balanced">Balanced</option>
+                <option value="compact">Compact (720p)</option>
+              </select>
+            </label>
+            <div className="modal-card__actions">
+              <button type="button" className="btn" onClick={() => setExportDialogOpen(false)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn--export" onClick={() => void runExport()}>
+                Choose location…
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
