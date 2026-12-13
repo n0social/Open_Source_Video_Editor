@@ -223,6 +223,12 @@ body {
   font-size: 0.8rem;
 }
 
+.media-bin__import-actions {
+  display: inline-flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
 .media-bin__import {
   min-width: 2rem;
 }

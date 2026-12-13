@@ -7,12 +7,17 @@ export type ProgramMonitorProps = {
   context: {
     clip: TimelineClip;
     sourceTime: number;
+    timelineOffset: number;
   } | null;
   isPlaying: boolean;
   playhead: number;
   duration: number;
   onTogglePlay: () => void;
   onScrub?: (t: number) => void;
+  /** Advance playhead without stopping transport (multi-clip program playback). */
+  onProgramAdvance?: (time: number) => void;
+  /** Fired once when the monitor reaches the active clip trim-out while playing. */
+  onClipTrimEnd?: () => void;
   transport?: Partial<Omit<TransportBarProps, "onScrub">>;
 };
 
@@ -23,10 +28,17 @@ export function ProgramMonitor({
   duration,
   onTogglePlay,
   onScrub,
+  onProgramAdvance,
+  onClipTrimEnd,
   transport,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastClipId = useRef<string | null>(null);
+  const trimEndFiredForClip = useRef<string | null>(null);
+
+  useEffect(() => {
+    trimEndFiredForClip.current = null;
+  }, [context?.clip.id]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -60,15 +72,29 @@ export function ProgramMonitor({
 
     let raf = 0;
     const loop = () => {
-      const trimEnd = context.clip.trimOut;
-      if (video.currentTime >= trimEnd - 0.05) {
-        video.pause();
+      const active = context;
+      if (!active) return;
+      const { clip, timelineOffset } = active;
+      const trimEnd = clip.trimOut;
+      const localFromVideo = video.currentTime - clip.trimIn;
+      const globalFromVideo = timelineOffset + localFromVideo;
+
+      if (video.currentTime >= trimEnd - 0.04) {
+        if (trimEndFiredForClip.current !== clip.id) {
+          trimEndFiredForClip.current = clip.id;
+          onClipTrimEnd?.();
+        }
+      } else if (onProgramAdvance && Math.abs(globalFromVideo - playhead) > 0.12) {
+        onProgramAdvance(Math.max(timelineOffset, globalFromVideo));
+      } else if (Math.abs(video.currentTime - active.sourceTime) > 0.12) {
+        video.currentTime = Math.min(active.sourceTime, trimEnd - 0.02);
       }
+
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, context]);
+  }, [isPlaying, context, onClipTrimEnd, onProgramAdvance, playhead]);
 
   const transportDisabled = !context || duration <= 0;
 
