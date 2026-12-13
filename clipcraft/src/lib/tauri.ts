@@ -2,7 +2,23 @@ import { invoke } from "@tauri-apps/api/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import type { ExportProgress, ExportQuality, TimelineClip } from "../types";
+import type {
+  ExportFinishedPayload,
+  ExportProgress,
+  ExportQuality,
+  ExportStartedPayload,
+  TimelineClip,
+} from "../types";
+
+/** Required audio extensions for the import file picker (M-4). */
+export const PICK_MEDIA_AUDIO_EXTENSIONS = [
+  "mp3",
+  "wav",
+  "aac",
+  "m4a",
+  "flac",
+  "ogg",
+] as const;
 
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -44,7 +60,7 @@ export async function pickMediaFiles(): Promise<string[]> {
       },
       {
         name: "Audio",
-        extensions: ["mp3", "wav", "aac", "m4a", "flac", "ogg"],
+        extensions: [...PICK_MEDIA_AUDIO_EXTENSIONS],
       },
     ],
   });
@@ -91,6 +107,22 @@ export function onExportProgress(
   handler: (p: ExportProgress) => void,
 ): Promise<UnlistenFn> {
   return listen<ExportProgress>("export-progress", (event) => {
+    handler(event.payload);
+  });
+}
+
+export function onExportStarted(
+  handler: (p: ExportStartedPayload) => void,
+): Promise<UnlistenFn> {
+  return listen<ExportStartedPayload>("export-started", (event) => {
+    handler(event.payload);
+  });
+}
+
+export function onExportFinished(
+  handler: (p: ExportFinishedPayload) => void,
+): Promise<UnlistenFn> {
+  return listen<ExportFinishedPayload>("export-finished", (event) => {
     handler(event.payload);
   });
 }

@@ -28,3 +28,15 @@ export interface ExportProgress {
   total: number;
   message: string;
 }
+
+/** `export-started` event payload (see `src-tauri/README.md`). */
+export interface ExportStartedPayload {
+  output_path: string;
+  clip_count: number;
+  quality: ExportQuality;
+}
+
+/** `export-finished` event payload; not emitted when `export_project` rejects. */
+export interface ExportFinishedPayload {
+  output_path: string;
+}
