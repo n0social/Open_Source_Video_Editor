@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 use std::sync::Mutex;
 
-pub struct ExportGuard(Mutex<()>);
+pub struct ExportGuard(pub Mutex<()>);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportRequest {
