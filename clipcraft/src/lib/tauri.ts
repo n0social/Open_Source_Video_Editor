@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { timelineClipToExportWire } from "../clip-schema";
 import type {
   ExportFinishedPayload,
   ExportProgress,
@@ -87,11 +88,7 @@ export async function exportTimeline(
 ): Promise<void> {
   await invoke("export_project", {
     request: {
-      clips: clips.map((c) => ({
-        source_path: c.sourcePath,
-        trim_in_secs: c.trimIn,
-        trim_out_secs: c.trimOut,
-      })),
+      clips: clips.map((c) => timelineClipToExportWire(c)),
       output_path: outputPath,
       quality:
         quality === "high"

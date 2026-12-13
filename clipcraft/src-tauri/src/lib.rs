@@ -1,3 +1,4 @@
+mod clip_schema;
 mod commands;
 mod ffmpeg;
 
