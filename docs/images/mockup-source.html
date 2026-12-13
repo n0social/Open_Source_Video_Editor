@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Video Editor UI Reference — dark palette only</title>
+  <style>
+    /* Palette only: #2C3333 #27374D #526D82 #9DB2BF — plus derived dark monitor #141819 */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1280px;
+      height: 800px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 12px;
+      color: #9db2bf;
+      background: #2c3333;
+      overflow: hidden;
+    }
+    .win { display: flex; flex-direction: column; height: 100%; background: #2c3333; }
+    .toolbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; background: #27374d;
+      border-bottom: 1px solid #526d82;
+    }
+    .brand { font-weight: 600; margin-right: 16px; color: #9db2bf; }
+    .brand small { display: block; font-weight: 400; font-size: 10px; color: #526d82; }
+    .btn {
+      padding: 7px 14px; border-radius: 4px; border: 1px solid #526d82;
+      background: #2c3333; color: #9db2bf; font-size: 11px;
+    }
+    .btn.primary { background: #526d82; color: #2c3333; border-color: #526d82; }
+    .spacer { flex: 1; }
+    .body { display: flex; flex: 1; min-height: 0; background: #2c3333; }
+    .bin {
+      width: 168px; background: #27374d; border-right: 1px solid #526d82;
+      display: flex; flex-direction: column;
+    }
+    .head {
+      padding: 8px 10px; font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #526d82; background: #2c3333;
+      border-bottom: 1px solid #526d82;
+    }
+    .bin-item {
+      padding: 10px; border-bottom: 1px solid #526d82;
+      font-size: 11px; color: #9db2bf;
+    }
+    .bin-item span { color: #526d82; font-size: 10px; }
+    .center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .monitors {
+      display: grid; grid-template-columns: 1fr 1.2fr 200px;
+      flex: 1; min-height: 0; border-bottom: 1px solid #526d82;
+      background: #27374d;
+    }
+    .panel { display: flex; flex-direction: column; border-right: 1px solid #526d82; background: #27374d; }
+    .monitor {
+      flex: 1; margin: 10px; background: #141819; border-radius: 2px;
+      border: 1px solid #526d82; position: relative; overflow: hidden;
+    }
+    .monitor.program::after {
+      content: ""; position: absolute; inset: 14% 10%;
+      background: #27374d; border: 1px solid #526d82; opacity: 0.9;
+    }
+    .monitor.source::after {
+      content: ""; position: absolute; inset: 20% 14%;
+      background: #2c3333; border: 1px dashed #526d82;
+    }
+    .transport {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      border-top: 1px solid #526d82; background: #2c3333;
+    }
+    .play { width: 28px; height: 28px; border-radius: 4px; background: #526d82; border: none; color: #2c3333; }
+    .scrub { flex: 1; height: 4px; background: #2c3333; border-radius: 2px; position: relative; border: 1px solid #526d82; }
+    .scrub i { position: absolute; left: 0; width: 42%; height: 100%; background: #526d82; border-radius: 1px; }
+    .tc { color: #526d82; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .insp { padding: 12px; flex: 1; background: #27374d; }
+    .field { margin-bottom: 12px; }
+    .field label { font-size: 10px; color: #526d82; display: block; margin-bottom: 4px; }
+    .field input {
+      width: 100%; padding: 6px 8px; background: #2c3333; border: 1px solid #526d82;
+      border-radius: 3px; color: #9db2bf; font-size: 11px;
+    }
+    .timeline { background: #27374d; padding: 10px 14px 14px; height: 200px; border-top: 1px solid #526d82; }
+    .tracks {
+      display: grid; grid-template-columns: 44px 1fr; border: 1px solid #526d82;
+      border-radius: 4px; overflow: hidden; height: 120px;
+    }
+    .labels { background: #2c3333; border-right: 1px solid #526d82; }
+    .labels div {
+      height: 60px; padding: 8px; color: #526d82; font-size: 11px;
+      border-bottom: 1px solid #526d82;
+    }
+    .labels div:last-child { border-bottom: none; }
+    .track-area {
+      position: relative;
+      background: repeating-linear-gradient(90deg, #2c3333 0, #2c3333 59px, #27374d 59px, #27374d 60px);
+    }
+    .clip {
+      position: absolute; height: 44px; top: 8px; border-radius: 3px;
+      background: #27374d; border: 1px solid #526d82;
+      border-top: 3px solid #526d82; padding: 6px 8px; font-size: 10px; color: #9db2bf;
+    }
+    .clip.sel { background: #526d82; border-color: #9db2bf; color: #2c3333; box-shadow: 0 0 0 1px #9db2bf; }
+    .c1 { left: 20px; width: 140px; }
+    .c2 { left: 172px; width: 110px; }
+    .c3 { left: 294px; width: 180px; }
+    .audio { top: 72px; left: 20px; width: 454px; height: 36px; border-top-color: #526d82; background: #27374d; }
+    .wave {
+      position: absolute; inset: 10px 4px 4px; opacity: 0.45;
+      background: repeating-linear-gradient(90deg, #526d82 0 2px, transparent 2px 5px);
+    }
+    .ph {
+      position: absolute; top: 0; bottom: 0; left: 320px; width: 2px;
+      background: #9db2bf; z-index: 5;
+    }
+    .ph::before {
+      content: ""; position: absolute; top: 0; left: -5px;
+      border: 6px solid transparent; border-top-color: #9db2bf;
+    }
+    .tools { display: flex; gap: 6px; margin-bottom: 8px; }
+    .tool {
+      width: 26px; height: 26px; border-radius: 3px; border: 1px solid #526d82;
+      background: #2c3333; color: #526d82; font-size: 10px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tool.on { background: #526d82; color: #2c3333; }
+  </style>
+</head>
+<body>
+  <div class="win">
+    <header class="toolbar">
+      <div class="brand">Video Editor<small>Offline · MP4 export</small></div>
+      <button class="btn" type="button">Import</button>
+      <button class="btn" type="button">Slice</button>
+      <button class="btn" type="button">Export quality ▾</button>
+      <button class="btn primary" type="button">Export MP4</button>
+      <span class="spacer"></span>
+      <span class="tc">01:24:08</span>
+    </header>
+    <div class="body">
+      <aside class="bin">
+        <div class="head">Media bin</div>
+        <div class="bin-item">interview_take2.mp4<span>02:14:03</span></div>
+        <div class="bin-item">broll_street.mov<span>00:48:12</span></div>
+        <div class="bin-item">room_tone.wav<span>02:14:03</span></div>
+      </aside>
+      <div class="center">
+        <div class="monitors">
+          <section class="panel">
+            <div class="head">Source</div>
+            <div class="monitor source"></div>
+            <div class="transport">
+              <button class="play" type="button">▶</button>
+              <span class="tc">I · O · 00:12 – 01:05</span>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="head">Program</div>
+            <div class="monitor program"></div>
+            <div class="transport">
+              <button class="play" type="button">▶</button>
+              <div class="scrub"><i></i></div>
+              <span class="tc">0:42:18 / 2:05:44</span>
+            </div>
+          </section>
+          <aside class="panel">
+            <div class="head">Inspector</div>
+            <div class="insp">
+              <div class="field"><label>Trim in</label><input value="0.00" readonly /></div>
+              <div class="field"><label>Trim out</label><input value="48.12" readonly /></div>
+              <button class="btn" type="button" style="width:100%;margin-bottom:8px">Split at playhead</button>
+              <button class="btn" type="button" style="width:100%">Remove clip</button>
+            </div>
+          </aside>
+        </div>
+        <div class="timeline">
+          <div class="tools">
+            <div class="tool on">↖</div>
+            <div class="tool">⌘</div>
+            <div class="tool">↕</div>
+          </div>
+          <div class="tracks">
+            <div class="labels"><div>V1</div><div>A1</div></div>
+            <div class="track-area">
+              <div class="clip c1">interview_take2</div>
+              <div class="clip c2 sel">broll_street</div>
+              <div class="clip c3">interview_take2</div>
+              <div class="clip audio"><div class="wave"></div></div>
+              <div class="ph"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

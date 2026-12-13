@@ -8,11 +8,11 @@
 
   --cc-bg-app: #2c3333;
   --cc-bg-panel: #27374d;
-  --cc-bg-elevated: #2f4252;
-  --cc-bg-monitor: #1a1f1f;
-  --cc-border-subtle: #3d4f5f;
+  --cc-bg-elevated: #27374d;
+  --cc-bg-monitor: #141819;
+  --cc-border-subtle: #526d82;
   --cc-border-strong: #9db2bf;
-  --cc-text-primary: #e8eef1;
+  --cc-text-primary: #9db2bf;
   --cc-text-muted: #9db2bf;
   --cc-text-disabled: #6d7f87;
   --cc-accent: #526d82;
