@@ -1,3 +1,4 @@
+/** @deprecated Use `components/layout/ProgramMonitor` — kept for reference during shell migration. */
 import { useEffect, useRef } from "react";
 import { mediaSrc } from "../lib/tauri";
 import { formatTime } from "../lib/time";

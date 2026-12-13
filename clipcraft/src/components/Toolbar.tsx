@@ -1,3 +1,4 @@
+/** @deprecated Use `TopBar`, `StatusBar`, and export flow in `App` — kept for reference during shell migration. */
 import type { ExportQuality } from "../types";
 
 type Props = {

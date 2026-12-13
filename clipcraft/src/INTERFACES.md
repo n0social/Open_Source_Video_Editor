@@ -45,7 +45,8 @@ Future: `onAssetSelect`, `onAssetDragStart`, `activeTab`.
 | `playhead` | `number` | Timeline seconds |
 | `duration` | `number` | Sequence duration |
 | `onTogglePlay` | `() => void` | Play/pause |
-| `transport?` | `Partial<TransportBarProps>` | Skip/rewind/ff handlers |
+| `onScrub?` | `(t: number) => void` | Transport range scrubber |
+| `transport?` | `Partial<Omit<TransportBarProps, "onScrub">>` | Skip/rewind/ff handlers |
 
 ## `TransportBar`
 
@@ -54,6 +55,7 @@ Future: `onAssetSelect`, `onAssetDragStart`, `activeTab`.
 | `playhead`, `duration`, `isPlaying` | numbers/bool | Display |
 | `disabled?` | `boolean` | Gray out controls |
 | `onTogglePlay`, `onSkipBack`, `onSkipForward`, `onRewind`, `onFastForward` | optional callbacks | Transport actions |
+| `onScrub?` | `(t: number) => void` | Range scrubber when provided |
 
 ## `TimelineChrome`
 
@@ -65,6 +67,8 @@ Future: `onAssetSelect`, `onAssetDragStart`, `activeTab`.
 | `duration` | `number` | Total length |
 | `onSelect` | `(id: string) => void` | Clip click |
 | `onScrub` | `(t: number) => void` | Click empty lane to scrub |
+| `onSlice?` | `() => void` | Razor tool — split at playhead (stub) |
+| `canSlice?` | `boolean` | Enable razor when split is valid |
 
 Future: tool mode, zoom %, snapping, multi-track placement, `activeToolId`.
 
