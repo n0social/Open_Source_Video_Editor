@@ -1,9 +1,10 @@
 # Open Source Video Editor
 
-**ClipCraft** — a lightweight, offline desktop video editor (no ads, no watermarks).
+A lightweight **offline** desktop video editor — no ads, no watermarks, no required internet.
 
-- [Product & feature spec](docs/CLIPCRAFT_PRODUCT_SPEC.md)
-- App source: [`clipcraft/`](clipcraft/) (Tauri + React + FFmpeg)
+- **[Feature list](docs/FEATURES.md)** (what we are building, by version)
+- [Full product & design spec](docs/CLIPCRAFT_PRODUCT_SPEC.md)
+- App source: [`clipcraft/`](clipcraft/) (temporary folder name; **product name TBD**)
 
 ## Quick start
 
