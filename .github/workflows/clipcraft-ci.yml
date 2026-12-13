@@ -1,0 +1,67 @@
+# B-0-02: Linux PR checks — frontend build + Rust compile (no full `tauri build` yet).
+name: ClipCraft CI
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+    paths:
+      - "clipcraft/**"
+      - ".github/workflows/clipcraft-ci.yml"
+      - "docs/FFMPEG.md"
+      - "clipcraft/rust-toolchain.toml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "clipcraft/**"
+      - ".github/workflows/clipcraft-ci.yml"
+      - "docs/FFMPEG.md"
+      - "clipcraft/rust-toolchain.toml"
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: clipcraft
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies (Tauri / GTK)
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            pkg-config
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: clipcraft/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clipcraft/src-tauri
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: cargo check
+        working-directory: clipcraft/src-tauri
+        run: cargo check --locked
