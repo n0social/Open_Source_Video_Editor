@@ -1,3 +1,5 @@
+import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
+
 export interface MediaAsset {
   id: string;
   path: string;
@@ -18,6 +20,9 @@ export interface TimelineClip {
   trimIn: number;
   /** Seconds into the source file */
   trimOut: number;
+  transform?: ClipTransform;
+  color?: ClipColor;
+  effects?: ClipEffectStub[];
 }
 
 export type ExportQuality = "high" | "balanced" | "compact";
