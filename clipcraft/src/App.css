@@ -50,11 +50,66 @@ body {
   min-width: 0;
 }
 
-.editor-shell__program {
+.editor-shell__monitors {
   flex: 1 1 55%;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   border-bottom: 1px solid var(--cc-border-subtle);
+  min-width: 0;
+}
+
+.editor-shell__source,
+.editor-shell__program {
+  min-height: 0;
+  min-width: 0;
   overflow: hidden;
+}
+
+.editor-shell__source {
+  border-right: 1px solid var(--cc-border-subtle);
+}
+
+.monitor-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--cc-bg-panel);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.monitor-panel--active {
+  outline-color: var(--cc-accent);
+}
+
+.monitor-panel__header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border-bottom: 1px solid var(--cc-border-subtle);
+  background: var(--cc-bg-app);
+  min-height: 1.75rem;
+}
+
+.monitor-panel__title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cc-text-disabled);
+}
+
+.monitor-panel__subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitor-panel__stage {
+  flex: 1;
+  min-height: 0;
 }
 
 .editor-shell__timeline {
@@ -275,6 +330,29 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.media-card:not(:disabled) {
+  cursor: pointer;
+}
+
+.media-card:not(:disabled):hover {
+  border-color: var(--cc-border-subtle);
+  background: rgba(82, 109, 130, 0.12);
+}
+
+.media-card--selected {
+  border-color: var(--cc-accent-blue);
+  box-shadow: 0 0 0 1px var(--cc-accent-blue);
 }
 
 .media-card--placeholder {
@@ -303,12 +381,52 @@ body {
   text-overflow: ellipsis;
 }
 
+/* —— Source monitor (B-1.1-01) —— */
+.source-monitor__stage {
+  display: grid;
+  place-items: center;
+  background: var(--cc-bg-monitor);
+  padding: 0.5rem;
+}
+
+.source-monitor__video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0.35rem;
+  background: #000;
+}
+
+.source-monitor__empty {
+  text-align: center;
+  max-width: 240px;
+  padding: 0.5rem;
+}
+
+.source-io-bar {
+  padding: 0.35rem 0.65rem;
+  border-top: 1px solid var(--cc-border-subtle);
+  background: var(--cc-bg-app);
+}
+
+.source-io-bar__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.source-io-bar__hint {
+  margin: 0.25rem 0 0;
+}
+
+.media-card--selected {
+  box-shadow: 0 0 0 1px var(--cc-accent);
+}
+
 /* —— Program monitor (B-1.0-05) —— */
 .program-monitor {
-  display: flex;
-  flex-direction: column;
   height: 100%;
-  background: var(--cc-bg-panel);
 }
 
 .program-monitor__stage {

@@ -8,7 +8,8 @@ Shell components under `src/components/layout/`. Wire editor state through these
 |------|------|------|
 | `topBar` | `ReactNode` | Full-width header slot |
 | `mediaBin` | `ReactNode` | Left column, full height |
-| `programMonitor` | `ReactNode` | Center top |
+| `sourceMonitor` | `ReactNode` | Center top-left (B-1.1-01) |
+| `programMonitor` | `ReactNode` | Center top-right |
 | `timeline` | `ReactNode` | Center bottom |
 | `inspector` | `ReactNode` | Right column, full height |
 | `statusBar` | `ReactNode` | Footer status line |
@@ -35,12 +36,31 @@ Shell components under `src/components/layout/`. Wire editor state through these
 | `onImport?` | `() => void` | Import and append timeline clips (`+`) |
 | `onImportToBinOnly?` | `() => void` | Bin-only import (`⊕`, no auto clip) |
 
-Future: `onAssetSelect`, `onAssetDragStart`, drag-to-timeline, `activeTab`.
+| `selectedAssetId?` | `string \| null` | Highlight bin item loaded in source monitor |
+| `onSelectAsset?` | `(assetId: string) => void` | Single click → load source (clears timeline selection) |
+| `onOpenSourceAsset?` | `(assetId: string) => void` | Double-click / Enter → load source |
+
+Future: `onAssetDragStart`, drag-to-timeline, `activeTab`.
+
+## `SourceMonitor`
+
+| Prop | Type | Role |
+|------|------|------|
+| `asset` | `MediaAsset \| null` | Bin clip shown in source viewer |
+| `playhead` | `number` | Source time (seconds) |
+| `duration` | `number` | Full source length |
+| `isPlaying` | `boolean` | Source transport state |
+| `marks` | `SourceIoMarks` | In/out stub display |
+| `isActive` | `boolean` | Focus ring — routes `Space` / `I` / `O` |
+| `onActivate?` | `() => void` | Pointer focus → source |
+| `onTogglePlay?`, `onScrub?` | callbacks | Source-only transport |
 
 ## `ProgramMonitor`
 
 | Prop | Type | Role |
 |------|------|------|
+| `isActive?` | `boolean` | Focus ring — program shortcuts |
+| `onActivate?` | `() => void` | Pointer focus → program |
 | `context` | `{ clip, sourceTime, timelineOffset } \| null` | Active clip at playhead |
 | `onProgramAdvance?` | `(t: number) => void` | Sync playhead during playback (multi-clip) |
 | `onClipTrimEnd?` | `() => void` | Advance to next clip at trim-out |
@@ -77,11 +97,20 @@ Future: `onAssetSelect`, `onAssetDragStart`, drag-to-timeline, `activeTab`.
 
 Future: zoom %, snapping, multi-track placement, drag-from-bin.
 
+## `MediaBinPanel` (selection)
+
+| Prop | Type | Role |
+|------|------|------|
+| `selectedAssetId?` | `string \| null` | Bin item highlighted for preview |
+| `onSelectAsset?` | `(assetId: string) => void` | Click imported item → program monitor bin preview (no timeline edit) |
+
 ## `InspectorPanel`
 
 | Prop | Type | Role |
 |------|------|------|
-| `clip` | `TimelineClip \| null` | Selected clip |
+| `clip` | `TimelineClip \| null` | Selected timeline clip |
+| `previewAsset?` | `MediaAsset \| null` | Source-only hint when edit gate blocks trim |
+| `canEditClip?` | `boolean` | Program focus + timeline selection (`editGate`) |
 | `onChange` | `(patch: Partial<TimelineClip>) => void` | Trim updates |
 | `onDelete` | `() => void` | Remove clip |
 | `onMove` | `(dir: -1 \| 1) => void` | Reorder |

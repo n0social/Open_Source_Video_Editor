@@ -4,6 +4,8 @@ import type { TimelineClip } from "../../types";
 import { TransportBar, type TransportBarProps } from "./TransportBar";
 
 export type ProgramMonitorProps = {
+  isActive?: boolean;
+  onActivate?: () => void;
   context: {
     clip: TimelineClip;
     sourceTime: number;
@@ -23,6 +25,8 @@ export type ProgramMonitorProps = {
 };
 
 export function ProgramMonitor({
+  isActive = true,
+  onActivate,
   context,
   isPlaying,
   playhead,
@@ -127,8 +131,15 @@ export function ProgramMonitor({
   const transportDisabled = !context || duration <= 0;
 
   return (
-    <section className="program-monitor" aria-label="Program monitor">
-      <div className="program-monitor__stage">
+    <section
+      className={`program-monitor monitor-panel ${isActive ? "monitor-panel--active" : ""}`}
+      aria-label="Program monitor"
+      onPointerDown={onActivate}
+    >
+      <header className="monitor-panel__header">
+        <span className="monitor-panel__title">Program</span>
+      </header>
+      <div className="program-monitor__stage monitor-panel__stage">
         {context ? (
           <video ref={videoRef} className="program-monitor__video" playsInline />
         ) : (

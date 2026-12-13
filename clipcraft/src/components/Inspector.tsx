@@ -3,6 +3,7 @@ import type { TimelineClip } from "../types";
 
 type Props = {
   clip: TimelineClip | null;
+  canEditClip?: boolean;
   sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
@@ -13,6 +14,7 @@ type Props = {
 
 export function Inspector({
   clip,
+  canEditClip = true,
   sourceDurationSecs,
   onChange,
   onDelete,
@@ -20,7 +22,7 @@ export function Inspector({
   onSplit,
   canSplit,
 }: Props) {
-  if (!clip) {
+  if (!clip || !canEditClip) {
     return (
       <aside className="inspector">
         <h2 className="panel-title">Clip</h2>

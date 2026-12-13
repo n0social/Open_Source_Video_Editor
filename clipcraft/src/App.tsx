@@ -7,6 +7,7 @@ import { ProgramMonitor } from "./components/layout/ProgramMonitor";
 import { StatusBar } from "./components/layout/StatusBar";
 import { TimelineChrome } from "./components/layout/TimelineChrome";
 import { TopBar } from "./components/layout/TopBar";
+import { SourceMonitor } from "./components/layout/SourceMonitor";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { shouldBlockGlobalShortcuts } from "./lib/keyboard";
@@ -46,8 +47,18 @@ type BannerKind = "info" | "success" | "error";
 type BannerState = { message: string; kind: BannerKind };
 
 export default function App() {
-  const { state, dispatch, duration, selectedClip, playheadContext, setPlaying } =
-    useEditor();
+  const {
+    state,
+    dispatch,
+    duration,
+    sourceAsset,
+    sourceDuration,
+    selectedClip,
+    canEditClip,
+    playheadContext,
+    setPlaying,
+    setSourcePlaying,
+  } = useEditor();
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -211,6 +222,7 @@ export default function App() {
   );
 
   const canSplit =
+    canEditClip &&
     !!playheadContext &&
     playheadContext.localTime > 0.05 &&
     playheadContext.localTime < clipDuration(playheadContext.clip) - 0.05;
@@ -285,9 +297,29 @@ export default function App() {
           splitAtPlayhead();
         }
       }
-      if (e.key === " ") {
+      if (e.key === " " && state.activeMonitor === "program") {
         e.preventDefault();
         if (duration > 0) setPlaying(!state.isPlaying);
+      }
+      if (e.key === " " && state.activeMonitor === "source" && sourceAsset) {
+        e.preventDefault();
+        setSourcePlaying(!state.sourceIsPlaying);
+      }
+      if (
+        state.activeMonitor === "source" &&
+        sourceAsset &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        if (e.key === "i" || e.key === "I") {
+          e.preventDefault();
+          dispatch({ type: "SET_SOURCE_MARK_IN" });
+        }
+        if (e.key === "o" || e.key === "O") {
+          e.preventDefault();
+          dispatch({ type: "SET_SOURCE_MARK_OUT" });
+        }
       }
       if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "I")) {
         e.preventDefault();
@@ -307,8 +339,12 @@ export default function App() {
     importDialogOpen,
     openImportDialog,
     setPlaying,
+    setSourcePlaying,
+    sourceAsset,
     splitAtPlayhead,
+    state.activeMonitor,
     state.isPlaying,
+    state.sourceIsPlaying,
   ]);
 
   const scrubTo = (t: number) => {
@@ -360,10 +396,32 @@ export default function App() {
           onSearchChange={setMediaSearch}
           onImport={importClips}
           onImportToBinOnly={importToBinOnly}
+          selectedAssetId={state.sourceAssetId}
+          onSelectAsset={(id) => dispatch({ type: "LOAD_SOURCE_ASSET", assetId: id })}
+        />
+      }
+      sourceMonitor={
+        <SourceMonitor
+          asset={sourceAsset}
+          playhead={state.sourcePlayhead}
+          duration={sourceDuration}
+          isPlaying={state.sourceIsPlaying}
+          marks={state.sourceMarks}
+          isActive={state.activeMonitor === "source"}
+          onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "source" })}
+          onTogglePlay={() => setSourcePlaying(!state.sourceIsPlaying)}
+          onScrub={(t) => {
+            dispatch({ type: "SET_SOURCE_PLAYING", playing: false });
+            dispatch({ type: "SET_SOURCE_PLAYHEAD", time: t });
+          }}
+          onPlaybackEnd={() => setSourcePlaying(false)}
+          onDecodeError={(message) => showBanner(message, "error")}
         />
       }
       programMonitor={
         <ProgramMonitor
+          isActive={state.activeMonitor === "program"}
+          onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" })}
           context={playheadContext}
           isPlaying={state.isPlaying}
           playhead={state.playhead}
@@ -391,24 +449,30 @@ export default function App() {
           onScrub={scrubTo}
           onSlice={splitAtPlayhead}
           canSlice={canSplit}
-          onSliceAtTime={splitAtTime}
-          canSliceAtTime={(t) => canSplitAtTime(state.clips, t)}
+          onSliceAtTime={canEditClip ? splitAtTime : undefined}
+          canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
         />
       }
       inspector={
         <InspectorPanel
           clip={selectedClip}
+          previewAsset={sourceAsset}
+          canEditClip={canEditClip}
           sourceDurationSecs={selectedSourceDuration}
           onChange={(patch) => {
-            if (selectedClip) {
+            if (selectedClip && canEditClip) {
               dispatch({ type: "UPDATE_CLIP", id: selectedClip.id, patch });
             }
           }}
           onDelete={() => {
-            if (selectedClip) dispatch({ type: "DELETE_CLIP", id: selectedClip.id });
+            if (selectedClip && canEditClip) {
+              dispatch({ type: "DELETE_CLIP", id: selectedClip.id });
+            }
           }}
           onMove={(dir) => {
-            if (selectedClip) dispatch({ type: "MOVE_CLIP", id: selectedClip.id, direction: dir });
+            if (selectedClip && canEditClip) {
+              dispatch({ type: "MOVE_CLIP", id: selectedClip.id, direction: dir });
+            }
           }}
           onSplit={splitAtPlayhead}
           canSplit={canSplit}

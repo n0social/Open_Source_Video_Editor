@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
-import type { TimelineClip } from "../../types";
+import type { MediaAsset, TimelineClip } from "../../types";
 
 export type InspectorPanelProps = {
   clip: TimelineClip | null;
+  previewAsset?: MediaAsset | null;
+  canEditClip: boolean;
   sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
@@ -16,6 +18,8 @@ type InspectorTab = "edit" | "effects" | "transitions";
 
 export function InspectorPanel({
   clip,
+  previewAsset = null,
+  canEditClip,
   sourceDurationSecs,
   onChange,
   onDelete,
@@ -59,7 +63,7 @@ export function InspectorPanel({
       <div className="inspector-panel__body">
         {tab === "edit" && (
           <>
-            {clip && (
+            {canEditClip && clip && (
               <div className="inspector-chrome inspector-chrome--stub">
                 <p className="inspector-chrome__meta">
                   <strong>{clip.label}</strong>
@@ -67,9 +71,21 @@ export function InspectorPanel({
                 <InspectorStubSections />
               </div>
             )}
+
+            {previewAsset && !canEditClip && (
+              <div className="inspector-chrome inspector-chrome--preview">
+                <p className="inspector-chrome__meta">
+                  <strong>{previewAsset.name}</strong>
+                </p>
+                <p className="muted small inspector-chrome__hint">
+                  Source monitor — select a timeline clip (program focus) to trim or edit.
+                </p>
+              </div>
+            )}
             <div className="inspector-panel__edit-core">
               <Inspector
                 clip={clip}
+                canEditClip={canEditClip}
                 sourceDurationSecs={sourceDurationSecs}
                 onChange={onChange}
                 onDelete={onDelete}
