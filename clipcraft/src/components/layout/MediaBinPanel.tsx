@@ -138,9 +138,12 @@ export function MediaBinPanel({
                     aria-pressed={selectable ? selected : undefined}
                     title={
                       selectable
-                        ? `${item.name} — click to preview in program monitor`
+                        ? `${item.name} — click to load source monitor`
                         : item.name
                     }
+                    onDoubleClick={() => {
+                      if (selectable) onSelectAsset?.(item.id);
+                    }}
                     onClick={() => {
                       if (selectable) onSelectAsset(item.id);
                     }}

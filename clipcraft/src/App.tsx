@@ -7,6 +7,7 @@ import { ProgramMonitor } from "./components/layout/ProgramMonitor";
 import { StatusBar } from "./components/layout/StatusBar";
 import { TimelineChrome } from "./components/layout/TimelineChrome";
 import { TopBar } from "./components/layout/TopBar";
+import { SourceMonitor } from "./components/layout/SourceMonitor";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { shouldBlockGlobalShortcuts } from "./lib/keyboard";
@@ -50,14 +51,13 @@ export default function App() {
     state,
     dispatch,
     duration,
-    monitorDuration,
-    monitorPlayhead,
+    sourceAsset,
+    sourceDuration,
     selectedClip,
-    selectedBinAsset,
     canEditClip,
     playheadContext,
-    monitorContext,
     setPlaying,
+    setSourcePlaying,
   } = useEditor();
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -271,30 +271,21 @@ export default function App() {
 
   const advancePlayhead = useCallback(
     (time: number) => {
-      if (state.monitorSource === "bin") {
-        dispatch({ type: "SET_BIN_PREVIEW_TIME", time });
-      } else {
-        dispatch({ type: "SET_PLAYHEAD", time });
-      }
+      dispatch({ type: "SET_PLAYHEAD", time });
     },
-    [dispatch, state.monitorSource],
+    [dispatch],
   );
 
   const handleClipTrimEnd = useCallback(() => {
-    if (!monitorContext) return;
-    if (state.monitorSource === "bin") {
-      setPlaying(false);
-      return;
-    }
-    const clipEnd =
-      monitorContext.timelineOffset + clipDuration(monitorContext.clip);
+    if (!playheadContext) return;
+    const clipEnd = playheadContext.timelineOffset + clipDuration(playheadContext.clip);
     if (clipEnd >= duration - 1e-4) {
       dispatch({ type: "SET_PLAYHEAD", time: duration });
       setPlaying(false);
       return;
     }
     dispatch({ type: "SET_PLAYHEAD", time: clipEnd + 0.001 });
-  }, [dispatch, duration, monitorContext, setPlaying, state.monitorSource]);
+  }, [dispatch, duration, playheadContext, setPlaying]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -306,9 +297,29 @@ export default function App() {
           splitAtPlayhead();
         }
       }
-      if (e.key === " ") {
+      if (e.key === " " && state.activeMonitor === "program") {
         e.preventDefault();
-        if (monitorDuration > 0) setPlaying(!state.isPlaying);
+        if (duration > 0) setPlaying(!state.isPlaying);
+      }
+      if (e.key === " " && state.activeMonitor === "source" && sourceAsset) {
+        e.preventDefault();
+        setSourcePlaying(!state.sourceIsPlaying);
+      }
+      if (
+        state.activeMonitor === "source" &&
+        sourceAsset &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        if (e.key === "i" || e.key === "I") {
+          e.preventDefault();
+          dispatch({ type: "SET_SOURCE_MARK_IN" });
+        }
+        if (e.key === "o" || e.key === "O") {
+          e.preventDefault();
+          dispatch({ type: "SET_SOURCE_MARK_OUT" });
+        }
       }
       if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "I")) {
         e.preventDefault();
@@ -323,36 +334,27 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [
     canSplit,
-    monitorDuration,
+    duration,
     exportDialogOpen,
     importDialogOpen,
     openImportDialog,
     setPlaying,
+    setSourcePlaying,
+    sourceAsset,
     splitAtPlayhead,
+    state.activeMonitor,
     state.isPlaying,
+    state.sourceIsPlaying,
   ]);
 
   const scrubTo = (t: number) => {
     dispatch({ type: "SET_PLAYING", playing: false });
-    if (state.monitorSource === "bin") {
-      dispatch({ type: "SET_BIN_PREVIEW_TIME", time: t });
-    } else {
-      dispatch({ type: "SET_PLAYHEAD", time: t });
-    }
-  };
-
-  const scrubTimeline = (t: number) => {
-    dispatch({ type: "SET_PLAYING", playing: false });
-    if (state.monitorSource === "bin") {
-      dispatch({ type: "SELECT_CLIP", id: state.selectedClipId });
-    }
     dispatch({ type: "SET_PLAYHEAD", time: t });
   };
 
-  const selectedSourceDuration =
-    canEditClip && selectedClip
-      ? state.assets.find((a) => a.id === selectedClip.assetId)?.duration
-      : undefined;
+  const selectedSourceDuration = selectedClip
+    ? state.assets.find((a) => a.id === selectedClip.assetId)?.duration
+    : undefined;
 
   return (
     <>
@@ -390,31 +392,50 @@ export default function App() {
       mediaBin={
         <MediaBinPanel
           assets={state.assets}
-          selectedAssetId={state.selectedBinAssetId}
           searchQuery={mediaSearch}
           onSearchChange={setMediaSearch}
-          onSelectAsset={(id) => dispatch({ type: "SELECT_BIN_ASSET", id })}
           onImport={importClips}
           onImportToBinOnly={importToBinOnly}
+          selectedAssetId={state.sourceAssetId}
+          onSelectAsset={(id) => dispatch({ type: "LOAD_SOURCE_ASSET", assetId: id })}
+        />
+      }
+      sourceMonitor={
+        <SourceMonitor
+          asset={sourceAsset}
+          playhead={state.sourcePlayhead}
+          duration={sourceDuration}
+          isPlaying={state.sourceIsPlaying}
+          marks={state.sourceMarks}
+          isActive={state.activeMonitor === "source"}
+          onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "source" })}
+          onTogglePlay={() => setSourcePlaying(!state.sourceIsPlaying)}
+          onScrub={(t) => {
+            dispatch({ type: "SET_SOURCE_PLAYING", playing: false });
+            dispatch({ type: "SET_SOURCE_PLAYHEAD", time: t });
+          }}
+          onPlaybackEnd={() => setSourcePlaying(false)}
+          onDecodeError={(message) => showBanner(message, "error")}
         />
       }
       programMonitor={
         <ProgramMonitor
-          context={monitorContext}
+          isActive={state.activeMonitor === "program"}
+          onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" })}
+          context={playheadContext}
           isPlaying={state.isPlaying}
-          playhead={monitorPlayhead}
-          duration={monitorDuration}
+          playhead={state.playhead}
+          duration={duration}
           onTogglePlay={() => setPlaying(!state.isPlaying)}
-          onScrub={scrubTimeline}
+          onScrub={scrubTo}
           onProgramAdvance={advancePlayhead}
           onClipTrimEnd={handleClipTrimEnd}
           onDecodeError={(message) => showBanner(message, "error")}
           transport={{
             onSkipBack: () => scrubTo(0),
-            onSkipForward: () => scrubTo(monitorDuration),
-            onRewind: () => scrubTo(Math.max(0, monitorPlayhead - 5)),
-            onFastForward: () =>
-              scrubTo(Math.min(monitorDuration, monitorPlayhead + 5)),
+            onSkipForward: () => scrubTo(duration),
+            onRewind: () => scrubTo(Math.max(0, state.playhead - 5)),
+            onFastForward: () => scrubTo(Math.min(duration, state.playhead + 5)),
           }}
         />
       }
@@ -422,36 +443,34 @@ export default function App() {
         <TimelineChrome
           clips={state.clips}
           selectedId={state.selectedClipId}
-          playhead={monitorPlayhead}
+          playhead={state.playhead}
           duration={duration}
           onSelect={(id) => dispatch({ type: "SELECT_CLIP", id })}
           onScrub={scrubTo}
           onSlice={splitAtPlayhead}
           canSlice={canSplit}
           onSliceAtTime={canEditClip ? splitAtTime : undefined}
-          canSliceAtTime={(t) =>
-            canEditClip && canSplitAtTime(state.clips, t)
-          }
+          canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
         />
       }
       inspector={
         <InspectorPanel
-          clip={canEditClip ? selectedClip : null}
-          previewAsset={!canEditClip ? selectedBinAsset : null}
+          clip={selectedClip}
+          previewAsset={sourceAsset}
           canEditClip={canEditClip}
           sourceDurationSecs={selectedSourceDuration}
           onChange={(patch) => {
-            if (canEditClip && selectedClip) {
+            if (selectedClip && canEditClip) {
               dispatch({ type: "UPDATE_CLIP", id: selectedClip.id, patch });
             }
           }}
           onDelete={() => {
-            if (canEditClip && selectedClip) {
+            if (selectedClip && canEditClip) {
               dispatch({ type: "DELETE_CLIP", id: selectedClip.id });
             }
           }}
           onMove={(dir) => {
-            if (canEditClip && selectedClip) {
+            if (selectedClip && canEditClip) {
               dispatch({ type: "MOVE_CLIP", id: selectedClip.id, direction: dir });
             }
           }}
