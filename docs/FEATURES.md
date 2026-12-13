@@ -4,6 +4,8 @@ What the **open-source offline video editor** in this repo will include. We take
 
 **App name:** TBD (repo: [Open_Source_Video_Editor](https://github.com/n0social/Open_Source_Video_Editor); code in [`clipcraft/`](../clipcraft/) until renamed).
 
+**Implementation plan:** [`BUILDSET.md`](./BUILDSET.md) maps every item below to build tasks and versions.
+
 ---
 
 ## Research baseline: what “basics” mean in Premiere & Resolve

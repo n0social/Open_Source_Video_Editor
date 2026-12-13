@@ -1,8 +1,10 @@
-# Build order sheet
+# Build order sheet (immediate sprint)
 
-**Purpose:** Execution sequence for implementing the real app against the approved UI and V1.0 feature list.  
+**Full roadmap:** [`BUILDSET.md`](./BUILDSET.md) — every V1.0–V1.20 feature with Build IDs, workstreams, and mockup mapping.
+
+**Purpose:** What we code **first** (V1.0 slice of the buildset).  
 **UI source of truth:** [`images/editor-ui-target-render.png`](./images/editor-ui-target-render.png) + [`images/mockup-source.html`](./images/mockup-source.html)  
-**Feature source of truth:** [`FEATURES.md`](./FEATURES.md) (V1.0 first)  
+**Feature source of truth:** [`FEATURES.md`](./FEATURES.md)  
 **Palette / tokens:** [`../clipcraft/src/styles/tokens.css`](../clipcraft/src/styles/tokens.css)
 
 **Already in code (keep, refactor in place):** FFmpeg probe/export (Rust), editor state (trim/slice/reorder), basic toolbar timeline + inspector, import/export dialogs.
@@ -128,13 +130,9 @@ Phases **4.3**, **6.x** follow in the same PR series or a fast follow PR dependi
 
 ---
 
-## Explicit non-goals until V1.0 tag
+## Deferred to later versions (see BUILDSET)
 
-- Source monitor, insert/overwrite edits (V1.1)
-- Multi-track V2/A1 waveforms (V1.7)
-- Functional Effects / Transitions / Transform sliders (V1.13–V1.14+)
-- Undo/redo, project files (V1.2)
-- Renaming app from folder `clipcraft/` unless Sky picks a name
+Everything in **V1.1–V1.20** is planned in [`BUILDSET.md`](./BUILDSET.md), including: source monitor, projects, JKL, snap/zoom, ripple/slip/slide, audio tracks, V2, transitions, titles, markers, bundled FFmpeg, and HW encode.
 
 ---
 
@@ -142,9 +140,10 @@ Phases **4.3**, **6.x** follow in the same PR series or a fast follow PR dependi
 
 | Doc | Role |
 |-----|------|
-| [`BUILD_ORDER.md`](./BUILD_ORDER.md) | This sheet |
-| [`FEATURES.md`](./FEATURES.md) | What V1.0 must include |
-| [`CLIPCRAFT_PRODUCT_SPEC.md`](./CLIPCRAFT_PRODUCT_SPEC.md) | Behavior details (slice, export) |
+| [`BUILDSET.md`](./BUILDSET.md) | **Full** V1.0–V1.20 build plan |
+| [`BUILD_ORDER.md`](./BUILD_ORDER.md) | This sprint (V1.0 only) |
+| [`FEATURES.md`](./FEATURES.md) | Feature checklists |
+| [`CLIPCRAFT_PRODUCT_SPEC.md`](./CLIPCRAFT_PRODUCT_SPEC.md) | Behavior details |
 | [`images/editor-ui-target-render.png`](./images/editor-ui-target-render.png) | Visual target |
 
 ---
