@@ -2,193 +2,287 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Video Editor UI Reference — dark palette only</title>
+  <title>Video Editor UI — Vision-style layout, Sky palette</title>
   <style>
-    /* Palette only: #2C3333 #27374D #526D82 #9DB2BF — plus derived dark monitor #141819 */
+    /* Sky palette: #2C3333 #27374D #526D82 #9DB2BF — monitor #141819 */
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      width: 1280px;
-      height: 800px;
+      width: 1440px; height: 900px;
       font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: 12px;
-      color: #9db2bf;
-      background: #2c3333;
-      overflow: hidden;
+      font-size: 12px; color: #9db2bf; background: #2c3333;
     }
-    .win { display: flex; flex-direction: column; height: 100%; background: #2c3333; }
-    .toolbar {
-      display: flex; align-items: center; gap: 10px;
-      padding: 10px 14px; background: #27374d;
-      border-bottom: 1px solid #526d82;
+    .app { height: 100%; display: flex; flex-direction: column; }
+    .top {
+      height: 48px; display: flex; align-items: center; gap: 12px;
+      padding: 0 16px; background: #27374d; border-bottom: 1px solid #526d82;
     }
-    .brand { font-weight: 600; margin-right: 16px; color: #9db2bf; }
-    .brand small { display: block; font-weight: 400; font-size: 10px; color: #526d82; }
-    .btn {
-      padding: 7px 14px; border-radius: 4px; border: 1px solid #526d82;
-      background: #2c3333; color: #9db2bf; font-size: 11px;
+    .logo { font-weight: 600; color: #9db2bf; font-size: 14px; width: 200px; }
+    .project { flex: 1; text-align: center; color: #9db2bf; font-size: 13px; }
+    .project em { color: #526d82; font-style: normal; margin-left: 6px; font-size: 11px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 6px; border: 1px solid #526d82;
+      background: #2c3333; color: #9db2bf; font-size: 12px;
     }
-    .btn.primary { background: #526d82; color: #2c3333; border-color: #526d82; }
-    .spacer { flex: 1; }
-    .body { display: flex; flex: 1; min-height: 0; background: #2c3333; }
-    .bin {
-      width: 168px; background: #27374d; border-right: 1px solid #526d82;
+    .export-btn {
+      padding: 8px 20px; border-radius: 6px; border: none;
+      background: #526d82; color: #2c3333; font-weight: 600; font-size: 12px;
+    }
+    .main { flex: 1; display: grid; grid-template-columns: 260px 1fr 280px; min-height: 0; }
+    .media {
+      background: #27374d; border-right: 1px solid #526d82;
       display: flex; flex-direction: column;
     }
-    .head {
-      padding: 8px 10px; font-size: 10px; text-transform: uppercase;
-      letter-spacing: 0.05em; color: #526d82; background: #2c3333;
-      border-bottom: 1px solid #526d82;
+    .tabs { display: flex; border-bottom: 1px solid #526d82; }
+    .tab {
+      flex: 1; padding: 10px; text-align: center; font-size: 11px;
+      color: #526d82; background: #2c3333;
     }
-    .bin-item {
-      padding: 10px; border-bottom: 1px solid #526d82;
-      font-size: 11px; color: #9db2bf;
+    .tab.on { color: #9db2bf; background: #27374d; border-bottom: 2px solid #9db2bf; }
+    .search {
+      margin: 10px; padding: 8px 10px; border-radius: 6px;
+      border: 1px solid #526d82; background: #2c3333; color: #526d82; font-size: 11px;
     }
-    .bin-item span { color: #526d82; font-size: 10px; }
-    .center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    .monitors {
-      display: grid; grid-template-columns: 1fr 1.2fr 200px;
-      flex: 1; min-height: 0; border-bottom: 1px solid #526d82;
-      background: #27374d;
+    .grid {
+      padding: 0 10px 10px; display: grid;
+      grid-template-columns: 1fr 1fr; gap: 8px; overflow: hidden;
     }
-    .panel { display: flex; flex-direction: column; border-right: 1px solid #526d82; background: #27374d; }
-    .monitor {
-      flex: 1; margin: 10px; background: #141819; border-radius: 2px;
-      border: 1px solid #526d82; position: relative; overflow: hidden;
+    .thumb {
+      border-radius: 6px; border: 1px solid #526d82; overflow: hidden; background: #2c3333;
     }
-    .monitor.program::after {
-      content: ""; position: absolute; inset: 14% 10%;
-      background: #27374d; border: 1px solid #526d82; opacity: 0.9;
+    .thumb .img {
+      height: 64px;
+      background: linear-gradient(160deg, #526d82 0%, #27374d 45%, #2c3333 100%);
     }
-    .monitor.source::after {
-      content: ""; position: absolute; inset: 20% 14%;
-      background: #2c3333; border: 1px dashed #526d82;
+    .thumb .img.water { background: linear-gradient(160deg, #526d82, #27374d 60%, #9db2bf33); }
+    .thumb .img.audio {
+      height: 64px; display: flex; align-items: flex-end; gap: 2px; padding: 8px;
+      background: #2c3333;
     }
-    .transport {
-      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-      border-top: 1px solid #526d82; background: #2c3333;
+    .thumb .img.audio i {
+      flex: 1; background: #526d82; border-radius: 1px;
     }
-    .play { width: 28px; height: 28px; border-radius: 4px; background: #526d82; border: none; color: #2c3333; }
-    .scrub { flex: 1; height: 4px; background: #2c3333; border-radius: 2px; position: relative; border: 1px solid #526d82; }
-    .scrub i { position: absolute; left: 0; width: 42%; height: 100%; background: #526d82; border-radius: 1px; }
-    .tc { color: #526d82; font-size: 11px; font-variant-numeric: tabular-nums; }
-    .insp { padding: 12px; flex: 1; background: #27374d; }
-    .field { margin-bottom: 12px; }
-    .field label { font-size: 10px; color: #526d82; display: block; margin-bottom: 4px; }
-    .field input {
-      width: 100%; padding: 6px 8px; background: #2c3333; border: 1px solid #526d82;
-      border-radius: 3px; color: #9db2bf; font-size: 11px;
+    .thumb .img.audio i:nth-child(odd) { height: 40%; }
+    .thumb .img.audio i:nth-child(even) { height: 70%; }
+    .thumb .cap { padding: 6px 8px; font-size: 10px; color: #9db2bf; }
+    .thumb .cap span { display: block; color: #526d82; font-size: 9px; margin-top: 2px; }
+    .center-col { display: flex; flex-direction: column; background: #2c3333; min-width: 0; }
+    .player-wrap {
+      flex: 1; display: flex; flex-direction: column; padding: 12px;
+      min-height: 0;
     }
-    .timeline { background: #27374d; padding: 10px 14px 14px; height: 200px; border-top: 1px solid #526d82; }
-    .tracks {
-      display: grid; grid-template-columns: 44px 1fr; border: 1px solid #526d82;
-      border-radius: 4px; overflow: hidden; height: 120px;
+    .player {
+      flex: 1; background: #141819; border: 1px solid #526d82; border-radius: 8px;
+      position: relative; overflow: hidden;
+      background-image: linear-gradient(180deg, #526d8255 0%, #27374d 40%, #141819 100%);
     }
-    .labels { background: #2c3333; border-right: 1px solid #526d82; }
-    .labels div {
-      height: 60px; padding: 8px; color: #526d82; font-size: 11px;
-      border-bottom: 1px solid #526d82;
+    .player::after {
+      content: ""; position: absolute; inset: 8% 5%;
+      background: linear-gradient(135deg, #526d82 0%, #27374d 35%, #9db2bf66 100%);
+      border-radius: 4px; opacity: 0.85;
     }
-    .labels div:last-child { border-bottom: none; }
-    .track-area {
+    .player-bar {
+      display: flex; align-items: center; gap: 12px; margin-top: 10px;
+    }
+    .time { color: #526d82; font-variant-numeric: tabular-nums; font-size: 11px; min-width: 140px; }
+    .pill {
+      width: 36px; height: 36px; border-radius: 50%; border: none;
+      background: #526d82; color: #2c3333; font-size: 14px;
+    }
+    .inspector {
+      background: #27374d; border-left: 1px solid #526d82;
+      display: flex; flex-direction: column;
+    }
+    .ins-tabs { display: flex; border-bottom: 1px solid #526d82; }
+    .ins-tab {
+      flex: 1; padding: 10px 6px; font-size: 10px; text-align: center;
+      color: #526d82; background: #2c3333;
+    }
+    .ins-tab.on { background: #27374d; color: #9db2bf; border-bottom: 2px solid #9db2bf; }
+    .ins-body { padding: 12px; flex: 1; overflow: hidden; }
+    .sec { margin-bottom: 14px; }
+    .sec h4 { font-size: 10px; text-transform: uppercase; color: #526d82; margin-bottom: 8px; letter-spacing: 0.04em; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 11px; }
+    .slider {
+      height: 4px; background: #2c3333; border-radius: 2px; position: relative; margin: 6px 0 10px;
+      border: 1px solid #526d82;
+    }
+    .slider::after {
+      content: ""; position: absolute; left: 0; top: -4px; width: 55%;
+      height: 4px; background: #9db2bf; border-radius: 2px;
+      box-shadow: 8px -2px 0 -4px #9db2bf, 8px 2px 0 -4px #9db2bf;
+    }
+    .timeline-zone {
+      height: 280px; background: #27374d; border-top: 1px solid #526d82;
+      display: flex; flex-direction: column;
+    }
+    .tl-tools {
+      display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #526d82;
+      background: #2c3333;
+    }
+    .tl-tool {
+      width: 32px; height: 32px; border-radius: 6px; border: 1px solid #526d82;
+      background: #27374d; color: #9db2bf; font-size: 11px;
+    }
+    .tl-tool.on { background: #526d82; color: #2c3333; }
+    .tl-main {
+      flex: 1; display: grid; grid-template-columns: 52px 1fr;
+      min-height: 0;
+    }
+    .tl-labels { background: #2c3333; border-right: 1px solid #526d82; }
+    .tl-labels div {
+      height: 52px; padding: 8px; font-size: 11px; color: #526d82;
+      border-bottom: 1px solid #526d82; display: flex; align-items: center;
+    }
+    .tl-tracks {
       position: relative;
-      background: repeating-linear-gradient(90deg, #2c3333 0, #2c3333 59px, #27374d 59px, #27374d 60px);
+      background: repeating-linear-gradient(90deg, #2c3333 0, #2c3333 79px, #27374d 79px, #27374d 80px);
     }
-    .clip {
-      position: absolute; height: 44px; top: 8px; border-radius: 3px;
-      background: #27374d; border: 1px solid #526d82;
-      border-top: 3px solid #526d82; padding: 6px 8px; font-size: 10px; color: #9db2bf;
+    .track { position: relative; height: 52px; border-bottom: 1px solid #526d82; }
+    .blk {
+      position: absolute; top: 8px; height: 36px; border-radius: 4px;
+      border: 1px solid #526d82; background: #27374d;
+      font-size: 9px; padding: 4px 6px; color: #9db2bf; overflow: hidden;
     }
-    .clip.sel { background: #526d82; border-color: #9db2bf; color: #2c3333; box-shadow: 0 0 0 1px #9db2bf; }
-    .c1 { left: 20px; width: 140px; }
-    .c2 { left: 172px; width: 110px; }
-    .c3 { left: 294px; width: 180px; }
-    .audio { top: 72px; left: 20px; width: 454px; height: 36px; border-top-color: #526d82; background: #27374d; }
-    .wave {
-      position: absolute; inset: 10px 4px 4px; opacity: 0.45;
-      background: repeating-linear-gradient(90deg, #526d82 0 2px, transparent 2px 5px);
+    .blk.v { border-top: 2px solid #526d82; }
+    .blk.sel { border-color: #9db2bf; box-shadow: 0 0 0 1px #9db2bf; background: #526d82; color: #2c3333; }
+    .fade {
+      background: repeating-linear-gradient(90deg, #526d82, #526d82 4px, #27374d 4px, #8px);
+      color: #9db2bf; text-align: center; line-height: 28px;
     }
-    .ph {
-      position: absolute; top: 0; bottom: 0; left: 320px; width: 2px;
-      background: #9db2bf; z-index: 5;
+    .txt-clip {
+      background: linear-gradient(90deg, #27374d, #526d82);
+      font-weight: 600; letter-spacing: 0.05em;
     }
-    .ph::before {
+    .wave-track .blk {
+      top: 10px; height: 32px; background: #2c3333;
+      border-top: none; padding: 4px;
+    }
+    .wf {
+      height: 100%; display: flex; align-items: flex-end; gap: 1px; opacity: 0.8;
+    }
+    .wf i { flex: 1; background: #526d82; max-height: 100%; }
+    .wf.alt i { background: #9db2bf; }
+    .playhead {
+      position: absolute; top: 0; bottom: 0; left: 420px; width: 2px;
+      background: #9db2bf; z-index: 10; pointer-events: none;
+    }
+    .playhead::before {
       content: ""; position: absolute; top: 0; left: -5px;
       border: 6px solid transparent; border-top-color: #9db2bf;
     }
-    .tools { display: flex; gap: 6px; margin-bottom: 8px; }
-    .tool {
-      width: 26px; height: 26px; border-radius: 3px; border: 1px solid #526d82;
-      background: #2c3333; color: #526d82; font-size: 10px;
-      display: flex; align-items: center; justify-content: center;
+    .tl-foot {
+      height: 36px; display: flex; align-items: center; gap: 16px;
+      padding: 0 12px; background: #2c3333; border-top: 1px solid #526d82;
+      font-size: 11px; color: #526d82;
     }
-    .tool.on { background: #526d82; color: #2c3333; }
+    .zoom { flex: 1; max-width: 200px; height: 4px; background: #27374d; border: 1px solid #526d82; border-radius: 2px; position: relative; }
+    .zoom::after { content: ""; position: absolute; left: 0; width: 60%; height: 100%; background: #526d82; }
+    .snap { display: flex; align-items: center; gap: 6px; }
+    .snap i { width: 28px; height: 16px; border-radius: 8px; background: #526d82; display: inline-block; position: relative; }
+    .snap i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9db2bf; }
   </style>
 </head>
 <body>
-  <div class="win">
-    <header class="toolbar">
-      <div class="brand">Video Editor<small>Offline · MP4 export</small></div>
-      <button class="btn" type="button">Import</button>
-      <button class="btn" type="button">Slice</button>
-      <button class="btn" type="button">Export quality ▾</button>
-      <button class="btn primary" type="button">Export MP4</button>
-      <span class="spacer"></span>
-      <span class="tc">01:24:08</span>
-    </header>
-    <div class="body">
-      <aside class="bin">
-        <div class="head">Media bin</div>
-        <div class="bin-item">interview_take2.mp4<span>02:14:03</span></div>
-        <div class="bin-item">broll_street.mov<span>00:48:12</span></div>
-        <div class="bin-item">room_tone.wav<span>02:14:03</span></div>
-      </aside>
-      <div class="center">
-        <div class="monitors">
-          <section class="panel">
-            <div class="head">Source</div>
-            <div class="monitor source"></div>
-            <div class="transport">
-              <button class="play" type="button">▶</button>
-              <span class="tc">I · O · 00:12 – 01:05</span>
-            </div>
-          </section>
-          <section class="panel">
-            <div class="head">Program</div>
-            <div class="monitor program"></div>
-            <div class="transport">
-              <button class="play" type="button">▶</button>
-              <div class="scrub"><i></i></div>
-              <span class="tc">0:42:18 / 2:05:44</span>
-            </div>
-          </section>
-          <aside class="panel">
-            <div class="head">Inspector</div>
-            <div class="insp">
-              <div class="field"><label>Trim in</label><input value="0.00" readonly /></div>
-              <div class="field"><label>Trim out</label><input value="48.12" readonly /></div>
-              <button class="btn" type="button" style="width:100%;margin-bottom:8px">Split at playhead</button>
-              <button class="btn" type="button" style="width:100%">Remove clip</button>
-            </div>
-          </aside>
-        </div>
-        <div class="timeline">
-          <div class="tools">
-            <div class="tool on">↖</div>
-            <div class="tool">⌘</div>
-            <div class="tool">↕</div>
-          </div>
-          <div class="tracks">
-            <div class="labels"><div>V1</div><div>A1</div></div>
-            <div class="track-area">
-              <div class="clip c1">interview_take2</div>
-              <div class="clip c2 sel">broll_street</div>
-              <div class="clip c3">interview_take2</div>
-              <div class="clip audio"><div class="wave"></div></div>
-              <div class="ph"></div>
-            </div>
-          </div>
-        </div>
+  <div class="app">
+    <header class="top">
+      <div class="logo">Video Editor</div>
+      <div class="project">Summer Promo<em>v2</em></div>
+      <div class="top-actions">
+        <button class="icon-btn" type="button">↶</button>
+        <button class="icon-btn" type="button">↷</button>
+        <button class="icon-btn" type="button">▶</button>
+        <button class="export-btn" type="button">Export</button>
+        <button class="icon-btn" type="button">⚙</button>
       </div>
+    </header>
+    <div class="main">
+      <aside class="media">
+        <div class="tabs">
+          <div class="tab on">Project Media</div>
+          <div class="tab">Templates</div>
+        </div>
+        <div class="search">Search project media...</div>
+        <div class="grid">
+          <div class="thumb"><div class="img water"></div><div class="cap">Beach_01.mp4<span>00:45</span></div></div>
+          <div class="thumb"><div class="img water"></div><div class="cap">Tropical_View.mp4<span>01:12</span></div></div>
+          <div class="thumb"><div class="img"></div><div class="cap">Surfing.mp4<span>02:03</span></div></div>
+          <div class="thumb"><div class="img"></div><div class="cap">Text_Animation.mov<span>00:05</span></div></div>
+          <div class="thumb"><div class="img audio"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="cap">Background_Music.mp3<span>03:41</span></div></div>
+          <div class="thumb"><div class="img"></div><div class="cap">Logo_Animation.mov<span>00:08</span></div></div>
+        </div>
+      </aside>
+      <div class="center-col">
+        <div class="player-wrap">
+          <div class="player"></div>
+          <div class="player-bar">
+            <span class="time">00:04:18 / 00:15:00</span>
+            <button class="pill" type="button">▶</button>
+            <span style="color:#526d82;font-size:11px">Fit · Full</span>
+          </div>
+        </div>
+        <section class="timeline-zone">
+          <div class="tl-tools">
+            <button class="tl-tool on" type="button">↖</button>
+            <button class="tl-tool" type="button">⌁</button>
+            <button class="tl-tool" type="button">✂</button>
+            <button class="tl-tool" type="button">T</button>
+            <button class="tl-tool" type="button">⟷</button>
+          </div>
+          <div class="tl-main">
+            <div class="tl-labels"><div>V2</div><div>V1</div><div>A1</div><div>A2</div></div>
+            <div class="tl-tracks">
+              <div class="track">
+                <div class="blk v sel" style="left:24px;width:200px">Beach_01.mp4</div>
+                <div class="blk fade" style="left:228px;width:40px">Fade</div>
+                <div class="blk v" style="left:272px;width:160px">Tropical_View.mp4</div>
+              </div>
+              <div class="track">
+                <div class="blk v txt-clip" style="left:120px;width:180px">SUMMER ESCAPE</div>
+              </div>
+              <div class="track wave-track">
+                <div class="blk" style="left:24px;width:520px"><div class="wf"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:70%"></i><i style="height:35%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:80%"></i><i style="height:50%"></i><i style="height:65%"></i></div></div>
+              </div>
+              <div class="track wave-track">
+                <div class="blk" style="left:320px;width:140px"><div class="wf alt"><i style="height:50%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:65%"></i><i style="height:55%"></i><i style="height:75%"></i></div><span style="font-size:8px">Voiceover.wav</span></div>
+              </div>
+              <div class="playhead"></div>
+            </div>
+          </div>
+          <div class="tl-foot">
+            <span>Zoom</span><div class="zoom"></div><span>87%</span>
+            <div class="snap"><span>Snapping</span><i></i></div>
+          </div>
+        </section>
+      </div>
+      <aside class="inspector">
+        <div class="ins-tabs">
+          <div class="ins-tab on">Edit</div>
+          <div class="ins-tab">Effects</div>
+          <div class="ins-tab">Transitions</div>
+        </div>
+        <div class="ins-body">
+          <p style="font-size:11px;margin-bottom:12px;color:#9db2bf">Beach_01.mp4</p>
+          <div class="sec"><h4>Transform</h4>
+            <div class="row"><span>Scale</span><span>100%</span></div>
+            <div class="slider"></div>
+            <div class="row"><span>Position X</span><span>0</span></div>
+            <div class="slider"></div>
+            <div class="row"><span>Rotation</span><span>0°</span></div>
+            <div class="slider"></div>
+          </div>
+          <div class="sec"><h4>Color</h4>
+            <div class="row"><span>Brightness</span><span>100%</span></div>
+            <div class="slider"></div>
+            <div class="row"><span>Contrast</span><span>100%</span></div>
+            <div class="slider"></div>
+          </div>
+          <div class="sec"><h4>Video</h4>
+            <div class="row"><span>Opacity</span><span>100%</span></div>
+            <div class="slider"></div>
+          </div>
+        </div>
+      </aside>
     </div>
   </div>
 </body>

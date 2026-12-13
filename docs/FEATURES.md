@@ -336,7 +336,7 @@ _Last pass before we call the 1.x line “full basics parity” with NLEs._
 
 - Layout: [product spec](./CLIPCRAFT_PRODUCT_SPEC.md) — Resolve monitor/timeline layout, Premiere-simple chrome
 - Colors: `#2C3333` · `#27374D` · `#526D82` · `#9DB2BF`
-- **Approved UI reference:** [editor-ui-target-render.png](./images/editor-ui-target-render.png) — **dark-only** layout built from [`mockup-source.html`](./images/mockup-source.html) (exact hex: `#2C3333`, `#27374D`, `#526D82`, `#9DB2BF`). Do not use AI-generated images for UI reference. App tokens: `clipcraft/src/styles/tokens.css`.
+- **Approved UI reference:** [editor-ui-target-render.png](./images/editor-ui-target-render.png) — **VisionEdit-style layout** (media grid, large program monitor, Edit/Effects inspector, multi-track timeline) recolored to **Sky’s dark palette** only. Editable source: [`mockup-source.html`](./images/mockup-source.html). Layout mood board: [`layout-inspiration-reference.png`](./images/layout-inspiration-reference.png) (purple accents in that image are **not** our colors). App tokens: `clipcraft/src/styles/tokens.css`.
 
 ---
 
