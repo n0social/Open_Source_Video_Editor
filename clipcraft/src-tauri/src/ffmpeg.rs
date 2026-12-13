@@ -1,3 +1,4 @@
+use crate::clip_schema::{ClipColor, ClipEffectStub, ClipTransform};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -12,11 +13,34 @@ pub struct MediaProbe {
   pub has_video: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct ExportClip {
   pub source_path: String,
   pub trim_in_secs: f64,
   pub trim_out_secs: f64,
+  pub transform: ClipTransform,
+  pub color: ClipColor,
+  #[serde(default)]
+  pub effects: Vec<ClipEffectStub>,
+}
+
+impl Default for ExportClip {
+  fn default() -> Self {
+    Self {
+      source_path: String::new(),
+      trim_in_secs: 0.0,
+      trim_out_secs: 0.0,
+      transform: ClipTransform::default(),
+      color: ClipColor::default(),
+      effects: Vec::new(),
+    }
+  }
+}
+
+/// Schema v1: accept clip video fields; FFmpeg filters ship in B-1.13-06/07.
+fn segment_video_filter_chain(_clip: &ExportClip, _quality: &ExportQuality) -> Option<String> {
+  None
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -291,14 +315,16 @@ fn run_ffmpeg(args: &[String]) -> Result<(), String> {
 /// M-3 policy: audio-only sources are exported as MP4 with a minimal 1280×720 black video track
 /// plus the clip audio, so timeline export matches video clips and concat stays consistent.
 fn export_segment(
-  source: &str,
-  trim_in: f64,
-  trim_out: f64,
+  clip: &ExportClip,
   dest: &Path,
   quality: &ExportQuality,
   probe: &MediaProbe,
 ) -> Result<(), String> {
+  let trim_in = clip.trim_in_secs;
+  let trim_out = clip.trim_out_secs;
+  let source = clip.source_path.as_str();
   let duration = (trim_out - trim_in).max(0.05);
+  let _vf = segment_video_filter_chain(clip, quality);
   let dest_s = dest.to_string_lossy().into_owned();
   let mut tail = quality_args(quality);
   tail.extend([
@@ -397,14 +423,7 @@ where
     });
 
     let seg_path = temp_dir.path().join(format!("seg_{index:04}.mp4"));
-    export_segment(
-      &clip.source_path,
-      clip.trim_in_secs,
-      clip.trim_out_secs,
-      &seg_path,
-      &quality,
-      &clip_probes[index],
-    )?;
+    export_segment(clip, &seg_path, &quality, &clip_probes[index])?;
     segment_paths.push(seg_path);
   }
 
@@ -592,6 +611,7 @@ mod tests {
         source_path: source.to_string_lossy().into_owned(),
         trim_in_secs: 0.0,
         trim_out_secs: 0.5,
+        ..Default::default()
       }],
       out.to_str().expect("out"),
       ExportQuality::Balanced,
@@ -660,7 +680,8 @@ mod tests {
       source_path: "/nonexistent/clipcraft-m9-test-file.mp4".into(),
       trim_in_secs: 0.0,
       trim_out_secs: 1.0,
-    };
+      ..Default::default()
+      };
     let err = validate_clip_source(0, &clip).unwrap_err();
     assert!(err.contains("Clip 1"), "{err}");
     assert!(err.contains("not found"), "{err}");

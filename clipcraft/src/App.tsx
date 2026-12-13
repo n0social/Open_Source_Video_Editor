@@ -22,6 +22,7 @@ import {
   pickMediaFiles,
   probeMedia,
 } from "./lib/tauri";
+import { withClipVideoDefaults } from "./clip-schema";
 import type { ExportProgress, ExportQuality, MediaAsset, TimelineClip } from "./types";
 
 const HELP_DOCS_URL = "https://clipcraft.dev/docs";
@@ -107,14 +108,14 @@ export default function App() {
           };
           dispatch({ type: "ADD_ASSET", asset });
           if (appendToTimeline) {
-            const clip: TimelineClip = {
+            const clip: TimelineClip = withClipVideoDefaults({
               id: crypto.randomUUID(),
               assetId: asset.id,
               sourcePath: path,
               label: asset.name,
               trimIn: 0,
               trimOut: Math.max(probe.duration_secs, 0.1),
-            };
+            });
             dispatch({ type: "ADD_CLIP", clip });
           }
           imported += 1;
