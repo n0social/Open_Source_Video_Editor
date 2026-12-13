@@ -1,0 +1,114 @@
+import { useState } from "react";
+import type { MediaAsset } from "../../types";
+
+const PLACEHOLDER_ITEMS = [
+  { name: "Beach_01.mp4", kind: "video" as const },
+  { name: "Tropical_View.mp4", kind: "video" as const },
+  { name: "Surfing.mp4", kind: "video" as const },
+  { name: "Logo_Animation.mov", kind: "video" as const },
+  { name: "Background_Music.mp3", kind: "audio" as const },
+];
+
+export type MediaBinPanelProps = {
+  assets?: MediaAsset[];
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
+  onImport?: () => void;
+};
+
+export function MediaBinPanel({
+  assets = [],
+  searchQuery: controlledQuery,
+  onSearchChange,
+  onImport,
+}: MediaBinPanelProps) {
+  const [tab, setTab] = useState<"media" | "templates">("media");
+  const [localQuery, setLocalQuery] = useState("");
+  const query = controlledQuery ?? localQuery;
+  const setQuery = (q: string) => {
+    onSearchChange?.(q);
+    if (controlledQuery === undefined) setLocalQuery(q);
+  };
+
+  const imported = assets
+    .filter((a) => !query || a.name.toLowerCase().includes(query.toLowerCase()))
+    .map((a) => ({ name: a.name, kind: a.hasVideo ? ("video" as const) : ("audio" as const) }));
+
+  const showPlaceholders = imported.length === 0;
+  const items = showPlaceholders
+    ? PLACEHOLDER_ITEMS.filter(
+        (p) => !query || p.name.toLowerCase().includes(query.toLowerCase()),
+      )
+    : imported;
+
+  return (
+    <aside className="media-bin" aria-label="Project media">
+      <div className="tab-strip" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "media"}
+          className={`tab-strip__tab ${tab === "media" ? "tab-strip__tab--active" : ""}`}
+          onClick={() => setTab("media")}
+        >
+          Project Media
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "templates"}
+          className={`tab-strip__tab tab-strip__tab--disabled`}
+          disabled
+          title="Coming soon"
+          onClick={() => setTab("templates")}
+        >
+          Templates
+        </button>
+      </div>
+      {tab === "media" ? (
+        <>
+          <div className="media-bin__search">
+            <span className="media-bin__search-icon" aria-hidden>
+              ⌕
+            </span>
+            <input
+              type="search"
+              placeholder="Search media…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search media"
+            />
+            {onImport && (
+              <button
+                type="button"
+                className="btn btn--compact media-bin__import"
+                onClick={onImport}
+                title="Import media"
+              >
+                +
+              </button>
+            )}
+          </div>
+          <div className="media-bin__grid" role="list">
+            {items.map((item) => (
+              <div
+                key={item.name}
+                className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""}`}
+                role="listitem"
+              >
+                <div
+                  className={`media-card__thumb ${item.kind === "audio" ? "media-card__thumb--audio" : ""}`}
+                >
+                  {item.kind === "audio" ? "♪" : ""}
+                </div>
+                <span className="media-card__label">{item.name}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="media-bin__coming-soon muted">Templates — coming soon</p>
+      )}
+    </aside>
+  );
+}

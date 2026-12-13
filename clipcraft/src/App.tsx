@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import "./App.css";
-import { Inspector } from "./components/Inspector";
-import { Preview } from "./components/Preview";
-import { Timeline } from "./components/Timeline";
-import { Toolbar } from "./components/Toolbar";
+import { EditorLayout } from "./components/layout/EditorLayout";
+import { InspectorPanel } from "./components/layout/InspectorPanel";
+import { MediaBinPanel } from "./components/layout/MediaBinPanel";
+import { ProgramMonitor } from "./components/layout/ProgramMonitor";
+import { StatusBar } from "./components/layout/StatusBar";
+import { TimelineChrome } from "./components/layout/TimelineChrome";
+import { TopBar } from "./components/layout/TopBar";
 import { useEditor } from "./hooks/useEditor";
 import { clipDuration } from "./lib/time";
 import {
@@ -25,7 +28,7 @@ function basename(path: string): string {
 export default function App() {
   const { state, dispatch, duration, selectedClip, playheadContext, setPlaying } =
     useEditor();
-  const [quality, setQuality] = useState<ExportQuality>("balanced");
+  const [quality] = useState<ExportQuality>("balanced");
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
@@ -129,40 +132,63 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [canSplit, dispatch, duration, setPlaying, state.isPlaying]);
 
+  const scrubTo = (t: number) => {
+    dispatch({ type: "SET_PLAYING", playing: false });
+    dispatch({ type: "SET_PLAYHEAD", time: t });
+  };
+
   return (
-    <div className="app-root">
-      <Toolbar
-        onImport={importClips}
-        onSlice={() => dispatch({ type: "SPLIT_AT_PLAYHEAD" })}
-        sliceDisabled={!canSplit}
-        onExport={exportProject}
-        exporting={exporting}
-        quality={quality}
-        onQualityChange={setQuality}
-        ffmpegLabel={ffmpegLabel}
-      />
-      {banner && (
-        <div className="banner" role="status">
-          {banner}
-          <button type="button" className="banner-dismiss" onClick={() => setBanner(null)}>
-            ×
-          </button>
-        </div>
-      )}
-      {exportStatus && <div className="export-status">{exportStatus}</div>}
-      <main className="workspace">
-        <Preview
+    <EditorLayout
+      topBar={
+        <TopBar
+          projectTitle="Summer Promo"
+          projectVersion="v2"
+          onExport={exportProject}
+          exporting={exporting}
+        />
+      }
+      notices={
+        <>
+          {banner && (
+            <div className="banner" role="status">
+              {banner}
+              <button type="button" className="banner-dismiss" onClick={() => setBanner(null)}>
+                ×
+              </button>
+            </div>
+          )}
+        </>
+      }
+      mediaBin={
+        <MediaBinPanel assets={state.assets} onImport={importClips} />
+      }
+      programMonitor={
+        <ProgramMonitor
           context={playheadContext}
           isPlaying={state.isPlaying}
           playhead={state.playhead}
           duration={duration}
           onTogglePlay={() => setPlaying(!state.isPlaying)}
-          onScrub={(t) => {
-            dispatch({ type: "SET_PLAYING", playing: false });
-            dispatch({ type: "SET_PLAYHEAD", time: t });
+          transport={{
+            onSkipBack: () => scrubTo(0),
+            onSkipForward: () => scrubTo(duration),
+            onRewind: () => scrubTo(Math.max(0, state.playhead - 5)),
+            onFastForward: () => scrubTo(Math.min(duration, state.playhead + 5)),
           }}
         />
-        <Inspector
+      }
+      timeline={
+        <TimelineChrome
+          clips={state.clips}
+          selectedId={state.selectedClipId}
+          playhead={state.playhead}
+          duration={duration}
+          onSelect={(id) => dispatch({ type: "SELECT_CLIP", id })}
+          onScrub={scrubTo}
+        />
+      }
+      inspector={
+        <InspectorPanel
           clip={selectedClip}
           onChange={(patch) => {
             if (selectedClip) {
@@ -178,18 +204,14 @@ export default function App() {
           onSplit={() => dispatch({ type: "SPLIT_AT_PLAYHEAD" })}
           canSplit={canSplit}
         />
-      </main>
-      <Timeline
-        clips={state.clips}
-        selectedId={state.selectedClipId}
-        playhead={state.playhead}
-        duration={duration}
-        onSelect={(id) => dispatch({ type: "SELECT_CLIP", id })}
-        onScrub={(t) => {
-          dispatch({ type: "SET_PLAYING", playing: false });
-          dispatch({ type: "SET_PLAYHEAD", time: t });
-        }}
-      />
-    </div>
+      }
+      statusBar={
+        <StatusBar
+          playhead={state.playhead}
+          ffmpegLabel={ffmpegLabel}
+          exportStatus={exportStatus}
+        />
+      }
+    />
   );
 }
