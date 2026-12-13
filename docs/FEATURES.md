@@ -121,6 +121,7 @@ _Goal: someone can finish a simple YouTube-style cut today._
 - [x] **Import** dialog: supported formats, append to timeline vs bin-only
 - [x] **Export** dialog: quality preset with documented CRF / scale behavior
 - [x] Keyboard: `Ctrl/Cmd+I` import (timeline), `Ctrl/Cmd+M` import (bin only)
+- [x] **Bin preview:** click imported bin item → program monitor playback/scrub (no trim/split/inspector edit until clip is on timeline)
 
 ### Export
 

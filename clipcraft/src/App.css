@@ -275,6 +275,29 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.media-card:not(:disabled) {
+  cursor: pointer;
+}
+
+.media-card:not(:disabled):hover {
+  border-color: var(--cc-border-subtle);
+  background: rgba(82, 109, 130, 0.12);
+}
+
+.media-card--selected {
+  border-color: var(--cc-accent-blue);
+  box-shadow: 0 0 0 1px var(--cc-accent-blue);
 }
 
 .media-card--placeholder {
