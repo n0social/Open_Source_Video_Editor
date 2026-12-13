@@ -42,6 +42,10 @@ export async function pickMediaFiles(): Promise<string[]> {
         name: "Video",
         extensions: ["mp4", "mov", "mkv", "webm", "avi", "m4v"],
       },
+      {
+        name: "Audio",
+        extensions: ["mp3", "wav", "aac", "m4a", "flac", "ogg"],
+      },
     ],
   });
   if (selected === null) return [];

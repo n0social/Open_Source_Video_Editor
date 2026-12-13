@@ -14,6 +14,8 @@ export type MediaBinPanelProps = {
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
   onImport?: () => void;
+  /** Import files into the bin without appending timeline clips. */
+  onImportToBinOnly?: () => void;
 };
 
 export function MediaBinPanel({
@@ -21,6 +23,7 @@ export function MediaBinPanel({
   searchQuery: controlledQuery,
   onSearchChange,
   onImport,
+  onImportToBinOnly,
 }: MediaBinPanelProps) {
   const [tab, setTab] = useState<"media" | "templates">("media");
   const [localQuery, setLocalQuery] = useState("");
@@ -78,15 +81,31 @@ export function MediaBinPanel({
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search media"
             />
-            {onImport && (
-              <button
-                type="button"
-                className="btn btn--compact media-bin__import"
-                onClick={onImport}
-                title="Import media"
-              >
-                +
-              </button>
+            {(onImport || onImportToBinOnly) && (
+              <span className="media-bin__import-actions">
+                {onImportToBinOnly && (
+                  <button
+                    type="button"
+                    className="btn btn--compact"
+                    onClick={onImportToBinOnly}
+                    title="Import to bin only (no timeline clip)"
+                    aria-label="Import to bin only"
+                  >
+                    ⊕
+                  </button>
+                )}
+                {onImport && (
+                  <button
+                    type="button"
+                    className="btn btn--compact media-bin__import"
+                    onClick={onImport}
+                    title="Import and append to timeline"
+                    aria-label="Import media to timeline"
+                  >
+                    +
+                  </button>
+                )}
+              </span>
             )}
           </div>
           <div className="media-bin__grid" role="list">

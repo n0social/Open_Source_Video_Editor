@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import { EditorLayout } from "./components/layout/EditorLayout";
 import { InspectorPanel } from "./components/layout/InspectorPanel";
@@ -8,7 +8,7 @@ import { StatusBar } from "./components/layout/StatusBar";
 import { TimelineChrome } from "./components/layout/TimelineChrome";
 import { TopBar } from "./components/layout/TopBar";
 import { useEditor } from "./hooks/useEditor";
-import { clipDuration } from "./lib/time";
+import { canSplitAtTime, clipDuration } from "./lib/time";
 import {
   exportTimeline,
   getFfmpegVersion,
@@ -45,40 +45,48 @@ export default function App() {
     }
   }, []);
 
-  const importClips = useCallback(async () => {
-    if (!isTauri()) {
-      setBanner("Import requires the ClipCraft desktop app.");
-      return;
-    }
-    try {
-      const paths = await pickMediaFiles();
-      for (const path of paths) {
-        const probe = await probeMedia(path);
-        const asset: MediaAsset = {
-          id: crypto.randomUUID(),
-          path,
-          name: basename(path),
-          duration: probe.duration_secs,
-          width: probe.width,
-          height: probe.height,
-          hasAudio: probe.has_audio,
-          hasVideo: probe.has_video,
-        };
-        dispatch({ type: "ADD_ASSET", asset });
-        const clip: TimelineClip = {
-          id: crypto.randomUUID(),
-          assetId: asset.id,
-          sourcePath: path,
-          label: asset.name,
-          trimIn: 0,
-          trimOut: Math.max(probe.duration_secs, 0.1),
-        };
-        dispatch({ type: "ADD_CLIP", clip });
+  const importMedia = useCallback(
+    async (appendToTimeline: boolean) => {
+      if (!isTauri()) {
+        setBanner("Import requires the ClipCraft desktop app.");
+        return;
       }
-    } catch (err) {
-      setBanner(err instanceof Error ? err.message : String(err));
-    }
-  }, [dispatch]);
+      try {
+        const paths = await pickMediaFiles();
+        for (const path of paths) {
+          const probe = await probeMedia(path);
+          const asset: MediaAsset = {
+            id: crypto.randomUUID(),
+            path,
+            name: basename(path),
+            duration: probe.duration_secs,
+            width: probe.width,
+            height: probe.height,
+            hasAudio: probe.has_audio,
+            hasVideo: probe.has_video,
+          };
+          dispatch({ type: "ADD_ASSET", asset });
+          if (appendToTimeline) {
+            const clip: TimelineClip = {
+              id: crypto.randomUUID(),
+              assetId: asset.id,
+              sourcePath: path,
+              label: asset.name,
+              trimIn: 0,
+              trimOut: Math.max(probe.duration_secs, 0.1),
+            };
+            dispatch({ type: "ADD_CLIP", clip });
+          }
+        }
+      } catch (err) {
+        setBanner(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [dispatch],
+  );
+
+  const importClips = useCallback(() => importMedia(true), [importMedia]);
+  const importToBinOnly = useCallback(() => importMedia(false), [importMedia]);
 
   const runExport = useCallback(async () => {
     if (!isTauri()) {
@@ -126,10 +134,67 @@ export default function App() {
     dispatch({ type: "SPLIT_AT_PLAYHEAD" });
   }, [dispatch]);
 
+  const splitAtTime = useCallback(
+    (time: number) => {
+      dispatch({ type: "SPLIT_AT_TIME", time });
+    },
+    [dispatch],
+  );
+
   const canSplit =
     !!playheadContext &&
     playheadContext.localTime > 0.05 &&
     playheadContext.localTime < clipDuration(playheadContext.clip) - 0.05;
+
+  const exportDialogRef = useRef<HTMLDivElement>(null);
+  const exportCancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!exportDialogOpen) return;
+    exportCancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setExportDialogOpen(false);
+        return;
+      }
+      if (e.key !== "Tab" || !exportDialogRef.current) return;
+      const nodes = exportDialogRef.current.querySelectorAll<HTMLElement>(
+        'button, select, [href], input, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      const focusable = Array.from(nodes).filter((el) => !el.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [exportDialogOpen]);
+
+  const advancePlayhead = useCallback(
+    (time: number) => {
+      dispatch({ type: "SET_PLAYHEAD", time });
+    },
+    [dispatch],
+  );
+
+  const handleClipTrimEnd = useCallback(() => {
+    if (!playheadContext) return;
+    const clipEnd = playheadContext.timelineOffset + clipDuration(playheadContext.clip);
+    if (clipEnd >= duration - 1e-4) {
+      dispatch({ type: "SET_PLAYHEAD", time: duration });
+      setPlaying(false);
+      return;
+    }
+    dispatch({ type: "SET_PLAYHEAD", time: clipEnd + 0.001 });
+  }, [dispatch, duration, playheadContext, setPlaying]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -189,6 +254,7 @@ export default function App() {
           searchQuery={mediaSearch}
           onSearchChange={setMediaSearch}
           onImport={importClips}
+          onImportToBinOnly={importToBinOnly}
         />
       }
       programMonitor={
@@ -199,6 +265,8 @@ export default function App() {
           duration={duration}
           onTogglePlay={() => setPlaying(!state.isPlaying)}
           onScrub={scrubTo}
+          onProgramAdvance={advancePlayhead}
+          onClipTrimEnd={handleClipTrimEnd}
           transport={{
             onSkipBack: () => scrubTo(0),
             onSkipForward: () => scrubTo(duration),
@@ -217,6 +285,8 @@ export default function App() {
           onScrub={scrubTo}
           onSlice={splitAtPlayhead}
           canSlice={canSplit}
+          onSliceAtTime={splitAtTime}
+          canSliceAtTime={(t) => canSplitAtTime(state.clips, t)}
         />
       }
       inspector={
@@ -248,20 +318,26 @@ export default function App() {
       {exportDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={() => setExportDialogOpen(false)}>
           <div
+            ref={exportDialogRef}
             className="modal-card"
             role="dialog"
+            aria-modal="true"
             aria-labelledby="export-dialog-title"
+            aria-describedby="export-dialog-desc"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="export-dialog-title" className="modal-card__title">
               Export video
             </h2>
-            <p className="muted small">Choose quality, then pick a save location.</p>
+            <p id="export-dialog-desc" className="muted small">
+              Choose quality, then pick a save location.
+            </p>
             <label className="modal-field">
-              <span>Quality</span>
+              <span id="export-quality-label">Quality</span>
               <select
                 value={quality}
                 onChange={(e) => setQuality(e.target.value as ExportQuality)}
+                aria-labelledby="export-quality-label"
               >
                 <option value="high">High</option>
                 <option value="balanced">Balanced</option>
@@ -269,10 +345,20 @@ export default function App() {
               </select>
             </label>
             <div className="modal-card__actions">
-              <button type="button" className="btn" onClick={() => setExportDialogOpen(false)}>
+              <button
+                ref={exportCancelRef}
+                type="button"
+                className="btn"
+                onClick={() => setExportDialogOpen(false)}
+              >
                 Cancel
               </button>
-              <button type="button" className="btn btn--export" onClick={() => void runExport()}>
+              <button
+                type="button"
+                className="btn btn--export"
+                onClick={() => void runExport()}
+                aria-label="Choose export save location"
+              >
                 Choose location…
               </button>
             </div>

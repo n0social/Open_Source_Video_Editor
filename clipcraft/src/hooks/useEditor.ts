@@ -19,10 +19,42 @@ type Action =
   | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip> }
   | { type: "DELETE_CLIP"; id: string }
   | { type: "MOVE_CLIP"; id: string; direction: -1 | 1 }
-  | { type: "SPLIT_AT_PLAYHEAD" };
+  | { type: "SPLIT_AT_PLAYHEAD" }
+  | { type: "SPLIT_AT_TIME"; time: number };
 
 function newId(): string {
   return crypto.randomUUID();
+}
+
+function splitAtTimelineTime(state: State, time: number): State {
+  const { clips } = state;
+  let offset = 0;
+  for (const clip of clips) {
+    const len = clipDuration(clip);
+    if (time > offset && time < offset + len) {
+      const local = time - offset;
+      const splitPoint = clip.trimIn + local;
+      const first: TimelineClip = {
+        ...clip,
+        id: newId(),
+        trimOut: splitPoint,
+      };
+      const second: TimelineClip = {
+        ...clip,
+        id: newId(),
+        trimIn: splitPoint,
+      };
+      const rebuilt = clips.flatMap((c) => (c.id === clip.id ? [first, second] : [c]));
+      return {
+        ...state,
+        clips: rebuilt,
+        selectedClipId: second.id,
+        playhead: time,
+      };
+    }
+    offset += len;
+  }
+  return state;
 }
 
 function reducer(state: State, action: Action): State {
@@ -74,37 +106,10 @@ function reducer(state: State, action: Action): State {
       clips.splice(next, 0, item);
       return { ...state, clips };
     }
-    case "SPLIT_AT_PLAYHEAD": {
-      const { playhead, clips } = state;
-      let offset = 0;
-      for (const clip of clips) {
-        const len = clipDuration(clip);
-        if (playhead > offset && playhead < offset + len) {
-          const local = playhead - offset;
-          const splitPoint = clip.trimIn + local;
-          const first: TimelineClip = {
-            ...clip,
-            id: newId(),
-            trimOut: splitPoint,
-          };
-          const second: TimelineClip = {
-            ...clip,
-            id: newId(),
-            trimIn: splitPoint,
-          };
-          const rebuilt = clips.flatMap((c) =>
-            c.id === clip.id ? [first, second] : [c],
-          );
-          return {
-            ...state,
-            clips: rebuilt,
-            selectedClipId: second.id,
-          };
-        }
-        offset += len;
-      }
-      return state;
-    }
+    case "SPLIT_AT_PLAYHEAD":
+      return splitAtTimelineTime(state, state.playhead);
+    case "SPLIT_AT_TIME":
+      return splitAtTimelineTime(state, action.time);
     default:
       return state;
   }
@@ -154,17 +159,27 @@ export function useEditor() {
       if (lastTickRef.current == null) lastTickRef.current = now;
       const dt = (now - lastTickRef.current) / 1000;
       lastTickRef.current = now;
-      const next = state.playhead + dt;
+      let next = state.playhead + dt;
       if (next >= duration) {
         dispatch({ type: "SET_PLAYHEAD", time: duration });
         dispatch({ type: "SET_PLAYING", playing: false });
         lastTickRef.current = null;
         return;
       }
+      let offset = 0;
+      for (const clip of state.clips) {
+        const len = clipDuration(clip);
+        const clipEnd = offset + len;
+        if (state.playhead < clipEnd + 1e-6 && next > clipEnd - 1e-6) {
+          next = clipEnd + 1e-4;
+          break;
+        }
+        offset += len;
+      }
       dispatch({ type: "SET_PLAYHEAD", time: next });
       rafRef.current = requestAnimationFrame(tick);
     },
-    [duration, state.playhead],
+    [duration, state.clips, state.playhead],
   );
 
   const setPlaying = useCallback(

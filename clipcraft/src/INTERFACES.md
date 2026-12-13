@@ -32,15 +32,18 @@ Shell components under `src/components/layout/`. Wire editor state through these
 | `assets?` | `MediaAsset[]` | Bin items; empty → placeholder grid |
 | `searchQuery?` | `string` | Controlled search |
 | `onSearchChange?` | `(q: string) => void` | Search handler |
-| `onImport?` | `() => void` | Shows `+` import control |
+| `onImport?` | `() => void` | Import and append timeline clips (`+`) |
+| `onImportToBinOnly?` | `() => void` | Bin-only import (`⊕`, no auto clip) |
 
-Future: `onAssetSelect`, `onAssetDragStart`, `activeTab`.
+Future: `onAssetSelect`, `onAssetDragStart`, drag-to-timeline, `activeTab`.
 
 ## `ProgramMonitor`
 
 | Prop | Type | Role |
 |------|------|------|
-| `context` | `{ clip, sourceTime } \| null` | Active clip at playhead |
+| `context` | `{ clip, sourceTime, timelineOffset } \| null` | Active clip at playhead |
+| `onProgramAdvance?` | `(t: number) => void` | Sync playhead during playback (multi-clip) |
+| `onClipTrimEnd?` | `() => void` | Advance to next clip at trim-out |
 | `isPlaying` | `boolean` | Playback state |
 | `playhead` | `number` | Timeline seconds |
 | `duration` | `number` | Sequence duration |
@@ -67,10 +70,12 @@ Future: `onAssetSelect`, `onAssetDragStart`, `activeTab`.
 | `duration` | `number` | Total length |
 | `onSelect` | `(id: string) => void` | Clip click |
 | `onScrub` | `(t: number) => void` | Click empty lane to scrub |
-| `onSlice?` | `() => void` | Razor tool — split at playhead (stub) |
-| `canSlice?` | `boolean` | Enable razor when split is valid |
+| `onSlice?` | `() => void` | Split at playhead (shortcut S) |
+| `canSlice?` | `boolean` | Enable split-at-playhead |
+| `onSliceAtTime?` | `(time: number) => void` | Razor: split at timeline time on clip click |
+| `canSliceAtTime?` | `(time: number) => boolean` | Validate razor click split |
 
-Future: tool mode, zoom %, snapping, multi-track placement, `activeToolId`.
+Future: zoom %, snapping, multi-track placement, drag-from-bin.
 
 ## `InspectorPanel`
 
