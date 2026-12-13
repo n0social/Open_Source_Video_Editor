@@ -3,8 +3,8 @@ use crate::ffmpeg::{
   MediaProbe,
 };
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
 use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, State};
 
 pub struct ExportGuard(pub Mutex<()>);
 
@@ -14,6 +14,29 @@ pub struct ExportRequest {
   pub output_path: String,
   pub quality: ExportQuality,
 }
+
+/// Emitted once when `export_project` begins (optional for FE; `export-progress` remains canonical).
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportStartedPayload {
+  pub output_path: String,
+  pub clip_count: u32,
+  pub quality: ExportQuality,
+}
+
+/// Emitted after a successful export (optional; `export-progress` with `phase: "done"` still fires).
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportFinishedPayload {
+  pub output_path: String,
+}
+
+// --- Tauri events (listen from `@tauri-apps/api/event`) ---
+// | Event name          | Payload type              | When |
+// |---------------------|---------------------------|------|
+// | `export-started`    | `ExportStartedPayload`    | Before FFmpeg work |
+// | `export-progress`   | `ExportProgress`          | Throughout export (`phase`: starting, segments, concat, done) |
+// | `export-finished`   | `ExportFinishedPayload`   | After success |
+// Errors are returned from the `export_project` invoke (rejected promise); no `export-error` event yet.
+// Full reference: `clipcraft/src-tauri/README.md`
 
 #[tauri::command]
 pub fn ffmpeg_probe(path: String) -> Result<MediaProbe, String> {
@@ -36,13 +59,33 @@ pub fn export_project(
     .lock()
     .map_err(|_| "Another export is already running.".to_string())?;
 
+  let clip_count = request.clips.len() as u32;
+  let output_path = request.output_path.clone();
+  let started = ExportStartedPayload {
+    output_path: output_path.clone(),
+    clip_count,
+    quality: request.quality.clone(),
+  };
+  let _ = app.emit("export-started", &started);
+
   let app_handle = app.clone();
-  export_timeline(
+  let result = export_timeline(
     &request.clips,
     &request.output_path,
     request.quality,
     move |progress: ExportProgress| {
       let _ = app_handle.emit("export-progress", &progress);
     },
-  )
+  );
+
+  if result.is_ok() {
+    let _ = app.emit(
+      "export-finished",
+      &ExportFinishedPayload {
+        output_path: output_path.clone(),
+      },
+    );
+  }
+
+  result
 }

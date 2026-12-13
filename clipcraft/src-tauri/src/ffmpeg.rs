@@ -1,53 +1,145 @@
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MediaProbe {
-    pub duration_secs: f64,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    pub has_audio: bool,
-    pub has_video: bool,
+  pub duration_secs: f64,
+  pub width: Option<u32>,
+  pub height: Option<u32>,
+  pub has_audio: bool,
+  pub has_video: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportClip {
-    pub source_path: String,
-    pub trim_in_secs: f64,
-    pub trim_out_secs: f64,
+  pub source_path: String,
+  pub trim_in_secs: f64,
+  pub trim_out_secs: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ExportQuality {
-    High,
-    Balanced,
-    Compact,
+  High,
+  Balanced,
+  Compact,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportProgress {
-    pub phase: String,
-    pub current: u32,
-    pub total: u32,
-    pub message: String,
+  pub phase: String,
+  pub current: u32,
+  pub total: u32,
+  pub message: String,
+}
+
+/// Compile-time target triple (`rustc -vV` host), matches `binaries/<triple>/` layout.
+pub fn compile_target_triple() -> &'static str {
+  env!("CLIPCRAFT_TARGET_TRIPLE")
+}
+
+fn tool_filename(tool: &str) -> String {
+  if cfg!(windows) {
+    format!("{tool}.exe")
+  } else {
+    tool.into()
+  }
+}
+
+/// Candidate locations for a bundled `ffmpeg` / `ffprobe`, newest layout first.
+/// See `clipcraft/src-tauri/README.md` and `docs/FFMPEG.md`.
+pub fn bundled_binary_candidates(tool: &str) -> Vec<PathBuf> {
+  let file_name = tool_filename(tool);
+  let triple = compile_target_triple();
+  let rel = Path::new("binaries").join(triple).join(&file_name);
+
+  let mut paths = Vec::new();
+
+  paths.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(&rel));
+
+  paths.push(
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+      .join("binaries")
+      .join(format!("{tool}-{triple}")),
+  );
+  #[cfg(windows)]
+  paths.push(
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+      .join("binaries")
+      .join(format!("{tool}-{triple}.exe")),
+  );
+
+  if let Ok(exe) = std::env::current_exe() {
+    if let Some(dir) = exe.parent() {
+      paths.push(dir.join(&rel));
+      paths.push(dir.join(&file_name));
+
+      if let Some(contents) = dir.parent() {
+        paths.push(
+          contents
+            .join("Resources")
+            .join("binaries")
+            .join(triple)
+            .join(&file_name),
+        );
+      }
+
+      if let Some(prefix) = dir.parent().and_then(|p| p.parent()) {
+        paths.push(
+          prefix
+            .join("lib")
+            .join("clipcraft")
+            .join("binaries")
+            .join(triple)
+            .join(&file_name),
+        );
+      }
+    }
+  }
+
+  if let Ok(resource) = std::env::var("TAURI_RESOURCE_DIR") {
+    paths.push(
+      PathBuf::from(resource)
+        .join("binaries")
+        .join(triple)
+        .join(&file_name),
+    );
+  }
+
+  paths
+}
+
+fn resolve_tool(tool: &str) -> Result<PathBuf, String> {
+  for candidate in bundled_binary_candidates(tool) {
+    if candidate.is_file() {
+      return Ok(candidate);
+    }
+  }
+
+  which::which(tool).map_err(|_| tool_not_found_message(tool))
+}
+
+fn tool_not_found_message(tool: &str) -> String {
+  if tool == "ffmpeg" {
+    "FFmpeg was not found. Install FFmpeg on your PATH, or run \
+     `clipcraft/scripts/bundle-ffmpeg.sh` to copy binaries into \
+     `src-tauri/binaries/<target-triple>/`. See docs/FFMPEG.md."
+      .to_string()
+  } else {
+    "ffprobe was not found. It ships with FFmpeg — install FFmpeg, bundle it, \
+     or add ffprobe to your PATH."
+      .to_string()
+  }
 }
 
 pub fn resolve_ffmpeg() -> Result<PathBuf, String> {
-  which::which("ffmpeg").map_err(|_| {
-    "FFmpeg was not found on your PATH. Install FFmpeg and restart ClipCraft. \
-     See https://clipcraft.dev (README) for platform install links."
-      .to_string()
-  })
+  resolve_tool("ffmpeg")
 }
 
 pub fn resolve_ffprobe() -> Result<PathBuf, String> {
-  which::which("ffprobe").map_err(|_| {
-    "ffprobe was not found on your PATH. It ships with FFmpeg — install FFmpeg and try again."
-      .to_string()
-  })
+  resolve_tool("ffprobe")
 }
 
 pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
@@ -217,6 +309,13 @@ where
   let total = clips.len() as u32;
   let mut segment_paths: Vec<PathBuf> = Vec::with_capacity(clips.len());
 
+  on_progress(ExportProgress {
+    phase: "starting".into(),
+    current: 0,
+    total,
+    message: "Preparing export…".into(),
+  });
+
   for (index, clip) in clips.iter().enumerate() {
     on_progress(ExportProgress {
       phase: "segments".into(),
@@ -328,5 +427,28 @@ pub fn ffmpeg_version() -> String {
         .unwrap_or_else(|| "Unknown".into())
     }
     _ => "Unknown".into(),
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn bundled_paths_use_manifest_and_triple() {
+    let candidates = bundled_binary_candidates("ffmpeg");
+    assert!(!candidates.is_empty());
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    assert!(
+      candidates
+        .iter()
+        .any(|p| p.starts_with(&manifest) && p.to_string_lossy().contains("binaries")),
+      "expected dev layout under CARGO_MANIFEST_DIR/binaries/{{triple}}"
+    );
+  }
+
+  #[test]
+  fn compile_target_triple_is_nonempty() {
+    assert!(!compile_target_triple().is_empty());
   }
 }
