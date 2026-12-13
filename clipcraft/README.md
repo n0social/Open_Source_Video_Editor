@@ -33,9 +33,18 @@ npm run build
 cd src-tauri && cargo check
 ```
 
-## CI
+## CI & release smoke
 
-GitHub Actions workflow [`.github/workflows/clipcraft-ci.yml`](../.github/workflows/clipcraft-ci.yml) runs on pushes/PRs touching `clipcraft/`: `npm ci`, `npm run build`, and `cargo check` on **ubuntu-22.04**.
+- **CI:** [`.github/workflows/clipcraft-ci.yml`](../.github/workflows/clipcraft-ci.yml) — `npm run build`, `cargo test`, and a **Linux `tauri build` smoke** (`.deb`) on **ubuntu-22.04**.
+- **Tagged releases:** [`.github/workflows/clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml) and [`docs/RELEASE.md`](../docs/RELEASE.md).
+
+Local installer smoke (matches CI):
+
+```bash
+./scripts/bundle-ffmpeg.sh
+npm run tauri build -- --bundles deb
+./scripts/collect-bundle-artifacts.sh
+```
 
 ## IDE
 

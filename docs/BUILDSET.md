@@ -71,7 +71,7 @@ flowchart LR
 | ID | Type | Task | FEATURES.md | Deps | Status |
 |----|------|------|-------------|------|--------|
 | B-0-01 | INF | `rust-toolchain.toml` + `cargo check` + npm build in CI | — | — | done |
-| B-0-02 | INF | Linux `tauri build` smoke (optional artifact) | shell | B-0-01 | partial |
+| B-0-02 | INF | Linux `tauri build` smoke (optional artifact) | shell | B-0-01 | partial (CI smoke; tag upload pending) |
 | B-1.0-01 | UI | Layout grid: media \| program+timeline \| inspector | shell | B-0-01 | done |
 | B-1.0-02 | UI | Top bar: logo, project name, Export, settings, help — **no** transport | shell | B-1.0-01 | done |
 | B-1.0-03 | UI | Project Media tab + search + grid | media bin | B-1.0-01 | done |

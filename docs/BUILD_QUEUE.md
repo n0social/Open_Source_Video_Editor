@@ -22,7 +22,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **Pre-0** Merge PR #23 — `docs/BUILD_AGENT_ASSIGNMENTS.md` into `cursor/clipcraft-mvp-8a33`
 - [x] **1a** **B-1.0-18** Import / Export dialogs + quality in UI (`cursor/v10-ship-gate-8a33`)
 - [x] **1a** **B-1.0-20** Mark V1.0 boxes in `FEATURES.md`
-- [ ] **1b** **B-0-02** Linux `tauri build` smoke + optional release artifact (`cursor/platform-inf-8a33`)
+- [x] **1b** **B-0-02** Linux `tauri build` smoke + optional release artifact (`cursor/v10-release-smoke-8a33`)
 - [ ] **1c** **Coordinator-Train-A** optional V1.0 integration tag / ship note
 
 ### Wave 2 — Train B (serialize editor-core)
@@ -71,8 +71,8 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
 | Pre-0 | docs assignments | #23 merged | done |
-| 1a | B-1.0-18, B-1.0-20 | `cursor/v10-ship-gate-8a33` | done (pending PR merge) |
-| 1b | B-0-02 | `cursor/platform-inf-8a33` | queued |
+| 1a | B-1.0-18, B-1.0-20 | `cursor/v10-ship-gate-8a33` | done (#24 merged) |
+| 1b | B-0-02 | `cursor/v10-release-smoke-8a33` | done (PR pending) |
 | 1c | Train A tag | coordinator | queued |
 
 ---

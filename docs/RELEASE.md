@@ -1,0 +1,53 @@
+# ClipCraft release & bundle artifacts (B-0-02 / B-1.20-08)
+
+## Workflows
+
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| [`.github/workflows/clipcraft-ci.yml`](../.github/workflows/clipcraft-ci.yml) | Push / PR touching `clipcraft/` | Fast checks + **Linux `tauri build` smoke** (`.deb` only) |
+| [`.github/workflows/clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml) | Tag `v*` / `clipcraft-v*` or `workflow_dispatch` | Matrix build Win / macOS / Linux; draft GitHub Release on tag |
+
+## Before `tauri build`
+
+1. `npm ci` and `npm run build` (or let Tauri run `beforeBuildCommand`).
+2. Stage bundled FFmpeg for the **same triple** as the app build:
+
+   ```bash
+   # Linux CI / release (ffmpeg from apt)
+   clipcraft/scripts/bundle-ffmpeg.sh x86_64-unknown-linux-gnu
+   ```
+
+3. Build installers. Release matrix passes `--target <triple>`; PR smoke uses the native host triple (no `--target`).
+
+## Installer output paths (Tauri 2)
+
+After a successful build, bundles land under `clipcraft/src-tauri/target/`:
+
+| Build command | Typical bundle root |
+|---------------|---------------------|
+| `tauri build` (native, no `--target`) | `src-tauri/target/release/bundle/` |
+| `tauri build --target <triple>` | `src-tauri/target/<triple>/release/bundle/` |
+
+Per-format subfolders (examples):
+
+- **Linux:** `bundle/deb/*.deb`, `bundle/appimage/*.AppImage`, `bundle/rpm/*.rpm`
+- **macOS:** `bundle/macos/*.dmg`, `bundle/macos/*.app`
+- **Windows:** `bundle/msi/*.msi`, `bundle/nsis/*.exe`
+
+Verify locally or in CI:
+
+```bash
+clipcraft/scripts/collect-bundle-artifacts.sh [TARGET_TRIPLE]
+```
+
+CI/release upload steps glob both `target/<triple>/release/bundle/**` and `target/release/bundle/**` so native and cross-target builds are covered.
+
+## Tagging a release
+
+1. Merge integration branch `cursor/clipcraft-mvp-8a33`.
+2. Ensure **ClipCraft CI** is green (includes Linux Tauri smoke).
+3. Tag from the commit to ship, e.g. `v0.1.0` or `clipcraft-v0.1.0`.
+4. Watch **ClipCraft Release** — matrix artifacts upload to the draft release on tag push.
+5. Publish the draft after smoke-testing one installer per platform.
+
+**B-0-02** is **complete** for Train A when a tagged release run uploads installers successfully; until then, the Linux smoke job proves the bundler path on every PR.
