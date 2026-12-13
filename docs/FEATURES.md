@@ -87,11 +87,11 @@ _Goal: someone can finish a simple YouTube-style cut today._
 ### Application shell
 
 - [x] Desktop app window (Tauri) — Win / macOS / Linux targets
-- [ ] **Media bin** panel listing imported files (name, duration, thumbnail later)
+- [x] **Media bin** panel listing imported files (name, duration; thumbnail in V1.0.1 / B-1.0-21)
 - [x] **Program monitor** + transport scrubber
 - [x] **Timeline** (one video track); audio follows video until V1.7
 - [x] Toolbar: Import · Slice · Export
-- [ ] Status: timecode, export progress, FFmpeg version hint
+- [x] Status: timecode, export progress, FFmpeg version hint
 
 ### Import & media
 
@@ -330,7 +330,7 @@ _Last pass before we call the 1.x line “full basics parity” with NLEs._
 - [ ] **Accessibility**: focus order, screen reader labels on transport, high-contrast mode
 - [ ] **Crash recovery** from autosave
 - [ ] Documented **keyboard map** PDF in repo
-- [ ] GitHub **release builds** for Win/macOS/Linux
+- [x] GitHub **release workflow** for Win/macOS/Linux ([`clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml); draft release on `v*` tag — **bundled FFmpeg in installers** still B-1.20-01 / Worker D)
 
 ---
 

@@ -1,0 +1,132 @@
+# B-1.20-08: Tag- or manual-triggered Tauri release builds (Win / macOS / Linux).
+# Bundled FFmpeg (B-1.20-01) and tauri.conf.json resource wiring are owned by Worker D;
+# this workflow runs `clipcraft/scripts/bundle-ffmpeg.sh` when present (no-op stub today).
+name: ClipCraft Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to build (branch, tag, or SHA). Empty uses the triggering ref.
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+      - "clipcraft-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clipcraft-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+          - platform: macos
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+          - platform: windows
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: clipcraft
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref != '' && github.event.inputs.ref || github.ref }}
+
+      - name: Install Linux system dependencies (Tauri / GTK)
+        if: matrix.platform == 'linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            pkg-config
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: clipcraft/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94
+          targets: ${{ matrix.rust_target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clipcraft/src-tauri
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Optional FFmpeg bundle step (B-1.20-01 — Worker D)
+        working-directory: .
+        run: |
+          if [ -x clipcraft/scripts/bundle-ffmpeg.sh ]; then
+            clipcraft/scripts/bundle-ffmpeg.sh "${{ matrix.rust_target }}" || true
+          fi
+        shell: bash
+
+      - name: Build Tauri bundles
+        env:
+          # Unsigned macOS/Windows builds (no Apple/Microsoft signing secrets required).
+          TAURI_SIGNING_PRIVATE_KEY: ""
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          CI: true
+        run: npm run tauri build -- --target ${{ matrix.rust_target }}
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipcraft-${{ matrix.platform }}-${{ matrix.rust_target }}
+          if-no-files-found: error
+          path: |
+            clipcraft/src-tauri/target/${{ matrix.rust_target }}/release/bundle/**/*
+            clipcraft/src-tauri/target/release/bundle/**/*
+
+  # Attach bundles only when triggered by a version tag (not manual dispatch alone).
+  publish-github-release:
+    needs: build-tauri
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/**
+          draft: true
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
