@@ -78,7 +78,7 @@ export function InspectorPanel({
                   <strong>{previewAsset.name}</strong>
                 </p>
                 <p className="muted small inspector-chrome__hint">
-                  Bin preview only — place on the timeline to trim, split, or edit this clip.
+                  Source monitor — select a timeline clip (program focus) to trim or edit.
                 </p>
               </div>
             )}
