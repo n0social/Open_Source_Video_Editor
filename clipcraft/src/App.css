@@ -4,8 +4,15 @@
   box-sizing: border-box;
 }
 
-body {
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
+}
+
+body {
+  overflow: hidden;
   background: var(--cc-bg-app);
   color: var(--cc-text-primary);
   font-family: inherit;
@@ -13,9 +20,11 @@ body {
 
 /* —— Shell grid (B-1.0-01) —— */
 .editor-shell {
-  min-height: 100vh;
+  height: 100%;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--cc-bg-app);
 }
 
@@ -43,13 +52,14 @@ body {
 
 .editor-shell__program {
   flex: 1 1 55%;
-  min-height: 200px;
+  min-height: 0;
   border-bottom: 1px solid var(--cc-border-subtle);
+  overflow: hidden;
 }
 
 .editor-shell__timeline {
   flex: 1 1 45%;
-  min-height: 180px;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -206,6 +216,8 @@ body {
   gap: 0.35rem;
   padding: 0.5rem;
   border-bottom: 1px solid var(--cc-border-subtle);
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .media-bin__search-icon {
@@ -214,7 +226,9 @@ body {
 }
 
 .media-bin__search input {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 0;
   background: var(--cc-bg-app);
   border: 1px solid var(--cc-border-subtle);
   border-radius: 0.3rem;

@@ -2,11 +2,11 @@ import { useState } from "react";
 import type { MediaAsset } from "../../types";
 
 const PLACEHOLDER_ITEMS = [
-  { name: "Beach_01.mp4", kind: "video" as const },
-  { name: "Tropical_View.mp4", kind: "video" as const },
-  { name: "Surfing.mp4", kind: "video" as const },
-  { name: "Logo_Animation.mov", kind: "video" as const },
-  { name: "Background_Music.mp3", kind: "audio" as const },
+  { id: "placeholder-beach", name: "Beach_01.mp4", kind: "video" as const },
+  { id: "placeholder-tropical", name: "Tropical_View.mp4", kind: "video" as const },
+  { id: "placeholder-surfing", name: "Surfing.mp4", kind: "video" as const },
+  { id: "placeholder-logo", name: "Logo_Animation.mov", kind: "video" as const },
+  { id: "placeholder-music", name: "Background_Music.mp3", kind: "audio" as const },
 ];
 
 export type MediaBinPanelProps = {
@@ -35,7 +35,11 @@ export function MediaBinPanel({
 
   const imported = assets
     .filter((a) => !query || a.name.toLowerCase().includes(query.toLowerCase()))
-    .map((a) => ({ name: a.name, kind: a.hasVideo ? ("video" as const) : ("audio" as const) }));
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      kind: a.hasVideo ? ("video" as const) : ("audio" as const),
+    }));
 
   const showPlaceholders = imported.length === 0;
   const items = showPlaceholders
@@ -111,7 +115,7 @@ export function MediaBinPanel({
           <div className="media-bin__grid" role="list">
             {items.map((item) => (
               <div
-                key={item.name}
+                key={item.id}
                 className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""}`}
                 role="listitem"
               >
