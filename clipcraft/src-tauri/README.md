@@ -16,7 +16,7 @@ Populate the dev bundle from system FFmpeg:
 ./clipcraft/scripts/bundle-ffmpeg.sh
 ```
 
-Do not commit large binaries; release CI should run the bundle script before `tauri build`.
+Do not commit large binaries; release CI should run the bundle script before `tauri build`. Packaged apps include `binaries/` via `bundle.resources` in `tauri.conf.json` (see `docs/FFMPEG.md`).
 
 ## Tauri commands (invoke)
 

@@ -4,7 +4,22 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TRIPLE="${1:-$(rustc -vV | sed -n 's/^host: //p')}"
+
+# Match clipcraft/src-tauri/build.rs: Cargo sets TARGET for the compile triple
+# (CLIPCRAFT_TARGET_TRIPLE). Host triple from rustc only applies to native builds.
+default_target_triple() {
+  if [[ -n "${TARGET:-}" ]]; then
+    echo "$TARGET"
+    return 0
+  fi
+  if [[ -n "${CLIPCRAFT_TARGET_TRIPLE:-}" ]]; then
+    echo "$CLIPCRAFT_TARGET_TRIPLE"
+    return 0
+  fi
+  rustc -vV | sed -n 's/^host: //p'
+}
+
+TRIPLE="${1:-$(default_target_triple)}"
 DEST="$ROOT/src-tauri/binaries/$TRIPLE"
 MODE="${CLIPCRAFT_FFMPEG_BUNDLE_MODE:-from-path}"
 
@@ -12,9 +27,10 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [TARGET_TRIPLE]
 
-  TARGET_TRIPLE  Rust host triple (default: current host from rustc -vV)
+  TARGET_TRIPLE  Cargo compile triple (default: \$TARGET, else \$CLIPCRAFT_TARGET_TRIPLE, else rustc host)
 
 Environment:
+  TARGET / CLIPCRAFT_TARGET_TRIPLE   Same triple as clipcraft build.rs (must match binaries/ folder name)
   CLIPCRAFT_FFMPEG_BUNDLE_MODE   from-path (default) | dry-run
   FFMPEG_SRC                     Directory containing ffmpeg/ffprobe (from-path only)
   FFMPEG_DOWNLOAD_URL            Optional .tar.xz/.zip URL — not implemented; use INF job
@@ -100,4 +116,4 @@ fi
 copy_binary "ffmpeg" "$FFMPEG_BIN"
 copy_binary "ffprobe" "$FFPROBE_BIN"
 
-echo "Done. Wire bundle.resources in tauri.conf.json (Worker F) to ship binaries/$TRIPLE in release builds."
+echo "Done. Release builds ship via tauri.conf.json bundle.resources (binaries/). Run tauri build after bundling."
