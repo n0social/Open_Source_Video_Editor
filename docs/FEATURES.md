@@ -116,10 +116,16 @@ _Goal: someone can finish a simple YouTube-style cut today._
 - [x] Play / pause (`Space`)
 - [x] Current / total timecode
 
+### Import & export UI (B-1.0-18)
+
+- [x] **Import** dialog: supported formats, append to timeline vs bin-only
+- [x] **Export** dialog: quality preset with documented CRF / scale behavior
+- [x] Keyboard: `Ctrl/Cmd+I` import (timeline), `Ctrl/Cmd+M` import (bin only)
+
 ### Export
 
 - [x] Export single **MP4** to user-chosen path
-- [x] Presets: High, Balanced, Compact
+- [x] Presets: High (CRF 18), Balanced (CRF 23), Compact (CRF 28, ≤1280px wide)
 - [x] Progress events (segment + merge)
 - [x] No watermark
 

@@ -867,6 +867,43 @@ body {
   padding: 0.45rem 0.5rem;
 }
 
+.modal-field__hint {
+  line-height: 1.35;
+}
+
+.modal-field--radio {
+  border: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+
+.modal-field__legend {
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.modal-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.35rem 0;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.modal-radio input {
+  margin-top: 0.15rem;
+}
+
+.modal-shortcuts-hint kbd {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.2rem;
+  border: 1px solid var(--cc-border-subtle);
+  background: var(--cc-bg-panel);
+}
+
 .modal-card__actions {
   display: flex;
   justify-content: flex-end;

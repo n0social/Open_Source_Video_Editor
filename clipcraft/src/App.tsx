@@ -26,6 +26,17 @@ import type { ExportProgress, ExportQuality, MediaAsset, TimelineClip } from "./
 
 const HELP_DOCS_URL = "https://clipcraft.dev/docs";
 
+const EXPORT_QUALITY_HINT: Record<ExportQuality, string> = {
+  high: "CRF 18 — best quality, slower encode; keeps source resolution.",
+  balanced: "CRF 23 — recommended for most uploads; keeps source resolution.",
+  compact: "CRF 28 — smaller file; video scaled to max 1280px width (≈720p cap).",
+};
+
+const IMPORT_FORMATS_HINT =
+  "MP4, MOV, MKV, WebM, AVI, and M4V. Files stay on disk — nothing is uploaded.";
+
+type ImportDestination = "timeline" | "bin";
+
 function basename(path: string): string {
   const parts = path.split(/[/\\]/);
   return parts[parts.length - 1] || path;
@@ -39,6 +50,8 @@ export default function App() {
     useEditor();
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importDestination, setImportDestination] = useState<ImportDestination>("timeline");
   const [mediaSearch, setMediaSearch] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
@@ -59,7 +72,7 @@ export default function App() {
     }
   }, [showBanner]);
 
-  const importMedia = useCallback(
+  const runImport = useCallback(
     async (appendToTimeline: boolean) => {
       if (!isTauri()) {
         showBanner("Import requires the ClipCraft desktop app.", "error");
@@ -67,6 +80,8 @@ export default function App() {
       }
       try {
         const paths = await pickMediaFiles();
+        if (paths.length === 0) return;
+        let imported = 0;
         for (const path of paths) {
           const probe = await probeMedia(path);
           const asset: MediaAsset = {
@@ -91,7 +106,13 @@ export default function App() {
             };
             dispatch({ type: "ADD_CLIP", clip });
           }
+          imported += 1;
         }
+        const where = appendToTimeline ? "timeline" : "bin";
+        showBanner(
+          `Imported ${imported} file${imported === 1 ? "" : "s"} to ${where}.`,
+          "success",
+        );
       } catch (err) {
         showBanner(err instanceof Error ? err.message : String(err), "error");
       }
@@ -99,8 +120,25 @@ export default function App() {
     [dispatch, showBanner],
   );
 
-  const importClips = useCallback(() => importMedia(true), [importMedia]);
-  const importToBinOnly = useCallback(() => importMedia(false), [importMedia]);
+  const openImportDialog = useCallback(
+    (destination: ImportDestination = "timeline") => {
+      if (!isTauri()) {
+        showBanner("Import requires the ClipCraft desktop app.", "error");
+        return;
+      }
+      setImportDestination(destination);
+      setImportDialogOpen(true);
+    },
+    [showBanner],
+  );
+
+  const confirmImport = useCallback(() => {
+    setImportDialogOpen(false);
+    void runImport(importDestination === "timeline");
+  }, [importDestination, runImport]);
+
+  const importClips = useCallback(() => openImportDialog("timeline"), [openImportDialog]);
+  const importToBinOnly = useCallback(() => openImportDialog("bin"), [openImportDialog]);
 
   const runExport = useCallback(async () => {
     if (!isTauri()) {
@@ -180,19 +218,27 @@ export default function App() {
   const exportDialogRef = useRef<HTMLDivElement>(null);
   const exportCancelRef = useRef<HTMLButtonElement>(null);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
+  const importDialogRef = useRef<HTMLDivElement>(null);
+  const importCancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!exportDialogOpen) return;
-    exportCancelRef.current?.focus();
+    if (!exportDialogOpen && !importDialogOpen) return;
+    const dialogEl = exportDialogOpen ? exportDialogRef.current : importDialogRef.current;
+    const focusEl = exportDialogOpen ? exportCancelRef.current : importCancelRef.current;
+    focusEl?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        setExportDialogOpen(false);
-        requestAnimationFrame(() => exportButtonRef.current?.focus());
+        if (exportDialogOpen) {
+          setExportDialogOpen(false);
+          requestAnimationFrame(() => exportButtonRef.current?.focus());
+        } else {
+          setImportDialogOpen(false);
+        }
         return;
       }
-      if (e.key !== "Tab" || !exportDialogRef.current) return;
-      const nodes = exportDialogRef.current.querySelectorAll<HTMLElement>(
+      if (e.key !== "Tab" || !dialogEl) return;
+      const nodes = dialogEl.querySelectorAll<HTMLElement>(
         'button, select, [href], input, textarea, [tabindex]:not([tabindex="-1"])',
       );
       const focusable = Array.from(nodes).filter((el) => !el.hasAttribute("disabled"));
@@ -209,7 +255,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exportDialogOpen]);
+  }, [exportDialogOpen, importDialogOpen]);
 
   const advancePlayhead = useCallback(
     (time: number) => {
@@ -231,7 +277,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (exportDialogOpen) return;
+      if (exportDialogOpen || importDialogOpen) return;
       if (shouldBlockGlobalShortcuts(e.target)) return;
       if (e.key === "s" || e.key === "S") {
         if (canSplit) {
@@ -245,12 +291,25 @@ export default function App() {
       }
       if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "I")) {
         e.preventDefault();
-        void importClips();
+        openImportDialog("timeline");
+      }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "m" || e.key === "M")) {
+        e.preventDefault();
+        openImportDialog("bin");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canSplit, duration, exportDialogOpen, importClips, setPlaying, splitAtPlayhead, state.isPlaying]);
+  }, [
+    canSplit,
+    duration,
+    exportDialogOpen,
+    importDialogOpen,
+    openImportDialog,
+    setPlaying,
+    splitAtPlayhead,
+    state.isPlaying,
+  ]);
 
   const scrubTo = (t: number) => {
     dispatch({ type: "SET_PLAYING", playing: false });
@@ -378,7 +437,8 @@ export default function App() {
               Export video
             </h2>
             <p id="export-dialog-desc" className="muted small">
-              Choose quality, then pick a save location.
+              {state.clips.length} clip{state.clips.length === 1 ? "" : "s"} ·{" "}
+              {duration.toFixed(1)}s total. Choose quality, then pick a save location.
             </p>
             <label className="modal-field">
               <span id="export-quality-label">Quality</span>
@@ -386,11 +446,15 @@ export default function App() {
                 value={quality}
                 onChange={(e) => setQuality(e.target.value as ExportQuality)}
                 aria-labelledby="export-quality-label"
+                aria-describedby="export-quality-hint"
               >
                 <option value="high">High</option>
                 <option value="balanced">Balanced</option>
                 <option value="compact">Compact (720p)</option>
               </select>
+              <span id="export-quality-hint" className="muted small modal-field__hint">
+                {EXPORT_QUALITY_HINT[quality]}
+              </span>
             </label>
             <div className="modal-card__actions">
               <button
@@ -408,6 +472,63 @@ export default function App() {
                 aria-label="Choose export save location"
               >
                 Choose location…
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {importDialogOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setImportDialogOpen(false)}>
+          <div
+            ref={importDialogRef}
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-dialog-title"
+            aria-describedby="import-dialog-desc"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="import-dialog-title" className="modal-card__title">
+              Import media
+            </h2>
+            <p id="import-dialog-desc" className="muted small">
+              {IMPORT_FORMATS_HINT}
+            </p>
+            <fieldset className="modal-field modal-field--radio">
+              <legend className="modal-field__legend">Add imported files to</legend>
+              <label className="modal-radio">
+                <input
+                  type="radio"
+                  name="import-destination"
+                  checked={importDestination === "timeline"}
+                  onChange={() => setImportDestination("timeline")}
+                />
+                <span>Project media and timeline (append)</span>
+              </label>
+              <label className="modal-radio">
+                <input
+                  type="radio"
+                  name="import-destination"
+                  checked={importDestination === "bin"}
+                  onChange={() => setImportDestination("bin")}
+                />
+                <span>Project media only (bin)</span>
+              </label>
+            </fieldset>
+            <p className="muted small modal-shortcuts-hint">
+              Shortcuts: <kbd>Ctrl</kbd>+<kbd>I</kbd> timeline · <kbd>Ctrl</kbd>+<kbd>M</kbd> bin
+            </p>
+            <div className="modal-card__actions">
+              <button
+                ref={importCancelRef}
+                type="button"
+                className="btn"
+                onClick={() => setImportDialogOpen(false)}
+              >
+                Cancel
+              </button>
+              <button type="button" className="btn btn--export" onClick={confirmImport}>
+                Choose files…
               </button>
             </div>
           </div>

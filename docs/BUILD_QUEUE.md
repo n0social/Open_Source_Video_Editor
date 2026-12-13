@@ -1,0 +1,80 @@
+# ClipCraft build queue (coordinator)
+
+**Integration branch:** `cursor/clipcraft-mvp-8a33`  
+**Assignments:** [`BUILD_AGENT_ASSIGNMENTS.md`](./BUILD_AGENT_ASSIGNMENTS.md) · **Tasks:** [`BUILDSET.md`](./BUILDSET.md)
+
+Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a step lands on the integration branch (or when merged via PR).
+
+---
+
+## Ordered steps
+
+### Wave 0 — landed on integration
+
+- [x] **B-0-01** CI toolchain (`rust-toolchain.toml`, `npm run build`, `cargo check`)
+- [x] **V1.0 core** UI shell, editor wire, Rust export (trains ui-shell, editor-fe-wire, rust-media-d, fe-polish)
+- [x] Debug/fix backlog (export events, audio, CI tests, bundle script)
+- [x] **B-1.20-08** release workflow
+- [x] Research docs merged (color, transitions, blend, templates, effects)
+
+### Wave 1 — close V1.0 gate (NOW)
+
+- [x] **Pre-0** Merge PR #23 — `docs/BUILD_AGENT_ASSIGNMENTS.md` into `cursor/clipcraft-mvp-8a33`
+- [x] **1a** **B-1.0-18** Import / Export dialogs + quality in UI (`cursor/v10-ship-gate-8a33`)
+- [x] **1a** **B-1.0-20** Mark V1.0 boxes in `FEATURES.md`
+- [ ] **1b** **B-0-02** Linux `tauri build` smoke + optional release artifact (`cursor/platform-inf-8a33`)
+- [ ] **1c** **Coordinator-Train-A** optional V1.0 integration tag / ship note
+
+### Wave 2 — Train B (serialize editor-core)
+
+- [ ] **V1.1** Source monitor & three-point editing — **Agent-Editor-Core** (`cursor/v11-source-io-8a33`)
+- [ ] **V1.2** Projects `.oseproj` — **Agent-Schema** (`cursor/v12-projects-8a33`)
+- [ ] **V1.3** Shortcuts & JKL — **Agent-Playback** (`cursor/v13-shortcuts-8a33`)
+
+### Wave 3 — Train C
+
+- [ ] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C**
+- [ ] **V1.5** Lift / ripple delete — **Agent-Editor-Core**
+- [ ] **V1.6** Ripple trim tool — **Agent-Editor-Core**
+
+### Wave 4 — Train D
+
+- [ ] **V1.7** A1 + waveforms — **Group-Audio-D**
+- [ ] **V1.8** Gain, mute, meters — **Group-Audio-D**
+- [ ] **V1.9** Replace & ripple overwrite — **Agent-Editor-Core**
+- [ ] **V1.10** Rolling / extend / split A-V — **Agent-Trim-Suite**
+
+### Wave 5 — Train E
+
+- [ ] **V1.11** Slip — **Agent-Trim-Suite**
+- [ ] **V1.12** Slide — **Agent-Trim-Suite**
+- [ ] **V1.13** Sequence settings + inspector transform/video — **Group-Inspector-E**
+- [ ] **B-1.13-07** Color (Edit tab only) — **Agent-Color** (after schema lead)
+
+### Wave 6 — Train F
+
+- [ ] **V1.14** Transitions (crossfade) — **Group-Transitions-F**
+- [ ] **V1.16** V2 track then **V1.15** titles — **Group-Compositing-F**
+- [ ] **V1.17** PiP · **V1.18** speed — **Agent-Effects** + Rust
+- [ ] Effects tab / fx badges (post–V1.14)
+
+### Wave 7 — Train G + parallel
+
+- [ ] **V1.19** Markers & export range
+- [ ] **V1.20** Ship polish + tagged release (**B-0-02** complete)
+- [ ] **Agent-Templates** templates tab content (post–V1.2, non-blocking)
+
+---
+
+## Completion table (Wave 1 focus)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| Pre-0 | docs assignments | #23 merged | done |
+| 1a | B-1.0-18, B-1.0-20 | `cursor/v10-ship-gate-8a33` | done (pending PR merge) |
+| 1b | B-0-02 | `cursor/platform-inf-8a33` | queued |
+| 1c | Train A tag | coordinator | queued |
+
+---
+
+*Update this file when integration merges land; keep in sync with BUILDSET **Status** column.*
