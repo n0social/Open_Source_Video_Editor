@@ -33,25 +33,25 @@ The north star: *“Import → arrange → slice → export” in minutes*, not 
 
 ### 2.2 Layout (target)
 
+**Approved visual reference (Sky, 2026-12-12):** [`images/editor-ui-target-render.jpg`](./images/editor-ui-target-render.jpg). Implementation should match this structure and palette; pixel-perfect copy is not required.
+
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  App menu / quick actions (Import · Slice · Export)          [status]   │
-├────────────────────────────────────┬───────────────────────────────────┤
-│                                    │  Inspector / clip properties      │
-│         Program monitor            │  (trim, duration, reorder)       │
-│         (preview + transport)      │                                   │
-│                                    │                                   │
-├────────────────────────────────────┴───────────────────────────────────┤
-│  Timeline (video track v1; audio follows video in v1)                  │
-│  [ clip ][ clip ][ clip ]  ▼ playhead                                    │
+│  Toolbar (Import · Slice · quality · Export)              timecode       │
+├────────┬───────────────────────────────┬──────────────────┬─────────────┤
+│ Media  │ Source monitor (V1.1)         │ Program monitor  │ Inspector   │
+│ bin    │ I/O · insert/overwrite      │ preview+transport│ trim·split  │
+├────────┴───────────────────────────────┴──────────────────┴─────────────┤
+│  Timeline — V1 clips, A1 audio (V1.7), playhead, clip stripe accents   │
 ├──────────────────────────────────────────────────────────────────────────┤
-│  Optional: thin status bar (timecode, export progress, FFmpeg hint)      │
+│  Status (export progress, FFmpeg hint)                                  │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Monitor:** Large, minimal bezel; timecode beside transport scrubber.
-- **Timeline:** Horizontal clips as blocks; selected clip uses accent border (blue family).
-- **Inspector:** Numeric trim in/out, split, delete, nudge order — no modal-heavy workflows for basics.
+- **Bin:** Imported files; double-click opens source (ships V1.0 list → V1.1 source flow).
+- **Monitors:** Source + program side by side (program larger); V1.0 may ship program-only first, then add source panel per render.
+- **Timeline:** Horizontal clips with top stripe; selected clip uses mist-blue outline; playhead `#9DB2BF`.
+- **Inspector:** Trim in/out, split, delete, reorder — no modal-heavy workflows for basics.
 
 ### 2.3 Color palette
 
