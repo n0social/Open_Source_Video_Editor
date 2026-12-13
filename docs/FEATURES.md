@@ -1,137 +1,359 @@
-# Features
+# Features roadmap (V1.0 → V1.20)
 
-This document lists what the **open-source offline video editor** in this repository will include. The desktop app source lives in [`clipcraft/`](../clipcraft/) (folder name is temporary until we pick a final product name).
+What the **open-source offline video editor** in this repo will include. We take **basic editing patterns** from professional tools and ship them in small, offline-friendly releases—without cloud accounts, ads, or export watermarks.
 
-## Product name
-
-**“ClipCraft” is not the final name** — it was a working codename only. The GitHub repo is [Open_Source_Video_Editor](https://github.com/n0social/Open_Source_Video_Editor). We will rename the app, window title, and folders once you choose a name.
-
-**Principles (every version):**
-
-- Download and run on your computer — **no online account** required to edit
-- **No ads** and **no watermarks** on exports
-- **Offline** editing and export (after install)
-- **Lightweight** compared to full professional suites
-- **Simple** workflow: import → arrange → slice → export
+**App name:** TBD (repo: [Open_Source_Video_Editor](https://github.com/n0social/Open_Source_Video_Editor); code in [`clipcraft/`](../clipcraft/) until renamed).
 
 ---
 
-## Version 1.0 — First release (MVP)
+## Research baseline: what “basics” mean in Premiere & Resolve
 
-What we ship so someone can edit real videos day one.
+Both editors share the same **mental model** for cut-down editing. We copy that model, not their full pro feature set.
+
+| Concept | Adobe Premiere Pro | DaVinci Resolve (Edit page) | Our plan |
+|--------|-------------------|---------------------------|----------|
+| **Bins** | Project panel — imported media | Media Pool | V1.0 bin → V1.2 project file |
+| **Source viewer** | Source Monitor — one clip, set in/out | Source Viewer — mark clips | V1.1 |
+| **Program viewer** | Program Monitor — sequence preview | Timeline Viewer | V1.0 |
+| **Mark in / out** | `I` / `O` on source or timeline | `I` / `O`; optional split A/V marks | V1.1 / V1.10 |
+| **Insert edit** | Inserts at playhead, pushes rest | Smart Insert / Insert — splits if mid-clip | V1.1 |
+| **Overwrite edit** | Overwrites at playhead | Overwrite | V1.1 |
+| **Append** | Often drag to end | Append at End (`Shift+F12`) | V1.0 |
+| **Ripple overwrite** | — | Replace shot, ripple timeline | V1.9 |
+| **Razor / blade** | Razor tool `C` | Blade `B` | V1.0 (slice) |
+| **Selection** | `V` | Selection | V1.0 |
+| **Trim clip edges** | Drag edges; Ripple `B`, Rolling `N` | Smart trim; ripple/roll/slip/slide | V1.0 numeric → V1.4 drag → V1.6–V1.12 |
+| **Ripple delete** | — | `Shift+Delete` closes gap | V1.5 |
+| **Lift delete** | Delete leaves gap (Premiere) | Variants | V1.5 |
+| **Slip / slide** | `Y` / `U` | Slip / slide trim modes | V1.11–V1.12 |
+| **Snap** | `S` toggles snap | Snap | V1.4 |
+| **JKL shuttle** | J/K/L playback | J/K/L | V1.3 |
+| **Tracks** | V1–Vn, A1–An | Video/audio tracks | V1.0 one video → V1.7 audio → V1.16 V2 |
+| **Waveforms** | Audio track display | Waveforms in timeline | V1.7 |
+| **Transitions** | Cross dissolve in Effects | Edit page transitions | V1.14 |
+| **Titles** | Type tool `Ctrl/Cmd+T` | Titles in toolbox | V1.15 |
+| **Speed / duration** | Rate Stretch `R`, Speed/Duration | Fit to Fill | V1.18 |
+| **Export** | Export panel | Deliver page (we stay in Edit + export) | V1.0 |
+
+**Sources:** [Adobe basic workflow](https://helpx.adobe.com/premiere-pro/using/basic-workflow.html), [Resolve Edit (Blackmagic)](https://www.blackmagicdesign.com/products/davinciresolve/edit), Emerson Premiere tools overview, Resolve Editor’s Guide (trim/split-edit concepts).
+
+**Out of scope for V1.x:** Lumetri/Fusion/Fairlight depth, After Effects dynamic link, Team Projects, stock/adobe cloud, AI cloud tools, multicam, advanced color scopes.
+
+---
+
+## Principles (every version)
+
+- Offline-first: core edit and export work **without internet**
+- **No ads** and **no watermarks** on exports
+- Lightweight Tauri app + FFmpeg (bundle FFmpeg in installers — target by V1.5)
+- One primary **Edit** mode (Resolve structure, Premiere simplicity)—no page switching in V1.x
+
+---
+
+## Version map at a glance
+
+| Version | Theme |
+|---------|--------|
+| **1.0** | First cut: bin, timeline, program monitor, append, trim, slice, export |
+| **1.1** | Source monitor, I/O marks, insert & overwrite |
+| **1.2** | Project save/open, recent projects |
+| **1.3** | Shortcuts: JKL, I/O, frame step, tool hints |
+| **1.4** | Timeline zoom, snap, drag-trim handles |
+| **1.5** | Ripple delete & lift delete |
+| **1.6** | Ripple trim (one-sided) |
+| **1.7** | Audio track A1 + waveforms |
+| **1.8** | Clip gain, mute, solo; basic audio meters (peak) |
+| **1.9** | Replace edit & ripple overwrite |
+| **1.10** | Rolling edit at cut; split edits (J/L cut prep) |
+| **1.11** | Slip edit |
+| **1.12** | Slide edit |
+| **1.13** | Sequence settings (resolution, frame rate, safe margins) |
+| **1.14** | Video + audio crossfade transitions |
+| **1.15** | Basic titles (text layer) |
+| **1.16** | Second video track (V2), place on top |
+| **1.17** | PiP presets (corner scale/position) |
+| **1.18** | Speed / duration, fit to fill |
+| **1.19** | Timeline markers, in/out export range |
+| **1.20** | Release polish: HW encode, proxy clips, undo stack limits, accessibility pass |
+
+---
+
+## V1.0 — First release (MVP)
+
+_Goal: someone can finish a simple YouTube-style cut today._
+
+### Application shell
+
+- [x] Desktop app window (Tauri) — Win / macOS / Linux targets
+- [ ] **Media bin** panel listing imported files (name, duration, thumbnail later)
+- [x] **Program monitor** + transport scrubber
+- [x] **Timeline** (one video track); audio follows video until V1.7
+- [x] Toolbar: Import · Slice · Export
+- [ ] Status: timecode, export progress, FFmpeg version hint
 
 ### Import & media
 
-- [ ] Open video files from disk (MP4, MOV, MKV, WebM, AVI, M4V)
-- [ ] Import **multiple files** in one session
-- [ ] Read duration and basic info (resolution, has audio) via FFmpeg/ffprobe
-- [ ] **Never upload** your footage to a server
+- [x] Open videos from disk (MP4, MOV, MKV, WebM, AVI, M4V)
+- [x] Multi-file import in one session
+- [x] ffprobe: duration, resolution, has audio
+- [x] No upload; all paths stay local
 
-### Timeline
+### Timeline editing (Resolve blade + Premiere razor equivalent)
 
-- [ ] **Single video track** — clips play in order, one after another
-- [ ] **Select** a clip on the timeline
-- [ ] **Trim** clip start and end (in/out points in seconds)
-- [ ] **Slice (split)** at the playhead — cut one clip into two
-- [ ] **Delete** a clip from the timeline (source file on disk is untouched)
-- [ ] **Reorder** clips (move earlier / later in the sequence)
-- [ ] **Playhead** — click timeline or scrubber to move the current time
+- [x] **Append** new imports to end of sequence
+- [x] Select clip
+- [x] **Trim in / out** (inspector, seconds)
+- [x] **Slice** at playhead (toolbar + `S`)
+- [x] Delete clip (lift only — gap remains until V1.5)
+- [x] Move clip earlier / later
+- [x] Playhead scrub (timeline + transport)
+- [ ] **Snap off** by default (snap arrives V1.4)
 
-### Preview (program monitor)
+### Preview
 
-- [ ] Preview the sequence under the playhead
-- [ ] **Play / pause** transport
-- [ ] Time display: current position and total length
+- [x] Play / pause (`Space`)
+- [x] Current / total timecode
 
 ### Export
 
-- [ ] Export the timeline to a **single MP4** file
-- [ ] Choose save location on disk
-- [ ] **Quality presets:**
-  - **High** — best quality, larger file
-  - **Balanced** — default for sharing
-  - **Compact** — smaller file (about 720p cap)
-- [ ] Progress messages while rendering (segment + merge phases)
-- [ ] **No watermark** burned into the export
+- [x] Export single **MP4** to user-chosen path
+- [x] Presets: High, Balanced, Compact
+- [x] Progress events (segment + merge)
+- [x] No watermark
 
-### Desktop app
+### Not in V1.0
 
-- [ ] Native window (Tauri) on **Windows, macOS, Linux**
-- [ ] File open/save dialogs
-- [ ] FFmpeg on the system PATH, or **bundled FFmpeg** in installers (target)
-
-### Explicitly **not** in v1.0
-
-- Cloud sync, stock libraries, or AI that needs the internet
-- Multi-track stacking, PiP, transitions, titles, color grading
-- Built-in ads or “upgrade to remove watermark” flows
+- Source monitor, insert/overwrite, ripple tools, second track, transitions, titles, color page
 
 ---
 
-## Version 1.1 — Quality of life
+## V1.1 — Source monitor & three-point editing lite
 
-- [ ] **Save / open project** (JSON: clips, trims, order — media stays as files on disk)
-- [ ] **Undo / redo** for timeline edits
-- [ ] **Keyboard shortcuts** (import, export, slice, play, delete, frame step)
-- [ ] **Timeline zoom** (horizontal)
-- [ ] **Drag trim handles** on clips in the timeline
-- [ ] **Snap playhead** to clip edges (optional)
-- [ ] Export **only a range** between in/out markers
+_Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
----
-
-## Version 1.2 — Audio & compatibility
-
-- [ ] Dedicated **audio track** (A1) under video
-- [ ] Import audio-only files (WAV, MP3)
-- [ ] Per-clip **volume** and mute
-- [ ] **90° rotate** on export
-- [ ] Optional **hardware encoding** (NVENC, VideoToolbox) where available
+- [ ] **Source monitor** panel (left of program monitor)
+- [ ] Double-click bin item → loads source
+- [ ] **Mark in** (`I`) and **mark out** (`O`) on source
+- [ ] Source transport + current frame timecode
+- [ ] **Insert edit** at playhead (`,`) — pushes timeline right; split clip if needed
+- [ ] **Overwrite edit** at playhead (`.`) — replaces span under playhead
+- [ ] Add only marked portion of source (subclip) to timeline
+- [ ] Drag from bin to timeline (append or at playhead — define drop rules)
 
 ---
 
-## Version 2.0 — Still simple, a bit more power
+## V1.2 — Projects
 
-- [ ] **Crossfade** transition between adjacent clips
-- [ ] Basic **text titles** (one style, safe margins)
-- [ ] **Second video track** for simple overlays
-- [ ] Optional **proxy** workflow for heavy 4K on weak machines
-
----
-
-## Design & UI (reference)
-
-Detailed layout and color tokens are in [`CLIPCRAFT_PRODUCT_SPEC.md`](./CLIPCRAFT_PRODUCT_SPEC.md) (filename will be renamed with the product).
-
-**Look:** DaVinci Resolve–style structure (monitor + timeline), Premiere-style simplicity (one editing mode).
-
-**Colors (confirmed):**
-
-| Hex | Role |
-|-----|------|
-| `#2C3333` | App / timeline background |
-| `#27374D` | Panels, clips |
-| `#526D82` | Buttons, selection |
-| `#9DB2BF` | Muted text, playhead |
+- [ ] **Save project** (`.oseproj` or similar JSON): bin, sequence, trims, not duplicate media
+- [ ] **Open project**; relink missing media dialog
+- [ ] **Recent projects** list on home/start
+- [ ] Autosave every N minutes (optional toggle)
+- [ ] New project / close project
 
 ---
 
-## How to read checkboxes
+## V1.3 — Keyboard & transport (Premiere/Resolve parity)
 
-- Unchecked `[ ]` — planned
-- Checked `[x]` — implemented and shipped in that version
-
-We will update this file as features land in the codebase.
+- [ ] **JKL shuttle** (J reverse, K pause, L forward; multi-tap speed steps)
+- [ ] Frame step **← / →** (Shift = 5 frames)
+- [ ] Go to sequence start / end (`Home` / `End`)
+- [ ] Shortcut cheat sheet in app (`?`)
+- [ ] Import `Ctrl/Cmd+I`, Export `Ctrl/Cmd+M` (Premiere muscle memory)
 
 ---
 
-## Suggested product names (optional)
+## V1.4 — Timeline ergonomics
 
-If you want alternatives to the ClipCraft codename, pick one or suggest your own:
+- [ ] **Horizontal zoom** (slider + `Ctrl/Cmd` scroll)
+- [ ] **Snap** toggle (`S`) — playhead and edges
+- [ ] **Drag trim handles** on clip ends in timeline
+- [ ] **Hand tool** / scroll pan (middle-mouse or `H`)
+- [ ] Clip thumbnails on timeline blocks (first frame)
+- [ ] Track header label (V1)
 
-- **OpenCut** — short, describes what it does
-- **Offline Cut** — literal, search-friendly
-- **Greyframe** — matches the grey + blue UI
-- **Keep repo title as display name:** “Open Source Video Editor”
+---
 
-Reply with the name you want and we will rename the app, `tauri.conf.json`, and folder paths in a follow-up change.
+## V1.5 — Delete modes
+
+- [ ] **Lift delete** — remove clip, leave gap (current behavior, named)
+- [ ] **Ripple delete** — remove clip, close gap (`Shift+Delete` Resolve-style)
+- [ ] Preference: default delete mode
+- [ ] Clear all gaps on track (select gaps → ripple close)
+
+---
+
+## V1.6 — Ripple trim
+
+- [ ] Drag clip **in-point** with ripple: earlier clips unchanged, tail ripples
+- [ ] Drag clip **out-point** with ripple: following clips move
+- [ ] Trim tool mode indicator (Premiere Ripple Edit `B` equivalent)
+
+---
+
+## V1.7 — Audio fundamentals
+
+- [ ] **Audio track A1** linked/unlinked from V1 clip
+- [ ] **Waveforms** drawn on timeline for audio
+- [ ] Expand/collapse track height
+- [ ] Import **audio-only** (WAV, MP3, AAC, FLAC)
+- [ ] Detach audio from video clip (duplicate audio to A1, mute V1 link — simple)
+
+---
+
+## V1.8 — Audio levels
+
+- [ ] Per-clip **gain** slider (inspector)
+- [ ] **Mute** clip audio
+- [ ] **Solo** track A1
+- [ ] Simple **peak meter** on program playback (stereo)
+- [ ] Normalize peak on export (optional checkbox, -1 dBTP target)
+
+---
+
+## V1.9 — Replace & ripple overwrite
+
+_Resolve: replace shot / ripple overwrite._
+
+- [ ] **Replace edit** — drop new source into selected clip slot (match duration or trim source)
+- [ ] **Ripple overwrite** — new shot length ripples timeline tail
+- [ ] Context menu on clip: Replace from source selection
+
+---
+
+## V1.10 — Rolling trim & split edits
+
+- [ ] **Rolling edit** at cut (`N` in Premiere) — adjust cut point between two clips, fixed total length
+- [ ] **Extend edit** to playhead (Resolve `E` style) for selected edge
+- [ ] **Split edit prep**: separate audio in/out vs video in/out on same clip (basic L/J cut)
+
+---
+
+## V1.11 — Slip edit
+
+_Premiere Slip `Y`._
+
+- [ ] Slip tool: drag clip content left/right without moving timeline position
+- [ ] Inspector shows source in/out while slipping
+- [ ] Limit slip to available media handles
+
+---
+
+## V1.12 — Slide edit
+
+_Premiere Slide `U`._
+
+- [ ] Slide tool: move clip forward/back, ripple neighbors
+- [ ] Visual feedback for overwritten/shrunk neighbors
+
+---
+
+## V1.13 — Sequence settings
+
+- [ ] Sequence preset: resolution, fps (display + export respect)
+- [ ] Safe margin overlay (title safe / action safe)
+- [ ] Mixed frame rate warning on import (auto conform strategy documented)
+- [ ] Rotation metadata read (display only until export rotate in V1.18)
+
+---
+
+## V1.14 — Transitions
+
+_Premiere: dissolve in Effects; Resolve: transition library._
+
+- [ ] **Cross dissolve** between adjacent clips (default 12 frames, adjustable)
+- [ ] **Audio crossfade** matched to video dissolve
+- [ ] Transition resize by dragging boundary
+- [ ] No transition library store in V1.14 — crossfade only
+
+---
+
+## V1.15 — Titles
+
+_Premiere: Type tool; Resolve: Text+ title._
+
+- [ ] Built-in **text clip** on V2 (or dedicated title track)
+- [ ] Font, size, color, alignment (small set)
+- [ ] Duration by trimming title clip
+- [ ] Burn titles into export (no separate alpha export required in V1.15)
+
+---
+
+## V1.16 — Second video track
+
+_Resolve: Place on Top; Premiere: V2._
+
+- [ ] **V2** track above V1
+- [ ] **Place on top** edit from source at playhead
+- [ ] Track visibility / lock toggles
+- [ ] Composite: V2 over V1 (opacity 100% only in V1.16)
+
+---
+
+## V1.17 — Picture in picture
+
+- [ ] PiP **presets**: corners + center (25% / 33% scale)
+- [ ] Numeric position + scale in inspector
+- [ ] Optional border/shadow (simple)
+
+---
+
+## V1.18 — Speed & duration
+
+_Premiere: Rate Stretch / Speed-Duration; Resolve: Fit to Fill._
+
+- [ ] **Speed** percent per clip (50%–200% sane range)
+- [ ] **Fit to fill** — marked source fills selected timeline duration (FFmpeg `setpts`)
+- [ ] Maintain pitch toggle (audio `atempo` chain, best-effort)
+- [ ] **90° / 180° rotate** on export per clip
+
+---
+
+## V1.19 — Markers & export range
+
+- [ ] **Sequence markers** on timeline (comment, color)
+- [ ] **In / out** bars on timeline for export range
+- [ ] Export **selection only** (between in/out)
+- [ ] **Marker chapters** → YouTube chapter text file sidecar (optional export)
+
+---
+
+## V1.20 — “Basics complete” polish
+
+_Last pass before we call the 1.x line “full basics parity” with NLEs._
+
+- [ ] **Bundled FFmpeg** in all installers (no PATH setup)
+- [ ] **Hardware encoding** when available (NVENC, QSV, VideoToolbox)
+- [ ] **Proxy media** — generate half-res offline copies; toggle use proxies
+- [ ] **Undo history** depth setting; performance on long timelines
+- [ ] **Accessibility**: focus order, screen reader labels on transport, high-contrast mode
+- [ ] **Crash recovery** from autosave
+- [ ] Documented **keyboard map** PDF in repo
+- [ ] GitHub **release builds** for Win/macOS/Linux
+
+---
+
+## Design & UI
+
+- Layout: [product spec](./CLIPCRAFT_PRODUCT_SPEC.md) — Resolve monitor/timeline layout, Premiere-simple chrome
+- Colors: `#2C3333` · `#27374D` · `#526D82` · `#9DB2BF`
+
+---
+
+## Checkbox legend
+
+- `[x]` — shipped in that version (or already in codebase toward V1.0)
+- `[ ]` — planned
+
+We update checkboxes as each version ships. Versions are **sequential**; patch releases (1.0.1) are bugfixes only.
+
+---
+
+## After V1.20
+
+V2.0 opens **optional** pro-adjacent features (LUTs, more transitions, multicam, stabilization) only if we keep the “simple offline editor” promise. See `CLIPCRAFT_PRODUCT_SPEC.md` for early V2 notes.
+
+---
+
+## Naming
+
+Reply with a product name to rename the app, folders, and spec filenames. “ClipCraft” remains a deprecated codename only.
