@@ -1,0 +1,93 @@
+import { formatTime } from "../lib/time";
+import type { TimelineClip } from "../types";
+
+type Props = {
+  clip: TimelineClip | null;
+  onChange: (patch: Partial<TimelineClip>) => void;
+  onDelete: () => void;
+  onMove: (dir: -1 | 1) => void;
+  onSplit: () => void;
+  canSplit: boolean;
+};
+
+export function Inspector({
+  clip,
+  onChange,
+  onDelete,
+  onMove,
+  onSplit,
+  canSplit,
+}: Props) {
+  if (!clip) {
+    return (
+      <aside className="inspector">
+        <h2 className="panel-title">Clip</h2>
+        <p className="muted">Select a clip on the timeline to trim or reorder it.</p>
+      </aside>
+    );
+  }
+
+  const maxOut = clip.trimOut;
+  const minIn = clip.trimIn;
+
+  return (
+    <aside className="inspector">
+      <h2 className="panel-title">{clip.label}</h2>
+      <div className="field">
+        <label>
+          Trim in
+          <input
+            type="number"
+            step={0.01}
+            min={0}
+            max={clip.trimOut - 0.1}
+            value={clip.trimIn.toFixed(2)}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              if (Number.isFinite(v) && v < clip.trimOut - 0.05) {
+                onChange({ trimIn: Math.max(0, v) });
+              }
+            }}
+          />
+        </label>
+        <span className="field-hint">{formatTime(clip.trimIn)}</span>
+      </div>
+      <div className="field">
+        <label>
+          Trim out
+          <input
+            type="number"
+            step={0.01}
+            min={clip.trimIn + 0.1}
+            value={clip.trimOut.toFixed(2)}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              if (Number.isFinite(v) && v > clip.trimIn + 0.05) {
+                onChange({ trimOut: v });
+              }
+            }}
+          />
+        </label>
+        <span className="field-hint">{formatTime(clip.trimOut)}</span>
+      </div>
+      <div className="inspector-actions">
+        <button type="button" className="btn" onClick={() => onMove(-1)}>
+          Move earlier
+        </button>
+        <button type="button" className="btn" onClick={() => onMove(1)}>
+          Move later
+        </button>
+        <button type="button" className="btn" disabled={!canSplit} onClick={onSplit}>
+          Split at playhead
+        </button>
+        <button type="button" className="btn danger" onClick={onDelete}>
+          Remove clip
+        </button>
+      </div>
+      <p className="muted small">
+        In/out values are in seconds from the start of the source file ({minIn.toFixed(1)}–
+        {maxOut.toFixed(1)} s).
+      </p>
+    </aside>
+  );
+}

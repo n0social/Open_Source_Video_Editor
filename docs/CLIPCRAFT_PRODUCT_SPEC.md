@@ -57,72 +57,34 @@ The north star: *“Import → arrange → slice → export” in minutes*, not 
 
 Target aesthetic: **greyscale workspace + blue accents** (selection, primary buttons, focus rings). Resolve gives us depth and panel hierarchy; Premiere gives us a familiar **UI blue** for actions.
 
-**Status:** Draft proposal below — Sky confirms (approve, tweak, or replace) before we lock CSS tokens in the app.
+**Status:** **Confirmed** — Sky palette (2026-12-12). Source swatches:
 
-| Token | Role | **Proposed (draft)** | Notes |
-|-------|------|----------------------|-------|
-| `bg-app` | Main window background | `#181818` | Premiere-adjacent charcoal |
-| `bg-panel` | Side panels, timeline chrome | `#242424` | One step lighter than app |
-| `bg-elevated` | Toolbar, inspector headers | `#2C2C2C` | Subtle lift (Resolve panel edge) |
-| `bg-monitor` | Letterbox behind video | `#0A0A0A` | True matte black |
-| `border-subtle` | Dividers, track edges | `#383838` | Hairline separation |
-| `border-strong` | Selected clip, focus | `#0D99FF` | Same hue as accent |
-| `text-primary` | Labels, clip names | `#F0F0F0` | ~15:1 on `bg-app` |
-| `text-muted` | Hints, secondary | `#9A9A9A` | Blue-grey bias optional |
-| `text-disabled` | Disabled controls | `#6B6B6B` | |
-| `accent-blue` | Primary buttons, links | `#0D99FF` | Premiere-style action blue |
-| `accent-blue-hover` | Button hover | `#33AAFF` | |
-| `accent-blue-pressed` | Active / pressed | `#087FCC` | |
-| `accent-blue-subtle` | Selected row wash | `#0D99FF22` | 13% alpha overlay |
-| `danger` | Delete clip, errors | `#D7373F` | Adobe-adjacent warn red |
-| `playhead` | Playhead line + head | `#47B5FF` | **Blue playhead** (brand-unified; not Resolve yellow) |
-| `clip-fill` | Default clip block | `#323232` | Neutral grey block |
-| `clip-fill-video` | Clip top stripe (optional) | `#3D4A5C` | Cool grey-blue strip like NLE clips |
-| `clip-selected` | Selected clip fill | `#3A4555` | Cool shift + `border-strong` |
-| `timeline-ruler` | Major ticks | `#4A4A4A` | |
-| `scrubber-fill` | Transport range track | `#404040` | |
-| `scrubber-progress` | Played portion | `#0D99FF` | |
+| Swatch | Hex | Use |
+|--------|-----|-----|
+| Charcoal | `#2C3333` | App chrome, timeline bed |
+| Slate | `#27374D` | Panels, default clips |
+| Steel blue | `#526D82` | Primary actions, selection, clip stripe |
+| Mist | `#9DB2BF` | Muted text, playhead, hovers |
 
-#### Swatches (draft)
+_Note: `526D8` was normalized to `#526D82` (six-digit hex). Say if you meant a different shade._
 
-| | | |
-|:--:|:--:|:--:|
-| `#181818` app | `#242424` panel | `#0A0A0A` monitor |
-| `#0D99FF` accent | `#47B5FF` playhead | `#323232` clip |
+| Token | Role | **Value** |
+|-------|------|-----------|
+| `bg-app` | Main window background | `#2C3333` |
+| `bg-panel` | Side panels, timeline chrome | `#27374D` |
+| `bg-elevated` | Toolbar | `#2F4252` derived |
+| `bg-monitor` | Letterbox behind video | `#1A1F1F` derived |
+| `border-subtle` | Dividers | `#3D4F5F` derived |
+| `border-strong` | Selected clip outline | `#9DB2BF` |
+| `text-primary` | Labels | `#E8EEF1` derived |
+| `text-muted` | Secondary | `#9DB2BF` |
+| `accent-blue` | Primary buttons | `#526D82` |
+| `accent-blue-hover` | Hover | `#9DB2BF` |
+| `playhead` | Playhead | `#9DB2BF` |
+| `clip-fill` | Clip body | `#27374D` |
+| `clip-selected` | Selected clip | `#526D82` |
 
-#### CSS variables (ready to drop into `tokens.css` after approval)
-
-```css
-:root {
-  --cc-bg-app: #181818;
-  --cc-bg-panel: #242424;
-  --cc-bg-elevated: #2c2c2c;
-  --cc-bg-monitor: #0a0a0a;
-  --cc-border-subtle: #383838;
-  --cc-border-strong: #0d99ff;
-  --cc-text-primary: #f0f0f0;
-  --cc-text-muted: #9a9a9a;
-  --cc-text-disabled: #6b6b6b;
-  --cc-accent: #0d99ff;
-  --cc-accent-hover: #33aaff;
-  --cc-accent-pressed: #087fcc;
-  --cc-accent-subtle: rgba(13, 153, 255, 0.13);
-  --cc-danger: #d7373f;
-  --cc-playhead: #47b5ff;
-  --cc-clip-fill: #323232;
-  --cc-clip-video-stripe: #3d4a5c;
-  --cc-clip-selected: #3a4555;
-  --cc-timeline-ruler: #4a4a4a;
-  --cc-scrubber-fill: #404040;
-  --cc-scrubber-progress: #0d99ff;
-}
-```
-
-If you prefer a **cooler** Resolve tilt, shift greys toward `#14161c` / `#1e222c` and keep the same blues. If you prefer **warmer** Premiere carbon, nudge app background to `#1E1E1E` (common in Adobe dark themes).
-
-| Token | Role | Resolve-ish feel | Premiere-ish feel | **Override (optional)** |
-|-------|------|------------------|-------------------|-------------------------|
-| _(use table above)_ | | | | _paste hex if replacing draft_ |
+Implementation: `clipcraft/src/styles/tokens.css`.
 
 **Typography (proposed, confirm with palette):**
 
@@ -140,7 +102,7 @@ If you prefer a **cooler** Resolve tilt, shift greys toward `#14161c` / `#1e222c
 - Keyboard focus rings using `accent-blue` (not removed for aesthetics).
 - Slice/split and export must be reachable via keyboard shortcuts (see §5).
 
-After you **approve or edit** §2.3, we codify tokens in `clipcraft/src/styles/tokens.css` and reskin monitor, timeline, and inspector to match §2.2.
+Tokens are locked in `clipcraft/src/styles/tokens.css`; UI components reference these variables.
 
 ---
 

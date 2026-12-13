@@ -1,0 +1,43 @@
+/**
+ * ClipCraft design tokens — confirmed palette (Sky)
+ * Base swatches: #2C3333 #27374D #526D82 #9DB2BF
+ */
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --cc-bg-app: #2c3333;
+  --cc-bg-panel: #27374d;
+  --cc-bg-elevated: #2f4252;
+  --cc-bg-monitor: #1a1f1f;
+  --cc-border-subtle: #3d4f5f;
+  --cc-border-strong: #9db2bf;
+  --cc-text-primary: #e8eef1;
+  --cc-text-muted: #9db2bf;
+  --cc-text-disabled: #6d7f87;
+  --cc-accent: #526d82;
+  --cc-accent-hover: #9db2bf;
+  --cc-accent-pressed: #43596b;
+  --cc-accent-subtle: rgba(157, 178, 191, 0.14);
+  --cc-danger: #d7373f;
+  --cc-playhead: #9db2bf;
+  --cc-clip-fill: #27374d;
+  --cc-clip-video-stripe: #526d82;
+  --cc-clip-selected: #526d82;
+  --cc-timeline-ruler: #3d4f5f;
+  --cc-scrubber-fill: #3a4545;
+  --cc-scrubber-progress: #526d82;
+
+  /* Aliases for components */
+  --bg: var(--cc-bg-app);
+  --panel: var(--cc-bg-panel);
+  --elevated: var(--cc-bg-elevated);
+  --border: var(--cc-border-subtle);
+  --text: var(--cc-text-primary);
+  --muted: var(--cc-text-muted);
+  --accent: var(--cc-accent);
+  --accent-strong: var(--cc-accent-pressed);
+  --danger: var(--cc-danger);
+  --clip: var(--cc-clip-fill);
+  --clip-selected: var(--cc-clip-selected);
+}

@@ -1,0 +1,19 @@
+mod commands;
+mod ffmpeg;
+
+use commands::{export_project, ffmpeg_probe, ffmpeg_version_info, ExportGuard};
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+  tauri::Builder::default()
+    .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_dialog::init())
+    .manage(ExportGuard(std::sync::Mutex::new(())))
+    .invoke_handler(tauri::generate_handler![
+      ffmpeg_probe,
+      ffmpeg_version_info,
+      export_project,
+    ])
+    .run(tauri::generate_context!())
+    .expect("error while running tauri application");
+}

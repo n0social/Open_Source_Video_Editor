@@ -1,0 +1,193 @@
+import { useCallback, useMemo, useReducer, useRef } from "react";
+import type { MediaAsset, TimelineClip } from "../types";
+import { clipDuration, totalTimelineDuration } from "../lib/time";
+
+type State = {
+  assets: MediaAsset[];
+  clips: TimelineClip[];
+  selectedClipId: string | null;
+  playhead: number;
+  isPlaying: boolean;
+};
+
+type Action =
+  | { type: "ADD_ASSET"; asset: MediaAsset }
+  | { type: "ADD_CLIP"; clip: TimelineClip }
+  | { type: "SELECT_CLIP"; id: string | null }
+  | { type: "SET_PLAYHEAD"; time: number }
+  | { type: "SET_PLAYING"; playing: boolean }
+  | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip> }
+  | { type: "DELETE_CLIP"; id: string }
+  | { type: "MOVE_CLIP"; id: string; direction: -1 | 1 }
+  | { type: "SPLIT_AT_PLAYHEAD" };
+
+function newId(): string {
+  return crypto.randomUUID();
+}
+
+function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case "ADD_ASSET":
+      return { ...state, assets: [...state.assets, action.asset] };
+    case "ADD_CLIP":
+      return {
+        ...state,
+        clips: [...state.clips, action.clip],
+        selectedClipId: action.clip.id,
+      };
+    case "SELECT_CLIP":
+      return { ...state, selectedClipId: action.id };
+    case "SET_PLAYHEAD":
+      return {
+        ...state,
+        playhead: Math.max(0, Math.min(action.time, totalTimelineDuration(state.clips))),
+      };
+    case "SET_PLAYING":
+      return { ...state, isPlaying: action.playing };
+    case "UPDATE_CLIP": {
+      const clips = state.clips.map((c) =>
+        c.id === action.id ? { ...c, ...action.patch } : c,
+      );
+      return {
+        ...state,
+        clips,
+        playhead: Math.min(state.playhead, totalTimelineDuration(clips)),
+      };
+    }
+    case "DELETE_CLIP": {
+      const clips = state.clips.filter((c) => c.id !== action.id);
+      return {
+        ...state,
+        clips,
+        selectedClipId:
+          state.selectedClipId === action.id ? null : state.selectedClipId,
+        playhead: Math.min(state.playhead, totalTimelineDuration(clips)),
+      };
+    }
+    case "MOVE_CLIP": {
+      const idx = state.clips.findIndex((c) => c.id === action.id);
+      if (idx < 0) return state;
+      const next = idx + action.direction;
+      if (next < 0 || next >= state.clips.length) return state;
+      const clips = [...state.clips];
+      const [item] = clips.splice(idx, 1);
+      clips.splice(next, 0, item);
+      return { ...state, clips };
+    }
+    case "SPLIT_AT_PLAYHEAD": {
+      const { playhead, clips } = state;
+      let offset = 0;
+      for (const clip of clips) {
+        const len = clipDuration(clip);
+        if (playhead > offset && playhead < offset + len) {
+          const local = playhead - offset;
+          const splitPoint = clip.trimIn + local;
+          const first: TimelineClip = {
+            ...clip,
+            id: newId(),
+            trimOut: splitPoint,
+          };
+          const second: TimelineClip = {
+            ...clip,
+            id: newId(),
+            trimIn: splitPoint,
+          };
+          const rebuilt = clips.flatMap((c) =>
+            c.id === clip.id ? [first, second] : [c],
+          );
+          return {
+            ...state,
+            clips: rebuilt,
+            selectedClipId: second.id,
+          };
+        }
+        offset += len;
+      }
+      return state;
+    }
+    default:
+      return state;
+  }
+}
+
+export function useEditor() {
+  const [state, dispatch] = useReducer(reducer, {
+    assets: [],
+    clips: [],
+    selectedClipId: null,
+    playhead: 0,
+    isPlaying: false,
+  });
+
+  const rafRef = useRef<number | null>(null);
+  const lastTickRef = useRef<number | null>(null);
+
+  const duration = useMemo(
+    () => totalTimelineDuration(state.clips),
+    [state.clips],
+  );
+
+  const selectedClip = useMemo(
+    () => state.clips.find((c) => c.id === state.selectedClipId) ?? null,
+    [state.clips, state.selectedClipId],
+  );
+
+  const playheadContext = useMemo(() => {
+    let offset = 0;
+    for (const clip of state.clips) {
+      const len = clipDuration(clip);
+      if (state.playhead >= offset && state.playhead <= offset + len + 1e-6) {
+        return {
+          clip,
+          timelineOffset: offset,
+          localTime: state.playhead - offset,
+          sourceTime: clip.trimIn + (state.playhead - offset),
+        };
+      }
+      offset += len;
+    }
+    return null;
+  }, [state.clips, state.playhead]);
+
+  const tick = useCallback(
+    (now: number) => {
+      if (lastTickRef.current == null) lastTickRef.current = now;
+      const dt = (now - lastTickRef.current) / 1000;
+      lastTickRef.current = now;
+      const next = state.playhead + dt;
+      if (next >= duration) {
+        dispatch({ type: "SET_PLAYHEAD", time: duration });
+        dispatch({ type: "SET_PLAYING", playing: false });
+        lastTickRef.current = null;
+        return;
+      }
+      dispatch({ type: "SET_PLAYHEAD", time: next });
+      rafRef.current = requestAnimationFrame(tick);
+    },
+    [duration, state.playhead],
+  );
+
+  const setPlaying = useCallback(
+    (playing: boolean) => {
+      dispatch({ type: "SET_PLAYING", playing });
+      if (playing) {
+        lastTickRef.current = null;
+        rafRef.current = requestAnimationFrame(tick);
+      } else if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        lastTickRef.current = null;
+      }
+    },
+    [tick],
+  );
+
+  return {
+    state,
+    dispatch,
+    duration,
+    selectedClip,
+    playheadContext,
+    setPlaying,
+  };
+}
