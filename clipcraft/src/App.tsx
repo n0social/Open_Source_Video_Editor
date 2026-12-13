@@ -13,7 +13,9 @@ import {
   exportTimeline,
   getFfmpegVersion,
   isTauri,
+  onExportFinished,
   onExportProgress,
+  onExportStarted,
   pickExportPath,
   pickMediaFiles,
   probeMedia,
@@ -103,16 +105,33 @@ export default function App() {
     setExportDialogOpen(false);
     setExporting(true);
     setExportStatus("Starting export…");
-    const unlisten = await onExportProgress((p: ExportProgress) => {
-      setExportStatus(p.message);
-    });
+
+    let sawExportFinished = false;
+    const [unlistenProgress, unlistenStarted, unlistenFinished] = await Promise.all([
+      onExportProgress((p: ExportProgress) => {
+        setExportStatus(p.message);
+      }),
+      onExportStarted((p) => {
+        setExportStatus(
+          `Exporting ${p.clip_count} clip${p.clip_count === 1 ? "" : "s"} (${p.quality})…`,
+        );
+      }),
+      onExportFinished((p) => {
+        sawExportFinished = true;
+        setExportStatus("Export complete");
+        setBanner(`Saved to ${p.output_path}`);
+      }),
+    ]);
+
     try {
       await exportTimeline(state.clips, output, quality);
-      setBanner(`Saved to ${output}`);
+      if (!sawExportFinished) {
+        setBanner(`Saved to ${output}`);
+      }
     } catch (err) {
       setBanner(err instanceof Error ? err.message : String(err));
     } finally {
-      await unlisten();
+      await Promise.all([unlistenProgress(), unlistenStarted(), unlistenFinished()]);
       setExporting(false);
       setExportStatus(null);
     }
