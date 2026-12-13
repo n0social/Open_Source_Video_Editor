@@ -2,6 +2,7 @@
 
 A lightweight **offline** desktop video editor — no ads, no watermarks, no required internet.
 
+- **[Build order](docs/BUILD_ORDER.md)** (what we implement first)
 - **[Feature list](docs/FEATURES.md)** (what we are building, by version)
 - [Full product & design spec](docs/CLIPCRAFT_PRODUCT_SPEC.md)
 - App source: [`clipcraft/`](clipcraft/) (temporary folder name; **product name TBD**)
