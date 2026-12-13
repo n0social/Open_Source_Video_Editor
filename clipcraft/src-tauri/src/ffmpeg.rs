@@ -212,6 +212,42 @@ pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
   })
 }
 
+/// User-facing label for export errors (`Clip 2 (song.mp3)`).
+fn clip_export_label(index: usize, source_path: &str) -> String {
+  let name = Path::new(source_path)
+    .file_name()
+    .map(|n| n.to_string_lossy().into_owned())
+    .unwrap_or_else(|| source_path.to_string());
+  format!("Clip {} ({name})", index + 1)
+}
+
+/// M-9: verify each timeline clip's `source_path` before FFmpeg export.
+pub fn validate_clip_source(index: usize, clip: &ExportClip) -> Result<MediaProbe, String> {
+  let label = clip_export_label(index, &clip.source_path);
+  let path = Path::new(&clip.source_path);
+
+  if !path.is_file() {
+    return Err(format!(
+      "{label}: media file not found or not readable. Check that the file still exists at:\n  {}",
+      clip.source_path
+    ));
+  }
+
+  let probe = probe_media(&clip.source_path).map_err(|e| {
+    format!(
+      "{label}: could not read media ({e}). Re-import the file or choose a supported format."
+    )
+  })?;
+
+  if !probe.has_video && !probe.has_audio {
+    return Err(format!(
+      "{label}: file has no video or audio streams, so it cannot be exported."
+    ));
+  }
+
+  Ok(probe)
+}
+
 fn quality_args(quality: &ExportQuality) -> Vec<String> {
   match quality {
     ExportQuality::High => vec![
@@ -252,37 +288,68 @@ fn run_ffmpeg(args: &[String]) -> Result<(), String> {
   }
 }
 
+/// M-3 policy: audio-only sources are exported as MP4 with a minimal 1280×720 black video track
+/// plus the clip audio, so timeline export matches video clips and concat stays consistent.
 fn export_segment(
   source: &str,
   trim_in: f64,
   trim_out: f64,
   dest: &Path,
   quality: &ExportQuality,
+  probe: &MediaProbe,
 ) -> Result<(), String> {
   let duration = (trim_out - trim_in).max(0.05);
-  let mut args = vec![
-    "-y".into(),
-    "-ss".into(),
-    format!("{trim_in:.3}"),
-    "-i".into(),
-    source.into(),
-    "-t".into(),
-    format!("{duration:.3}"),
-    "-c:v".into(),
-    "libx264".into(),
-    "-pix_fmt".into(),
-    "yuv420p".into(),
-  ];
-  args.extend(quality_args(quality));
-  args.extend([
+  let dest_s = dest.to_string_lossy().into_owned();
+  let mut tail = quality_args(quality);
+  tail.extend([
     "-c:a".into(),
     "aac".into(),
     "-b:a".into(),
     "192k".into(),
     "-movflags".into(),
     "+faststart".into(),
-    dest.to_string_lossy().into_owned(),
+    dest_s,
   ]);
+
+  let mut args = if probe.has_video {
+    vec![
+      "-y".into(),
+      "-ss".into(),
+      format!("{trim_in:.3}"),
+      "-i".into(),
+      source.into(),
+      "-t".into(),
+      format!("{duration:.3}"),
+      "-c:v".into(),
+      "libx264".into(),
+      "-pix_fmt".into(),
+      "yuv420p".into(),
+    ]
+  } else {
+    // Audio-only: synthetic black video + trimmed audio (see policy above).
+    vec![
+      "-y".into(),
+      "-f".into(),
+      "lavfi".into(),
+      "-i".into(),
+      format!("color=c=black:s=1280x720:r=30:d={duration:.3}"),
+      "-ss".into(),
+      format!("{trim_in:.3}"),
+      "-i".into(),
+      source.into(),
+      "-t".into(),
+      format!("{duration:.3}"),
+      "-map".into(),
+      "0:v:0".into(),
+      "-map".into(),
+      "1:a:0".into(),
+      "-c:v".into(),
+      "libx264".into(),
+      "-pix_fmt".into(),
+      "yuv420p".into(),
+    ]
+  };
+  args.extend(tail);
   run_ffmpeg(&args)
 }
 
@@ -303,6 +370,11 @@ where
     if clip.trim_out_secs <= clip.trim_in_secs {
       return Err("Each clip needs trim out later than trim in.".into());
     }
+  }
+
+  let mut clip_probes: Vec<MediaProbe> = Vec::with_capacity(clips.len());
+  for (index, clip) in clips.iter().enumerate() {
+    clip_probes.push(validate_clip_source(index, clip)?);
   }
 
   let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
@@ -331,6 +403,7 @@ where
       clip.trim_out_secs,
       &seg_path,
       &quality,
+      &clip_probes[index],
     )?;
     segment_paths.push(seg_path);
   }
@@ -343,64 +416,8 @@ where
   });
 
   let list_path = temp_dir.path().join("concat.txt");
-  let list_body = segment_paths
-    .iter()
-    .map(|p| format!("file '{}'", p.to_string_lossy().replace('\'', "'\\''")))
-    .collect::<Vec<_>>()
-    .join("\n");
-  std::fs::write(&list_path, list_body).map_err(|e| format!("Write concat list: {e}"))?;
-
-  let mut args = vec![
-    "-y".into(),
-    "-f".into(),
-    "concat".into(),
-    "-safe".into(),
-    "0".into(),
-    "-i".into(),
-    list_path.to_string_lossy().into_owned(),
-    "-c".into(),
-    "copy".into(),
-    output_path.into(),
-  ];
-
-  if matches!(quality, ExportQuality::Compact) {
-    // Segments may differ in resolution after compact scaling — re-mux with copy still works
-    // if encode params match; if concat fails, user can re-export balanced.
-  }
-
-  let ffmpeg = resolve_ffmpeg()?;
-  let status = Command::new(&ffmpeg)
-    .args(&args)
-    .status()
-    .map_err(|e| format!("Failed to run ffmpeg: {e}"))?;
-
-  if !status.success() {
-  // Fallback: re-encode final merge for compatibility
-    args = vec![
-      "-y".into(),
-      "-f".into(),
-      "concat".into(),
-      "-safe".into(),
-      "0".into(),
-      "-i".into(),
-      list_path.to_string_lossy().into_owned(),
-      "-c:v".into(),
-      "libx264".into(),
-      "-pix_fmt".into(),
-      "yuv420p".into(),
-    ];
-    args.extend(quality_args(&quality));
-    args.extend([
-      "-c:a".into(),
-      "aac".into(),
-      "-b:a".into(),
-      "192k".into(),
-      "-movflags".into(),
-      "+faststart".into(),
-      output_path.into(),
-    ]);
-    run_ffmpeg(&args)?;
-  }
+  write_concat_list(&segment_paths, &list_path)?;
+  merge_segments_via_concat(&list_path, output_path, &quality, false)?;
 
   on_progress(ExportProgress {
     phase: "done".into(),
@@ -410,6 +427,87 @@ where
   });
 
   Ok(())
+}
+
+fn write_concat_list(segment_paths: &[PathBuf], list_path: &Path) -> Result<(), String> {
+  let list_body = segment_paths
+    .iter()
+    .map(|p| format!("file '{}'", p.to_string_lossy().replace('\'', "'\\''")))
+    .collect::<Vec<_>>()
+    .join("\n");
+  std::fs::write(list_path, list_body).map_err(|e| format!("Write concat list: {e}"))
+}
+
+/// Merge pre-rendered segments: stream-copy concat first, then full re-encode on failure.
+/// `simulate_copy_fail` (tests only) skips stream-copy to exercise the re-encode fallback without
+/// relying on ffmpeg version-specific concat demuxer behavior.
+fn merge_segments_via_concat(
+  list_path: &Path,
+  output_path: &str,
+  quality: &ExportQuality,
+  simulate_copy_fail: bool,
+) -> Result<(), String> {
+  let list_arg = list_path.to_string_lossy().into_owned();
+
+  let copy_ok = if simulate_copy_fail {
+    false
+  } else {
+    let args = vec![
+      "-y".into(),
+      "-f".into(),
+      "concat".into(),
+      "-safe".into(),
+      "0".into(),
+      "-i".into(),
+      list_arg.clone(),
+      "-c".into(),
+      "copy".into(),
+      output_path.into(),
+    ];
+    let ffmpeg = resolve_ffmpeg()?;
+    Command::new(&ffmpeg)
+      .args(&args)
+      .status()
+      .map_err(|e| format!("Failed to run ffmpeg: {e}"))?
+      .success()
+  };
+
+  if copy_ok {
+    return Ok(());
+  }
+
+  reencode_concat_merge(&list_arg, output_path, quality)
+}
+
+fn reencode_concat_merge(
+  list_arg: &str,
+  output_path: &str,
+  quality: &ExportQuality,
+) -> Result<(), String> {
+  let mut args = vec![
+    "-y".into(),
+    "-f".into(),
+    "concat".into(),
+    "-safe".into(),
+    "0".into(),
+    "-i".into(),
+    list_arg.into(),
+    "-c:v".into(),
+    "libx264".into(),
+    "-pix_fmt".into(),
+    "yuv420p".into(),
+  ];
+  args.extend(quality_args(quality));
+  args.extend([
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    output_path.into(),
+  ]);
+  run_ffmpeg(&args)
 }
 
 /// Best-effort FFmpeg version string for the about screen.
@@ -433,6 +531,110 @@ pub fn ffmpeg_version() -> String {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::process::Command as StdCommand;
+
+  fn skip_without_ffmpeg() -> bool {
+    resolve_ffmpeg().is_err() || resolve_ffprobe().is_err()
+  }
+
+  fn lavfi_mp4(path: &Path, size: &str, seconds: f64, video_codec: &str) {
+    let status = StdCommand::new(resolve_ffmpeg().expect("ffmpeg"))
+      .args([
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        &format!("testsrc=size={size}:rate=30"),
+        "-t",
+        &format!("{seconds:.2}"),
+        "-c:v",
+        video_codec,
+        "-pix_fmt",
+        "yuv420p",
+        "-an",
+        path.to_str().expect("path"),
+      ])
+      .status()
+      .expect("spawn ffmpeg");
+    assert!(status.success(), "lavfi encode failed for {}", path.display());
+  }
+
+  #[test]
+  fn probe_lavfi_clip_when_ffmpeg_present() {
+    if skip_without_ffmpeg() {
+      eprintln!("SKIP: ffmpeg/ffprobe not on PATH");
+      return;
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let clip = dir.path().join("probe_me.mp4");
+    lavfi_mp4(&clip, "160x120", 0.25, "libx264");
+
+    let probe = probe_media(clip.to_str().expect("path")).expect("probe");
+    assert!(probe.has_video);
+    assert!(probe.duration_secs > 0.0);
+    assert_eq!(probe.width, Some(160));
+    assert_eq!(probe.height, Some(120));
+  }
+
+  #[test]
+  fn export_timeline_single_clip_when_ffmpeg_present() {
+    if skip_without_ffmpeg() {
+      eprintln!("SKIP: ffmpeg/ffprobe not on PATH");
+      return;
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let source = dir.path().join("source.mp4");
+    lavfi_mp4(&source, "320x240", 1.0, "libx264");
+    let out = dir.path().join("export.mp4");
+
+    export_timeline(
+      &[ExportClip {
+        source_path: source.to_string_lossy().into_owned(),
+        trim_in_secs: 0.0,
+        trim_out_secs: 0.5,
+      }],
+      out.to_str().expect("out"),
+      ExportQuality::Balanced,
+      |_| {},
+    )
+    .expect("export");
+
+    assert!(out.exists());
+    let probe = probe_media(out.to_str().expect("out")).expect("probe out");
+    assert!(probe.has_video);
+    assert!(probe.duration_secs > 0.1);
+  }
+
+  /// Exercises re-encode fallback when stream-copy concat fails (`simulate_copy_fail` because
+  /// ffmpeg often exits 0 after partial concat copy). Uses real segments + ffmpeg re-encode path.
+  #[test]
+  fn concat_copy_failure_triggers_reencode_fallback() {
+    if skip_without_ffmpeg() {
+      eprintln!("SKIP: ffmpeg/ffprobe not on PATH");
+      return;
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let seg0 = dir.path().join("seg0.mp4");
+    let seg1 = dir.path().join("seg1.mp4");
+    lavfi_mp4(&seg0, "320x240", 0.4, "libx264");
+    lavfi_mp4(&seg1, "640x480", 0.4, "libx264");
+
+    let list_path = dir.path().join("concat.txt");
+    write_concat_list(&[seg0, seg1], &list_path).expect("concat list");
+    let merged = dir.path().join("merged.mp4");
+    merge_segments_via_concat(
+      &list_path,
+      merged.to_str().expect("merged"),
+      &ExportQuality::Balanced,
+      true,
+    )
+    .expect("merge with re-encode fallback");
+
+    assert!(merged.exists());
+    let probe = probe_media(merged.to_str().expect("merged")).expect("probe merged");
+    assert!(probe.has_video);
+    assert!(probe.duration_secs > 0.5);
+  }
 
   #[test]
   fn bundled_paths_use_manifest_and_triple() {
@@ -450,5 +652,26 @@ mod tests {
   #[test]
   fn compile_target_triple_is_nonempty() {
     assert!(!compile_target_triple().is_empty());
+  }
+
+  #[test]
+  fn validate_clip_source_missing_file() {
+    let clip = ExportClip {
+      source_path: "/nonexistent/clipcraft-m9-test-file.mp4".into(),
+      trim_in_secs: 0.0,
+      trim_out_secs: 1.0,
+    };
+    let err = validate_clip_source(0, &clip).unwrap_err();
+    assert!(err.contains("Clip 1"), "{err}");
+    assert!(err.contains("not found"), "{err}");
+    assert!(err.contains(&clip.source_path), "{err}");
+  }
+
+  #[test]
+  fn clip_export_label_uses_basename() {
+    assert_eq!(
+      clip_export_label(2, "/home/user/media/My Song.mp3"),
+      "Clip 3 (My Song.mp3)"
+    );
   }
 }
