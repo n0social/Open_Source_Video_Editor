@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import type { MediaAsset, TimelineClip } from "../types";
+import { clampClipTrim } from "../lib/trim";
 import { clipDuration, totalTimelineDuration } from "../lib/time";
 
 type State = {
@@ -77,9 +78,11 @@ function reducer(state: State, action: Action): State {
     case "SET_PLAYING":
       return { ...state, isPlaying: action.playing };
     case "UPDATE_CLIP": {
-      const clips = state.clips.map((c) =>
-        c.id === action.id ? { ...c, ...action.patch } : c,
-      );
+      const clips = state.clips.map((c) => {
+        if (c.id !== action.id) return c;
+        const asset = state.assets.find((a) => a.id === c.assetId);
+        return clampClipTrim(c, action.patch, asset?.duration);
+      });
       return {
         ...state,
         clips,

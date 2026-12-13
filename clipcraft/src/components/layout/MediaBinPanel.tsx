@@ -33,6 +33,7 @@ export function MediaBinPanel({
     if (controlledQuery === undefined) setLocalQuery(q);
   };
 
+  const hasImportedAssets = assets.length > 0;
   const imported = assets
     .filter((a) => !query || a.name.toLowerCase().includes(query.toLowerCase()))
     .map((a) => ({
@@ -41,12 +42,13 @@ export function MediaBinPanel({
       kind: a.hasVideo ? ("video" as const) : ("audio" as const),
     }));
 
-  const showPlaceholders = imported.length === 0;
-  const items = showPlaceholders
+  const showPlaceholders = !hasImportedAssets;
+  const placeholderItems = showPlaceholders
     ? PLACEHOLDER_ITEMS.filter(
         (p) => !query || p.name.toLowerCase().includes(query.toLowerCase()),
       )
-    : imported;
+    : [];
+  const items = showPlaceholders ? placeholderItems : imported;
 
   return (
     <aside className="media-bin" aria-label="Project media">
@@ -112,21 +114,28 @@ export function MediaBinPanel({
               </span>
             )}
           </div>
+          {showPlaceholders && placeholderItems.length > 0 && (
+            <p className="media-bin__samples-label muted small">Samples</p>
+          )}
           <div className="media-bin__grid" role="list">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""}`}
-                role="listitem"
-              >
+            {items.length === 0 && hasImportedAssets ? (
+              <p className="media-bin__empty muted small">No media matches your search.</p>
+            ) : (
+              items.map((item) => (
                 <div
-                  className={`media-card__thumb ${item.kind === "audio" ? "media-card__thumb--audio" : ""}`}
+                  key={item.id}
+                  className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""}`}
+                  role="listitem"
                 >
-                  {item.kind === "audio" ? "♪" : ""}
+                  <div
+                    className={`media-card__thumb ${item.kind === "audio" ? "media-card__thumb--audio" : ""}`}
+                  >
+                    {item.kind === "audio" ? "♪" : ""}
+                  </div>
+                  <span className="media-card__label">{item.name}</span>
                 </div>
-                <span className="media-card__label">{item.name}</span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </>
       ) : (

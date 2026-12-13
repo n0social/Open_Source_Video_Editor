@@ -18,6 +18,7 @@ export type ProgramMonitorProps = {
   onProgramAdvance?: (time: number) => void;
   /** Fired once when the monitor reaches the active clip trim-out while playing. */
   onClipTrimEnd?: () => void;
+  onDecodeError?: (message: string) => void;
   transport?: Partial<Omit<TransportBarProps, "onScrub">>;
 };
 
@@ -30,6 +31,7 @@ export function ProgramMonitor({
   onScrub,
   onProgramAdvance,
   onClipTrimEnd,
+  onDecodeError,
   transport,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -46,6 +48,22 @@ export function ProgramMonitor({
   useEffect(() => {
     trimEndFiredForClip.current = null;
   }, [context?.clip.id]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !context) return;
+
+    const onError = () => {
+      const showPath = import.meta.env.VITE_CLIPCRAFT_SHOW_DECODE_PATH === "true";
+      const msg = showPath
+        ? `Could not decode video at ${context.clip.sourcePath}.`
+        : `Could not decode "${context.clip.label}". The file may be corrupt or use an unsupported codec.`;
+      onDecodeError?.(msg);
+    };
+
+    video.addEventListener("error", onError);
+    return () => video.removeEventListener("error", onError);
+  }, [context, onDecodeError]);
 
   useEffect(() => {
     const video = videoRef.current;
