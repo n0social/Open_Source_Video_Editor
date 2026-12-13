@@ -72,8 +72,8 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 |------|----------------|--------|--------|
 | Pre-0 | docs assignments | #23 merged | done |
 | 1a | B-1.0-18, B-1.0-20 | `cursor/v10-ship-gate-8a33` | done (#24 merged) |
-| 1b | B-0-02 | `cursor/v10-release-smoke-8a33` | done (PR pending) |
-| 1c | Train A tag | coordinator | queued |
+| 1b | B-0-02 | `cursor/v10-release-smoke-8a33` | done (#25 → `a6bc601` on mvp) |
+| 1c | Train A tag | coordinator | queued (next) |
 
 ---
 
