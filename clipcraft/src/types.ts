@@ -153,3 +153,34 @@ export const DEFAULT_VIDEO_TRACK_FLAGS: VideoTrackFlags = {
   v1Locked: false,
   v2Locked: false,
 };
+
+/** B-1.19-01: sequence marker on collapsed timeline (seconds). */
+export type MarkerColorId = "green" | "red" | "blue" | "yellow" | "purple" | "cyan";
+
+export const MARKER_COLOR_HEX: Record<MarkerColorId, string> = {
+  green: "#3ecf8e",
+  red: "#e85d75",
+  blue: "#5b9cf5",
+  yellow: "#e8c547",
+  purple: "#b07ce8",
+  cyan: "#47d4e8",
+};
+
+export interface SequenceMarker {
+  id: string;
+  /** Seconds on collapsed program timeline. */
+  time: number;
+  name: string;
+  color: MarkerColorId;
+}
+
+/** B-1.19-02: export in/out on sequence timeline (seconds); either may be unset. */
+export type SequenceExportRange = {
+  exportIn: number | null;
+  exportOut: number | null;
+};
+
+export const EMPTY_EXPORT_RANGE: SequenceExportRange = {
+  exportIn: null,
+  exportOut: null,
+};

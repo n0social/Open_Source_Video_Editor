@@ -1547,6 +1547,7 @@ pub fn export_timeline<F>(
   quality: ExportQuality,
   sequence: ExportSequenceSettings,
   normalize_peak: bool,
+  export_range: Option<(f64, f64)>,
   mut on_progress: F,
 ) -> Result<(), String>
 where
@@ -1706,6 +1707,16 @@ where
     normalize_export_audio_peak(output_path)?;
   }
 
+  if let Some((start, end)) = export_range {
+    on_progress(ExportProgress {
+      phase: "trim_range".into(),
+      current: 1,
+      total: 1,
+      message: "Trimming to export in/out…".into(),
+    });
+    trim_export_to_range(output_path, start, end, &quality)?;
+  }
+
   on_progress(ExportProgress {
     phase: "done".into(),
     current: 1,
@@ -1714,6 +1725,43 @@ where
   });
 
   Ok(())
+}
+
+fn trim_export_to_range(
+  output_path: &str,
+  start_secs: f64,
+  end_secs: f64,
+  quality: &ExportQuality,
+) -> Result<(), String> {
+  let duration = (end_secs - start_secs).max(0.05);
+  let dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
+  let trimmed = dir.path().join("range_trim.mp4");
+  let trimmed_s = trimmed.to_string_lossy().into_owned();
+  let mut args = vec![
+    "-y".into(),
+    "-ss".into(),
+    format!("{start_secs:.6}"),
+    "-i".into(),
+    output_path.into(),
+    "-t".into(),
+    format!("{duration:.6}"),
+    "-c:v".into(),
+    "libx264".into(),
+    "-pix_fmt".into(),
+    "yuv420p".into(),
+  ];
+  args.extend(quality_args(quality));
+  args.extend([
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    trimmed_s.clone(),
+  ]);
+  run_ffmpeg(&args)?;
+  std::fs::rename(&trimmed, output_path).map_err(|e| format!("Replace export with range: {e}"))
 }
 
 fn write_concat_list(segment_paths: &[PathBuf], list_path: &Path) -> Result<(), String> {
@@ -1937,6 +1985,7 @@ mod tests {
       ExportQuality::Balanced,
       ExportSequenceSettings::default(),
       false,
+      None,
       |_| {},
     )
     .expect("export");

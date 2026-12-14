@@ -44,6 +44,11 @@ Same fields as runtime `MediaAsset`: `id`, `path`, `name`, `duration`, optional 
 
 `id`, `assetId` (must exist in bin), `label`, `trimIn`, `trimOut` (seconds into source; `trimOut > trimIn`). Optional `transform`, `color`, `effects` per `clip-schema.ts`. `sourcePath` is **not** stored (resolved from the bin asset on load).
 
+Optional **V1.19** fields on `timeline`:
+
+- `markers[]` — `{ id, time, name, color }` (seconds on collapsed program timeline)
+- `exportIn` / `exportOut` — sequence export range in seconds (either may be omitted)
+
 On **Open**, reachable media paths are re-probed to refresh duration/metadata.
 
 ## Implementation

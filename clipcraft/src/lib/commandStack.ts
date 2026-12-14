@@ -1,4 +1,10 @@
-import type { A1TrackItem, TimelineTrackItem, TimelineTransition } from "../types";
+import type {
+  A1TrackItem,
+  SequenceExportRange,
+  SequenceMarker,
+  TimelineTrackItem,
+  TimelineTransition,
+} from "../types";
 
 export const MAX_UNDO_DEPTH = 50;
 
@@ -7,8 +13,11 @@ export type UndoableEditorSnapshot = {
   v2Clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
   transitions: TimelineTransition[];
+  markers: SequenceMarker[];
+  exportRange: SequenceExportRange;
   selectedClipId: string | null;
   selectedTransitionId: string | null;
+  selectedMarkerId: string | null;
 };
 
 export function snapshotEditorState(
@@ -16,16 +25,22 @@ export function snapshotEditorState(
   v2Clips: TimelineTrackItem[],
   a1Clips: A1TrackItem[],
   transitions: TimelineTransition[],
+  markers: SequenceMarker[],
+  exportRange: SequenceExportRange,
   selectedClipId: string | null,
   selectedTransitionId: string | null,
+  selectedMarkerId: string | null,
 ): UndoableEditorSnapshot {
   return {
     clips: clips.map((c) => ({ ...c })),
     v2Clips: v2Clips.map((c) => ({ ...c })),
     a1Clips: a1Clips.map((c) => ({ ...c })),
     transitions: transitions.map((t) => ({ ...t })),
+    markers: markers.map((m) => ({ ...m })),
+    exportRange: { ...exportRange },
     selectedClipId,
     selectedTransitionId,
+    selectedMarkerId,
   };
 }
 
@@ -97,7 +112,13 @@ export type EditorActionType =
   | "SLIDE_EDIT"
   | "ADD_CROSS_DISSOLVE"
   | "UPDATE_TRANSITION"
-  | "REMOVE_TRANSITION";
+  | "REMOVE_TRANSITION"
+  | "ADD_MARKER"
+  | "UPDATE_MARKER"
+  | "DELETE_MARKER"
+  | "SET_EXPORT_IN"
+  | "SET_EXPORT_OUT"
+  | "CLEAR_EXPORT_RANGE";
 
 const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "ADD_CLIP",
@@ -127,6 +148,12 @@ const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "ADD_CROSS_DISSOLVE",
   "UPDATE_TRANSITION",
   "REMOVE_TRANSITION",
+  "ADD_MARKER",
+  "UPDATE_MARKER",
+  "DELETE_MARKER",
+  "SET_EXPORT_IN",
+  "SET_EXPORT_OUT",
+  "CLEAR_EXPORT_RANGE",
 ]);
 
 export function isUndoableEditorAction(type: string): type is EditorActionType {

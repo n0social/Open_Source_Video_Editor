@@ -24,6 +24,10 @@ pub struct ExportRequest {
   pub sequence: ExportSequenceSettings,
   #[serde(default)]
   pub normalize_peak: bool,
+  #[serde(default)]
+  pub range_start_secs: Option<f64>,
+  #[serde(default)]
+  pub range_end_secs: Option<f64>,
 }
 
 /// Emitted once when `export_project` begins (optional for FE; `export-progress` remains canonical).
@@ -97,6 +101,10 @@ pub fn export_project(
   let _ = app.emit("export-started", &started);
 
   let app_handle = app.clone();
+  let range = match (request.range_start_secs, request.range_end_secs) {
+    (Some(start), Some(end)) if end > start => Some((start, end)),
+    _ => None,
+  };
   let result = export_timeline(
     &request.clips,
     &request.a1_mix,
@@ -106,6 +114,7 @@ pub fn export_project(
     request.quality,
     request.sequence,
     request.normalize_peak,
+    range,
     move |progress: ExportProgress| {
       let _ = app_handle.emit("export-progress", &progress);
     },

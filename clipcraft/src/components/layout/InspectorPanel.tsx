@@ -6,6 +6,7 @@ import { InspectorA1ClipSection } from "../inspector/InspectorA1ClipSection";
 import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
 import { InspectorSplitAvSection } from "../inspector/InspectorSplitAvSection";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
+import { SequenceMarkersSection } from "../inspector/SequenceMarkersSection";
 import type { ClipAudioMix } from "../../lib/audioLevels";
 import { TitleClipSection } from "../inspector/TitleClipSection";
 import type {
@@ -17,6 +18,8 @@ import type {
   TimelineGap,
   TimelineTrackItem,
   TimelineTransition,
+  SequenceExportRange,
+  SequenceMarker,
 } from "../../types";
 
 export type InspectorPanelProps = {
@@ -60,6 +63,16 @@ export type InspectorPanelProps = {
   a1SourceDurationSecs?: number;
   onA1Change?: (patch: Partial<A1TimelineClip>) => void;
   onA1Delete?: () => void;
+  markers?: SequenceMarker[];
+  selectedMarkerId?: string | null;
+  exportRange?: SequenceExportRange;
+  sequenceDuration?: number;
+  onSelectMarker?: (id: string) => void;
+  onGoToMarker?: (id: string) => void;
+  onUpdateMarker?: (id: string, patch: Partial<Pick<SequenceMarker, "name" | "color">>) => void;
+  onDeleteMarker?: (id: string) => void;
+  onAddMarker?: () => void;
+  onClearExportRange?: () => void;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -103,6 +116,16 @@ export function InspectorPanel({
   a1SourceDurationSecs,
   onA1Change,
   onA1Delete,
+  markers = [],
+  selectedMarkerId = null,
+  exportRange = { exportIn: null, exportOut: null },
+  sequenceDuration = 0,
+  onSelectMarker,
+  onGoToMarker,
+  onUpdateMarker,
+  onDeleteMarker,
+  onAddMarker,
+  onClearExportRange,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
   const showVideoColorEdit = !!(canEditClip && clip);
@@ -156,6 +179,21 @@ export function InspectorPanel({
             id="inspector-tabpanel-edit"
             aria-labelledby="inspector-tab-edit"
           >
+            {onAddMarker && onSelectMarker && onGoToMarker && onUpdateMarker && onDeleteMarker && onClearExportRange ? (
+              <SequenceMarkersSection
+                markers={markers}
+                selectedMarkerId={selectedMarkerId}
+                exportRange={exportRange}
+                sequenceDuration={sequenceDuration}
+                sequenceFps={sequenceFps}
+                onSelectMarker={onSelectMarker}
+                onGoToMarker={onGoToMarker}
+                onUpdateMarker={onUpdateMarker}
+                onDeleteMarker={onDeleteMarker}
+                onAddMarker={onAddMarker}
+                onClearExportRange={onClearExportRange}
+              />
+            ) : null}
             {showVideoColorEdit && clip && (
               <div className="inspector-chrome inspector-chrome--stub">
                 <p className="inspector-chrome__meta">

@@ -55,13 +55,18 @@ import { applySlideEdit, findSlideNeighbors } from "../lib/slideEdit";
 import { clampAudioTrimPatch, effectiveAudioTrim, hasSplitAvTrim } from "../lib/splitAvTrim";
 import { sourceTrimFromMarks } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
+import { defaultMarkerName, markersSorted } from "../lib/sequenceMarkers";
 import {
   DEFAULT_VIDEO_TRACK_FLAGS,
+  EMPTY_EXPORT_RANGE,
   type ActiveMonitor,
   type A1TimelineClip,
   type A1TrackItem,
   type DeleteMode,
+  type MarkerColorId,
   type MediaAsset,
+  type SequenceExportRange,
+  type SequenceMarker,
   type SourceIoMarks,
   type TimelineClip,
   type TimelineTrackItem,
@@ -109,6 +114,9 @@ type State = {
   snapEnabled: boolean;
   timelineTool: TimelineTool;
   sequenceFps: number;
+  markers: SequenceMarker[];
+  exportRange: SequenceExportRange;
+  selectedMarkerId: string | null;
 };
 
 function mainTimelineDuration(state: State): number {
@@ -175,7 +183,19 @@ type Action =
       a1Solo?: boolean;
       transitions?: TimelineTransition[];
       sequenceFps?: number;
+      markers?: SequenceMarker[];
+      exportRange?: SequenceExportRange;
     }
+  | { type: "ADD_MARKER"; time?: number; color?: MarkerColorId }
+  | { type: "UPDATE_MARKER"; id: string; patch: Partial<Pick<SequenceMarker, "name" | "color" | "time">> }
+  | { type: "DELETE_MARKER"; id: string }
+  | { type: "SELECT_MARKER"; id: string | null }
+  | { type: "GO_TO_MARKER"; id: string }
+  | { type: "GO_TO_NEXT_MARKER" }
+  | { type: "GO_TO_PREV_MARKER" }
+  | { type: "SET_EXPORT_IN"; time?: number }
+  | { type: "SET_EXPORT_OUT"; time?: number }
+  | { type: "CLEAR_EXPORT_RANGE" }
   | { type: "SET_A1_TRACK_EXPANDED"; expanded: boolean }
   | { type: "SET_A1_SOLO"; solo: boolean }
   | { type: "UPDATE_A1_CLIP"; id: string; patch: Partial<A1TimelineClip> }
@@ -219,8 +239,11 @@ type Action =
       v2Clips: TimelineTrackItem[];
       a1Clips: A1TrackItem[];
       transitions: TimelineTransition[];
+      markers: SequenceMarker[];
+      exportRange: SequenceExportRange;
       selectedClipId: string | null;
       selectedTransitionId: string | null;
+      selectedMarkerId: string | null;
     };
 
 function newId(): string {
@@ -433,9 +456,17 @@ function reducer(state: State, action: Action): State {
       });
     }
     case "SELECT_CLIP":
-      return focusProgram(state, { selectedClipId: action.id, selectedTransitionId: null });
+      return focusProgram(state, {
+        selectedClipId: action.id,
+        selectedTransitionId: null,
+        selectedMarkerId: null,
+      });
     case "SELECT_TRANSITION":
-      return focusProgram(state, { selectedTransitionId: action.id, selectedClipId: null });
+      return focusProgram(state, {
+        selectedTransitionId: action.id,
+        selectedClipId: null,
+        selectedMarkerId: null,
+      });
     case "SET_SEQUENCE_FPS":
       return state.sequenceFps === action.fps ? state : { ...state, sequenceFps: action.fps };
     case "ADD_CROSS_DISSOLVE": {
@@ -848,8 +879,115 @@ function reducer(state: State, action: Action): State {
         programPlaybackRate: 1,
         sourcePlaybackRate: 1,
         sourceMarks: { markIn: null, markOut: null },
+        markers: action.markers?.map((m) => ({ ...m })) ?? [],
+        exportRange: action.exportRange
+          ? { ...action.exportRange }
+          : { ...EMPTY_EXPORT_RANGE },
+        selectedMarkerId: null,
       };
     }
+    case "ADD_MARKER": {
+      const dur = mainTimelineDuration(state);
+      const time = Math.max(0, Math.min(action.time ?? state.playhead, dur));
+      const marker: SequenceMarker = {
+        id: newId(),
+        time,
+        name: defaultMarkerName(state.markers),
+        color: action.color ?? "green",
+      };
+      return focusProgram(state, {
+        markers: markersSorted([...state.markers, marker]),
+        selectedMarkerId: marker.id,
+        selectedClipId: null,
+        selectedTransitionId: null,
+      });
+    }
+    case "UPDATE_MARKER": {
+      const idx = state.markers.findIndex((m) => m.id === action.id);
+      if (idx < 0) return state;
+      const dur = mainTimelineDuration(state);
+      const prev = state.markers[idx]!;
+      const next: SequenceMarker = {
+        ...prev,
+        ...action.patch,
+        time:
+          action.patch.time !== undefined
+            ? Math.max(0, Math.min(action.patch.time, dur))
+            : prev.time,
+      };
+      const markers = [...state.markers];
+      markers[idx] = next;
+      return { ...state, markers: markersSorted(markers) };
+    }
+    case "DELETE_MARKER":
+      return {
+        ...state,
+        markers: state.markers.filter((m) => m.id !== action.id),
+        selectedMarkerId:
+          state.selectedMarkerId === action.id ? null : state.selectedMarkerId,
+      };
+    case "SELECT_MARKER":
+      return focusProgram(state, {
+        selectedMarkerId: action.id,
+        selectedClipId: null,
+        selectedTransitionId: null,
+      });
+    case "GO_TO_MARKER": {
+      const marker = state.markers.find((m) => m.id === action.id);
+      if (!marker) return state;
+      return focusProgram(state, {
+        playhead: marker.time,
+        isPlaying: false,
+        selectedMarkerId: marker.id,
+      });
+    }
+    case "GO_TO_NEXT_MARKER": {
+      const sorted = markersSorted(state.markers);
+      const next = sorted.find((m) => m.time > state.playhead + 1e-6);
+      if (!next) return state;
+      return focusProgram(state, {
+        playhead: next.time,
+        isPlaying: false,
+        selectedMarkerId: next.id,
+      });
+    }
+    case "GO_TO_PREV_MARKER": {
+      const sorted = markersSorted(state.markers);
+      let prev: SequenceMarker | null = null;
+      for (let i = sorted.length - 1; i >= 0; i--) {
+        const m = sorted[i]!;
+        if (m.time < state.playhead - 1e-6) {
+          prev = m;
+          break;
+        }
+      }
+      if (!prev) return state;
+      return focusProgram(state, {
+        playhead: prev.time,
+        isPlaying: false,
+        selectedMarkerId: prev.id,
+      });
+    }
+    case "SET_EXPORT_IN": {
+      const dur = mainTimelineDuration(state);
+      const t = Math.max(0, Math.min(action.time ?? state.playhead, dur));
+      let exportOut = state.exportRange.exportOut;
+      if (exportOut != null && exportOut <= t + 1e-4) {
+        exportOut = Math.min(dur, t + 0.1);
+      }
+      return { ...state, exportRange: { exportIn: t, exportOut } };
+    }
+    case "SET_EXPORT_OUT": {
+      const dur = mainTimelineDuration(state);
+      const t = Math.max(0, Math.min(action.time ?? state.playhead, dur));
+      let exportIn = state.exportRange.exportIn;
+      if (exportIn != null && t <= exportIn + 1e-4) {
+        exportIn = Math.max(0, t - 0.1);
+      }
+      return { ...state, exportRange: { exportIn, exportOut: t } };
+    }
+    case "CLEAR_EXPORT_RANGE":
+      return { ...state, exportRange: { ...EMPTY_EXPORT_RANGE } };
     case "SET_A1_TRACK_EXPANDED":
       return { ...state, a1TrackExpanded: action.expanded };
     case "SET_TIMELINE_ZOOM":
@@ -953,8 +1091,11 @@ function reducer(state: State, action: Action): State {
         v2Clips: action.v2Clips,
         a1Clips: action.a1Clips,
         transitions: action.transitions,
+        markers: action.markers,
+        exportRange: action.exportRange,
         selectedClipId: action.selectedClipId,
         selectedTransitionId: action.selectedTransitionId,
+        selectedMarkerId: action.selectedMarkerId,
         playhead: Math.min(
           state.playhead,
           Math.max(
@@ -990,8 +1131,11 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       state.editor.v2Clips,
       state.editor.a1Clips,
       state.editor.transitions,
+      state.editor.markers,
+      state.editor.exportRange,
       state.editor.selectedClipId,
       state.editor.selectedTransitionId,
+      state.editor.selectedMarkerId,
     );
     const { history, snapshot } = undoHistory(state.history, current);
     if (!snapshot) return state;
@@ -1001,8 +1145,11 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       v2Clips: snapshot.v2Clips,
       a1Clips: snapshot.a1Clips,
       transitions: snapshot.transitions,
+      markers: snapshot.markers,
+      exportRange: snapshot.exportRange,
       selectedClipId: snapshot.selectedClipId,
       selectedTransitionId: snapshot.selectedTransitionId,
+      selectedMarkerId: snapshot.selectedMarkerId,
     });
     return { editor, history };
   }
@@ -1012,8 +1159,11 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       state.editor.v2Clips,
       state.editor.a1Clips,
       state.editor.transitions,
+      state.editor.markers,
+      state.editor.exportRange,
       state.editor.selectedClipId,
       state.editor.selectedTransitionId,
+      state.editor.selectedMarkerId,
     );
     const { history, snapshot } = redoHistory(state.history, current);
     if (!snapshot) return state;
@@ -1023,8 +1173,11 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       v2Clips: snapshot.v2Clips,
       a1Clips: snapshot.a1Clips,
       transitions: snapshot.transitions,
+      markers: snapshot.markers,
+      exportRange: snapshot.exportRange,
       selectedClipId: snapshot.selectedClipId,
       selectedTransitionId: snapshot.selectedTransitionId,
+      selectedMarkerId: snapshot.selectedMarkerId,
     });
     return { editor, history };
   }
@@ -1044,8 +1197,11 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       state.editor.v2Clips,
       state.editor.a1Clips,
       state.editor.transitions,
+      state.editor.markers,
+      state.editor.exportRange,
       state.editor.selectedClipId,
       state.editor.selectedTransitionId,
+      state.editor.selectedMarkerId,
     );
     return { editor: state.editor, history: pushUndoSnapshot(history, before) };
   }
@@ -1062,8 +1218,11 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
         state.editor.v2Clips,
         state.editor.a1Clips,
         state.editor.transitions,
+        state.editor.markers,
+        state.editor.exportRange,
         state.editor.selectedClipId,
         state.editor.selectedTransitionId,
+        state.editor.selectedMarkerId,
       );
       history = pushUndoSnapshot(history, before);
     }
@@ -1099,6 +1258,9 @@ const INITIAL_EDITOR: State = {
   timelineZoomPercent: 100,
   snapEnabled: false,
   timelineTool: "select",
+  markers: [],
+  exportRange: { ...EMPTY_EXPORT_RANGE },
+  selectedMarkerId: null,
 };
 
 export function useEditor() {

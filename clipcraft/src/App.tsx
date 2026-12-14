@@ -25,13 +25,16 @@ import { programFitFromSequence, safeMarginsFromSequence } from "./lib/sequenceS
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
 import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
 import type { ClipAudioMix } from "./lib/audioLevels";
+import { youtubeChaptersText } from "./lib/exportChapters";
 import { canExportTimeline } from "./lib/exportBuild";
+import { effectiveExportRange } from "./lib/sequenceMarkers";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
 import { timelineDurationForClip } from "./lib/clipSpeed";
 import { canSplitAtTime } from "./lib/time";
 import {
   exportTimeline,
+  writeTextFile,
   getFfmpegVersion,
   isTauri,
   onExportFinished,
@@ -121,6 +124,7 @@ export default function App() {
   const clipThumbnails = useClipThumbnails(state.assets);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
+  const [exportWriteChapters, setExportWriteChapters] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importDestination, setImportDestination] = useState<ImportDestination>("timeline");
@@ -151,6 +155,8 @@ export default function App() {
       a1Clips: state.a1Clips,
       a1Solo: state.a1Solo,
       transitions: state.transitions,
+      markers: state.markers,
+      exportRange: state.exportRange,
       projectPath,
     }),
     [
@@ -163,6 +169,8 @@ export default function App() {
       state.a1Clips,
       state.a1Solo,
       state.transitions,
+      state.markers,
+      state.exportRange,
       projectPath,
     ],
   );
@@ -181,6 +189,8 @@ export default function App() {
     state.a1Clips,
     state.a1Solo,
     state.transitions,
+    state.markers,
+    state.exportRange,
   ]);
 
   useEffect(() => {
@@ -306,6 +316,7 @@ export default function App() {
       }),
     ]);
 
+    const range = effectiveExportRange(state.exportRange, duration);
     try {
       await exportTimeline(
         state.clips,
@@ -317,11 +328,19 @@ export default function App() {
           height: projectSequence.height,
           fps: projectSequence.fps,
         },
-        exportNormalizePeak,
-        state.transitions,
-        state.v2Clips,
-        !state.videoTrackFlags.v2Hidden,
+        {
+          normalizePeak: exportNormalizePeak,
+          transitions: state.transitions,
+          v2Track: state.v2Clips,
+          v2Visible: !state.videoTrackFlags.v2Hidden,
+          rangeStartSecs: range?.start ?? null,
+          rangeEndSecs: range?.end ?? null,
+        },
       );
+      if (exportWriteChapters && state.markers.length > 0) {
+        const chapterPath = output.replace(/\.[^.]+$/, "") + "_chapters.txt";
+        await writeTextFile(chapterPath, youtubeChaptersText(state.markers));
+      }
       if (!sawExportFinished) {
         showBanner(`Saved to ${output}`, "success");
       }
@@ -333,7 +352,9 @@ export default function App() {
       setExportStatus(null);
     }
   }, [
+    duration,
     exportNormalizePeak,
+    exportWriteChapters,
     projectSequence.height,
     projectSequence.fps,
     projectSequence.width,
@@ -341,6 +362,11 @@ export default function App() {
     showBanner,
     state.a1Clips,
     state.clips,
+    state.exportRange,
+    state.markers,
+    state.transitions,
+    state.v2Clips,
+    state.videoTrackFlags.v2Hidden,
   ]);
 
   const inspectorAudio = useMemo((): {
@@ -398,6 +424,8 @@ export default function App() {
       a1Clips: A1TrackItem[];
       a1Solo?: boolean;
       transitions?: import("./types").TimelineTransition[];
+      markers?: import("./types").SequenceMarker[];
+      exportRange?: import("./types").SequenceExportRange;
       projectPath: string;
     }) => {
       projectHydratingRef.current = true;
@@ -410,6 +438,8 @@ export default function App() {
         a1Clips: loaded.a1Clips,
         a1Solo: loaded.a1Solo,
         transitions: loaded.transitions,
+        markers: loaded.markers,
+        exportRange: loaded.exportRange,
         sequenceFps: loaded.sequence.fps,
       });
       setProjectTitle(loaded.title);
@@ -617,6 +647,16 @@ export default function App() {
     [canEditTimelineSelection, dispatch, state.selectedClipId],
   );
 
+  const deleteSelectedMarker = useCallback(() => {
+    if (!state.selectedMarkerId) return;
+    dispatch({ type: "DELETE_MARKER", id: state.selectedMarkerId });
+  }, [dispatch, state.selectedMarkerId]);
+
+  const exportSpan = useMemo(
+    () => effectiveExportRange(state.exportRange, duration),
+    [duration, state.exportRange],
+  );
+
   const closeAllGaps = useCallback(() => {
     dispatch({ type: "CLOSE_ALL_GAPS" });
   }, [dispatch]);
@@ -656,8 +696,20 @@ export default function App() {
       canUndo,
       canRedo,
       deleteSelection,
-      canDeleteSelection: canEditTimelineSelection,
+      canDeleteSelection:
+        canEditTimelineSelection && !!state.selectedClipId && !state.selectedMarkerId,
       defaultDeleteMode,
+      addSequenceMarker: () => dispatch({ type: "ADD_MARKER" }),
+      canAddSequenceMarker: duration > 0,
+      goToNextMarker: () => dispatch({ type: "GO_TO_NEXT_MARKER" }),
+      goToPrevMarker: () => dispatch({ type: "GO_TO_PREV_MARKER" }),
+      hasSequenceMarkers: state.markers.length > 0,
+      setSequenceExportIn: () => dispatch({ type: "SET_EXPORT_IN" }),
+      setSequenceExportOut: () => dispatch({ type: "SET_EXPORT_OUT" }),
+      clearSequenceExportRange: () => dispatch({ type: "CLEAR_EXPORT_RANGE" }),
+      canSetSequenceExportRange: duration > 0,
+      deleteSelectedMarker,
+      canDeleteSelectedMarker: !!state.selectedMarkerId && !state.selectedClipId,
       setSourceMarkIn: () => dispatch({ type: "SET_SOURCE_MARK_IN" }),
       setSourceMarkOut: () => dispatch({ type: "SET_SOURCE_MARK_OUT" }),
       insertSource: () => dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" }),
@@ -703,7 +755,10 @@ export default function App() {
       canEditTimelineSelection,
       defaultDeleteMode,
       deleteSelection,
+      deleteSelectedMarker,
       state.selectedClipId,
+      state.selectedMarkerId,
+      state.markers.length,
       sourceAsset,
       canEditClip,
       selectedClip,
@@ -1015,6 +1070,11 @@ export default function App() {
               skipHistory,
             })
           }
+          markers={state.markers}
+          selectedMarkerId={state.selectedMarkerId}
+          exportRange={state.exportRange}
+          onSelectMarker={(id) => dispatch({ type: "SELECT_MARKER", id })}
+          onGoToMarker={(id) => dispatch({ type: "GO_TO_MARKER", id })}
         />
       }
       inspector={
@@ -1112,6 +1172,16 @@ export default function App() {
               });
             }
           }}
+          markers={state.markers}
+          selectedMarkerId={state.selectedMarkerId}
+          exportRange={state.exportRange}
+          sequenceDuration={duration}
+          onSelectMarker={(id) => dispatch({ type: "SELECT_MARKER", id })}
+          onGoToMarker={(id) => dispatch({ type: "GO_TO_MARKER", id })}
+          onUpdateMarker={(id, patch) => dispatch({ type: "UPDATE_MARKER", id, patch })}
+          onDeleteMarker={(id) => dispatch({ type: "DELETE_MARKER", id })}
+          onAddMarker={() => dispatch({ type: "ADD_MARKER" })}
+          onClearExportRange={() => dispatch({ type: "CLEAR_EXPORT_RANGE" })}
         />
       }
       statusBar={
@@ -1139,7 +1209,10 @@ export default function App() {
             <p id="export-dialog-desc" className="muted small">
               {timelineClipsOnly(state.clips).length} clip
               {timelineClipsOnly(state.clips).length === 1 ? "" : "s"} ·{" "}
-              {duration.toFixed(1)}s total. Choose quality, then pick a save location.
+              {exportSpan
+                ? `${(exportSpan.end - exportSpan.start).toFixed(1)}s export range (in/out set)`
+                : `${duration.toFixed(1)}s full sequence`}
+              . Choose quality, then pick a save location.
             </p>
             <label className="modal-field">
               <span id="export-quality-label">Quality</span>
@@ -1164,6 +1237,15 @@ export default function App() {
                 onChange={(e) => setExportNormalizePeak(e.target.checked)}
               />
               Normalize audio peak to −1 dBTP
+            </label>
+            <label className="modal-field modal-field--checkbox">
+              <input
+                type="checkbox"
+                checked={exportWriteChapters}
+                disabled={state.markers.length === 0}
+                onChange={(e) => setExportWriteChapters(e.target.checked)}
+              />
+              Write YouTube chapters sidecar (.txt) from markers
             </label>
             <div className="modal-card__actions">
               <button

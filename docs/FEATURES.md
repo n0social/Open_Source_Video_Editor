@@ -324,10 +324,10 @@ _Premiere: Rate Stretch / Speed-Duration; Resolve: Fit to Fill._
 
 ## V1.19 — Markers & export range
 
-- [ ] **Sequence markers** on timeline (comment, color)
-- [ ] **In / out** bars on timeline for export range
-- [ ] Export **selection only** (between in/out)
-- [ ] **Marker chapters** → YouTube chapter text file sidecar (optional export)
+- [x] **Sequence markers** on timeline (comment, color)
+- [x] **In / out** bars on timeline for export range
+- [x] Export **selection only** (between in/out)
+- [x] **Marker chapters** → YouTube chapter text file sidecar (optional export)
 
 ---
 

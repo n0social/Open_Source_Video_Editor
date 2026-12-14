@@ -6,7 +6,14 @@ import {
   type EditorProjectSnapshot,
   type OseprojSequence,
 } from "../oseproj";
-import type { A1TrackItem, MediaAsset, TimelineTrackItem, VideoTrackFlags } from "../types";
+import type {
+  A1TrackItem,
+  MediaAsset,
+  SequenceExportRange,
+  SequenceMarker,
+  TimelineTrackItem,
+  VideoTrackFlags,
+} from "../types";
 import {
   isTauri,
   pickOpenProjectPath,
@@ -28,6 +35,8 @@ export type ProjectIoContext = {
   a1Clips: A1TrackItem[];
   a1Solo?: boolean;
   transitions?: EditorProjectSnapshot["transitions"];
+  markers: SequenceMarker[];
+  exportRange: SequenceExportRange;
   projectPath: string | null;
 };
 
@@ -95,6 +104,8 @@ async function writeProjectToPath(ctx: ProjectIoContext, path: string): Promise<
     a1Clips: ctx.a1Clips,
     a1Solo: ctx.a1Solo,
     transitions: ctx.transitions,
+    markers: ctx.markers,
+    exportRange: ctx.exportRange,
   });
   await writeTextFile(path, serializeOseproj(doc));
 }

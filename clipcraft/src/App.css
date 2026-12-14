@@ -1635,6 +1635,131 @@ body {
   border-top-color: var(--cc-playhead);
 }
 
+.timeline-marker-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.timeline-marker-pin {
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 14px;
+  margin-left: -6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.timeline-marker-pin::before {
+  content: "";
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 0 auto;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 10px solid currentColor;
+}
+
+.timeline-marker-pin--selected::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: 2px;
+  bottom: 0;
+  margin-left: -1px;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.timeline-export-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.timeline-export-in,
+.timeline-export-out {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  pointer-events: none;
+}
+
+.timeline-export-in {
+  background: #5bd45b;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.timeline-export-out {
+  background: #e85d75;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.marker-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.marker-list__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.marker-list__row--selected {
+  background: var(--cc-surface-raised, rgba(255, 255, 255, 0.04));
+  border-radius: 4px;
+}
+
+.marker-list__jump {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.15rem;
+  font-size: 0.75rem;
+}
+
+.marker-list__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.marker-list__name {
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+.marker-list__color {
+  font-size: 0.7rem;
+}
+
+.marker-list__delete {
+  line-height: 1;
+  padding: 0.1rem 0.35rem;
+}
+
 .timeline-chrome__footer {
   display: flex;
   justify-content: space-between;

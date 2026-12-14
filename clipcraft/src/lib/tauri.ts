@@ -165,17 +165,31 @@ export async function writeTextFile(path: string, contents: string): Promise<voi
 }
 
 
+export type ExportTimelineOptions = {
+  normalizePeak?: boolean;
+  transitions?: TimelineTransition[];
+  v2Track?: TimelineTrackItem[];
+  v2Visible?: boolean;
+  rangeStartSecs?: number | null;
+  rangeEndSecs?: number | null;
+};
+
 export async function exportTimeline(
   track: TimelineTrackItem[],
   a1Track: A1TrackItem[],
   outputPath: string,
   quality: ExportQuality,
   sequence: { width: number; height: number; fps: number },
-  normalizePeak = false,
-  transitions: TimelineTransition[] = [],
-  v2Track: TimelineTrackItem[] = [],
-  v2Visible = true,
+  options: ExportTimelineOptions = {},
 ): Promise<void> {
+  const {
+    normalizePeak = false,
+    transitions = [],
+    v2Track = [],
+    v2Visible = true,
+    rangeStartSecs = null,
+    rangeEndSecs = null,
+  } = options;
   const { clips, a1Mix } = buildPrimaryExportClips(track, a1Track);
   const v2Overlays = v2Visible
   ? exportOverlaySegments(v2Track).map((seg) =>
@@ -211,6 +225,9 @@ export async function exportTimeline(
         fps: sequence.fps,
       },
       normalize_peak: normalizePeak,
+      ...(rangeStartSecs != null && rangeEndSecs != null
+        ? { range_start_secs: rangeStartSecs, range_end_secs: rangeEndSecs }
+        : {}),
     },
   });
 }

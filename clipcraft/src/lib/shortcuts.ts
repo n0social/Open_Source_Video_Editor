@@ -39,6 +39,45 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
   },
   { id: "seq-start", category: "Transport", label: "Go to sequence / clip start", keysWin: ["Home"] },
   { id: "seq-end", category: "Transport", label: "Go to sequence / clip end", keysWin: ["End"] },
+  {
+    id: "add-marker",
+    category: "Editing",
+    label: "Add sequence marker at playhead",
+    keysWin: ["M"],
+  },
+  {
+    id: "marker-next",
+    category: "Editing",
+    label: "Go to next sequence marker",
+    keysWin: [mod, "Alt", "→"],
+    keysMac: ["⌘", "⌥", "→"],
+  },
+  {
+    id: "marker-prev",
+    category: "Editing",
+    label: "Go to previous sequence marker",
+    keysWin: [mod, "Alt", "←"],
+    keysMac: ["⌘", "⌥", "←"],
+  },
+  {
+    id: "seq-mark-in",
+    category: "Editing",
+    label: "Set sequence export in (program monitor)",
+    keysWin: ["I"],
+  },
+  {
+    id: "seq-mark-out",
+    category: "Editing",
+    label: "Set sequence export out (program monitor)",
+    keysWin: ["O"],
+  },
+  {
+    id: "clear-export-range",
+    category: "Editing",
+    label: "Clear sequence export in/out",
+    keysWin: ["Alt", "X"],
+    keysMac: ["⌥", "X"],
+  },
   { id: "slice", category: "Editing", label: "Slice at playhead", keysWin: ["C"] },
   { id: "toggle-snap", category: "Editing", label: "Toggle timeline snap", keysWin: ["S"] },
   { id: "hand-tool", category: "Editing", label: "Hand tool (pan)", keysWin: ["H"] },
@@ -214,6 +253,17 @@ export type EditorShortcutActions = {
   saveProject: () => void;
   saveProjectAs: () => void;
   toggleShortcutOverlay: () => void;
+  addSequenceMarker: () => void;
+  canAddSequenceMarker: boolean;
+  goToNextMarker: () => void;
+  goToPrevMarker: () => void;
+  hasSequenceMarkers: boolean;
+  setSequenceExportIn: () => void;
+  setSequenceExportOut: () => void;
+  clearSequenceExportRange: () => void;
+  canSetSequenceExportRange: boolean;
+  deleteSelectedMarker: () => void;
+  canDeleteSelectedMarker: boolean;
 };
 
 export type EditorShortcutContext = {
@@ -330,10 +380,51 @@ export function handleEditorShortcutKey(
   }
 
   if (!isMod(e) && !e.altKey && (key === "Delete" || key === "Backspace")) {
+    if (actions.canDeleteSelectedMarker) {
+      e.preventDefault();
+      actions.deleteSelectedMarker();
+      return true;
+    }
     if (actions.canDeleteSelection) {
       e.preventDefault();
       const mode: DeleteMode = e.shiftKey ? "ripple" : actions.defaultDeleteMode;
       actions.deleteSelection(mode);
+      return true;
+    }
+    return false;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "m") {
+    if (actions.canAddSequenceMarker && ctx.activeMonitor === "program" && ctx.programDuration > 0) {
+      e.preventDefault();
+      actions.addSequenceMarker();
+      return true;
+    }
+    return false;
+  }
+
+  if (isMod(e) && e.altKey && key === "ArrowRight") {
+    if (actions.hasSequenceMarkers && ctx.activeMonitor === "program") {
+      e.preventDefault();
+      actions.goToNextMarker();
+      return true;
+    }
+    return false;
+  }
+
+  if (isMod(e) && e.altKey && key === "ArrowLeft") {
+    if (actions.hasSequenceMarkers && ctx.activeMonitor === "program") {
+      e.preventDefault();
+      actions.goToPrevMarker();
+      return true;
+    }
+    return false;
+  }
+
+  if (!isMod(e) && e.altKey && lower === "x") {
+    if (actions.canSetSequenceExportRange && ctx.activeMonitor === "program") {
+      e.preventDefault();
+      actions.clearSequenceExportRange();
       return true;
     }
     return false;
@@ -357,6 +448,21 @@ export function handleEditorShortcutKey(
     e.preventDefault();
     actions.toggleSourcePlay();
     return true;
+  }
+
+  if (!isMod(e) && !e.altKey) {
+    if (ctx.activeMonitor === "program" && ctx.programDuration > 0) {
+      if (lower === "i" && actions.canSetSequenceExportRange) {
+        e.preventDefault();
+        actions.setSequenceExportIn();
+        return true;
+      }
+      if (lower === "o" && actions.canSetSequenceExportRange) {
+        e.preventDefault();
+        actions.setSequenceExportOut();
+        return true;
+      }
+    }
   }
 
   if (ctx.hasSourceAsset && !isMod(e) && !e.altKey) {

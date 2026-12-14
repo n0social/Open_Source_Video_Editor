@@ -7,14 +7,18 @@ import { isA1Clip } from "../../lib/a1Track";
 import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
 import { buildV2TimelineLayout } from "../../lib/v2Track";
-import type {
-  A1TrackItem,
-  DeleteMode,
-  MediaAsset,
-  TimelineClip,
-  TimelineTrackItem,
-  TimelineTransition,
-  VideoTrackId,
+import { effectiveExportRange } from "../../lib/sequenceMarkers";
+import {
+  MARKER_COLOR_HEX,
+  type A1TrackItem,
+  type DeleteMode,
+  type MediaAsset,
+  type SequenceExportRange,
+  type SequenceMarker,
+  type TimelineClip,
+  type TimelineTrackItem,
+  type TimelineTransition,
+  type VideoTrackId,
 } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 import { WaveformStrip } from "./WaveformStrip";
@@ -124,6 +128,11 @@ export type TimelineChromeProps = {
     initial: { prevTrimOut: number; nextTrimIn: number },
     skipHistory?: boolean,
   ) => void;
+  markers?: SequenceMarker[];
+  selectedMarkerId?: string | null;
+  exportRange?: SequenceExportRange;
+  onSelectMarker?: (id: string) => void;
+  onGoToMarker?: (id: string) => void;
 };
 
 export function TimelineChrome({
@@ -184,6 +193,11 @@ export function TimelineChrome({
   canSlideEdit = false,
   onBeginSlideGesture,
   onSlideEdit,
+  markers = [],
+  selectedMarkerId = null,
+  exportRange = { exportIn: null, exportOut: null },
+  onSelectMarker,
+  onGoToMarker,
 }: TimelineChromeProps) {
   const clipMenuId = useId();
   const [clipMenu, setClipMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
@@ -447,6 +461,11 @@ export function TimelineChrome({
     w: Math.max(tv.durationSecs * pxPerSec, 20),
   }));
 
+  const exportSpan = useMemo(
+    () => effectiveExportRange(exportRange, duration),
+    [duration, exportRange],
+  );
+
   let a1Offset = 0;
   const a1Blocks = a1Clips.map((item) => {
     const len = trackItemDuration(item);
@@ -599,6 +618,59 @@ export function TimelineChrome({
             className="timeline-chrome__lanes"
             style={{ width, minHeight: trackRowH * 2 + a1RowH * 2 + 12 }}
           >
+            {duration > 0 && (
+              <div className="timeline-marker-layer" aria-hidden={markers.length === 0 && !exportSpan}>
+                {exportSpan ? (
+                  <>
+                    {exportSpan.start > 0 ? (
+                      <div
+                        className="timeline-export-shade timeline-export-shade--out"
+                        style={{ left: 0, width: exportSpan.start * pxPerSec }}
+                      />
+                    ) : null}
+                    <div
+                      className="timeline-export-in"
+                      style={{ left: exportSpan.start * pxPerSec }}
+                      title="Export in"
+                    />
+                    <div
+                      className="timeline-export-out"
+                      style={{ left: exportSpan.end * pxPerSec }}
+                      title="Export out"
+                    />
+                    {exportSpan.end < duration ? (
+                      <div
+                        className="timeline-export-shade timeline-export-shade--out"
+                        style={{
+                          left: exportSpan.end * pxPerSec,
+                          width: (duration - exportSpan.end) * pxPerSec,
+                        }}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+                {markers.map((m) => {
+                  const selected = m.id === selectedMarkerId;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`timeline-marker-pin ${selected ? "timeline-marker-pin--selected" : ""}`}
+                      style={{
+                        left: m.time * pxPerSec,
+                        color: MARKER_COLOR_HEX[m.color],
+                      }}
+                      title={`${m.name} (${m.time.toFixed(2)}s)`}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onSelectMarker?.(m.id);
+                        onGoToMarker?.(m.id);
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            )}
             <div
               className={`track-lane track-lane--active track-lane--v2 ${v2Hidden ? "track-lane--dim" : ""}`}
               style={{ height: trackRowH }}

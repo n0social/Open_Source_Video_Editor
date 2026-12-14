@@ -67,7 +67,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 ### Wave 7 — Train G + parallel
 
-- [ ] **V1.19** Markers & export range
+- [x] **V1.19** Markers & export range
 - [ ] **V1.20** Ship polish + tagged release (**B-0-02** complete)
 - [ ] **Agent-Templates** templates tab content (post–V1.2, non-blocking)
 
@@ -195,6 +195,12 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 | A1 export mix + Edit tab inspector (**D-14-01**) | **#58** | `cursor/a1-export-edit-mix-8a33` | done (**#58** → mvp `252022a`; `docs/debug/A1_EXPORT_EDIT_MIX_REPORT.md`) |
 
 CI: **build-and-check** + **linux-tauri-smoke** green on rebased heads (`1195e66`, `f9df11c`).
+
+## V1.19 markers & export range (Train G)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.19 | B-1.19-01…04 | `cursor/v119-markers-8a33` | in PR |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 

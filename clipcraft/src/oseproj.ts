@@ -5,10 +5,14 @@ import { withClipVideoDefaults } from "./clip-schema";
 import { isTimelineGap } from "./lib/timelineTrack";
 import {
   DEFAULT_VIDEO_TRACK_FLAGS,
+  EMPTY_EXPORT_RANGE,
   type A1TimelineClip,
   type A1TrackItem,
   type ClipAudioLink,
+  type MarkerColorId,
   type MediaAsset,
+  type SequenceExportRange,
+  type SequenceMarker,
   type TimelineTrackItem,
   type TimelineTransition,
   type VideoTrackFlags,
@@ -82,6 +86,13 @@ export type OseprojTransition = {
   durationFrames: number;
 };
 
+export type OseprojMarker = {
+  id: string;
+  time: number;
+  name: string;
+  color: MarkerColorId;
+};
+
 export type OseprojA1Clip = {
   id: string;
   kind?: "gap";
@@ -112,6 +123,9 @@ export type OseprojDocument = {
     a1Clips?: OseprojA1Clip[];
     a1Solo?: boolean;
     transitions?: OseprojTransition[];
+    markers?: OseprojMarker[];
+    exportIn?: number;
+    exportOut?: number;
   };
 };
 export type EditorProjectSnapshot = {
@@ -124,7 +138,32 @@ export type EditorProjectSnapshot = {
   a1Clips: A1TrackItem[];
   a1Solo?: boolean;
   transitions?: TimelineTransition[];
+  markers: SequenceMarker[];
+  exportRange: SequenceExportRange;
 };
+
+const MARKER_COLORS: ReadonlySet<string> = new Set([
+  "green",
+  "red",
+  "blue",
+  "yellow",
+  "purple",
+  "cyan",
+]);
+
+function parseMarker(raw: unknown, index: number): OseprojMarker {
+  if (!isRecord(raw)) throw new Error(`timeline.markers[${index}]`);
+  const color = asString(raw.color, "color");
+  if (!MARKER_COLORS.has(color)) {
+    throw new Error(`Invalid marker color on markers[${index}]`);
+  }
+  return {
+    id: asString(raw.id, "id"),
+    time: asNumber(raw.time, "time"),
+    name: asString(raw.name, "name"),
+    color: color as MarkerColorId,
+  };
+}
 
 const DEFAULT_SEQUENCE: OseprojSequence = {
   id: "sequence-1",
@@ -363,6 +402,17 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
             };
           })
         : undefined,
+      markers: Array.isArray(raw.timeline.markers)
+        ? raw.timeline.markers.map((m, i) => parseMarker(m, i))
+        : undefined,
+      exportIn:
+        raw.timeline.exportIn === undefined
+          ? undefined
+          : asNumber(raw.timeline.exportIn, "timeline.exportIn"),
+      exportOut:
+        raw.timeline.exportOut === undefined
+          ? undefined
+          : asNumber(raw.timeline.exportOut, "timeline.exportOut"),
     },
   };
   const ids = new Set(doc.bin.assets.map((a) => a.id));
@@ -428,6 +478,11 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
     a1Clips,
     a1Solo: doc.timeline.a1Solo,
     transitions: doc.timeline.transitions?.map((t) => ({ ...t })),
+    markers: doc.timeline.markers?.map((m) => ({ ...m })) ?? [],
+    exportRange: {
+      exportIn: doc.timeline.exportIn ?? null,
+      exportOut: doc.timeline.exportOut ?? null,
+    },
   };
 }
 
@@ -519,6 +574,22 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
             })),
           }
         : {}),
+      ...(snapshot.markers.length
+        ? {
+            markers: snapshot.markers.map((m) => ({
+              id: m.id,
+              time: m.time,
+              name: m.name,
+              color: m.color,
+            })),
+          }
+        : {}),
+      ...(snapshot.exportRange.exportIn != null
+        ? { exportIn: snapshot.exportRange.exportIn }
+        : {}),
+      ...(snapshot.exportRange.exportOut != null
+        ? { exportOut: snapshot.exportRange.exportOut }
+        : {}),
     },
   };
 }
@@ -533,6 +604,8 @@ export function defaultProjectSnapshot(title = "Untitled Project"): EditorProjec
     videoTrackFlags: { ...DEFAULT_VIDEO_TRACK_FLAGS },
     a1Clips: [],
     transitions: [],
+    markers: [],
+    exportRange: { ...EMPTY_EXPORT_RANGE },
   };
 }
 
