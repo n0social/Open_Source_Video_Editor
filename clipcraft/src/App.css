@@ -1916,30 +1916,65 @@ body {
   margin: 0 0 0.75rem;
 }
 
-.about-dialog__settings {
-  margin: 0.75rem 0 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+.settings-dialog {
+  max-width: 28rem;
   text-align: left;
 }
 
-.about-dialog__settings-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
+.settings-dialog__section {
+  margin: 0 0 1rem;
+  padding: 0 0 0.75rem;
+  border-bottom: 1px solid var(--border-subtle, #526d82);
 }
 
-.about-dialog__select {
+.settings-dialog__section:last-of-type {
+  border-bottom: none;
+}
+
+.settings-dialog__heading {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.5rem;
+  color: var(--cc-text-muted);
+}
+
+.settings-dialog__field {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.settings-dialog__select {
+  width: 100%;
   max-width: 100%;
   padding: 0.35rem 0.5rem;
   border-radius: 4px;
   border: 1px solid var(--border-subtle, #526d82);
   background: var(--surface-elevated, #27374d);
   color: inherit;
+  margin-bottom: 0.35rem;
 }
 
-.about-dialog__settings-hint {
-  margin: 0;
+.settings-dialog__hint {
+  margin: 0 0 0.5rem;
+}
+
+.settings-dialog__checkbox {
+  margin-top: 0.5rem;
+}
+
+.settings-dialog__path {
+  word-break: break-all;
+  font-size: 0.75rem;
+}
+
+.settings-dialog__actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .about-dialog__ffmpeg {

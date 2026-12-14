@@ -1,31 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { APP_VERSION, APP_VERSION_LABEL } from "../lib/appVersion";
-import {
-  AUTOSAVE_INTERVAL_OPTIONS,
-  readAutosaveIntervalMinutes,
-  writeAutosaveIntervalMinutes,
-  type AutosaveIntervalMinutes,
-} from "../lib/projectSavePrefs";
-import { isTauri } from "../lib/tauri";
-
-const REPO_URL = "https://github.com/n0social/Open_Source_Video_Editor";
-const FEATURES_URL = `${REPO_URL}/blob/main/docs/FEATURES.md`;
-const RELEASE_NOTES_URL = `${REPO_URL}/blob/main/docs/SHIP_V1.20.md`;
+import { FEATURES_BLOB_URL, RELEASE_NOTES_BLOB_URL, REPO_URL } from "../lib/repoLinks";
 
 export type AboutDialogProps = {
   ffmpegLabel?: string;
   onClose: () => void;
-  onAutosaveIntervalChange?: (minutes: AutosaveIntervalMinutes) => void;
 };
 
-export function AboutDialog({ ffmpegLabel, onClose, onAutosaveIntervalChange }: AboutDialogProps) {
+export function AboutDialog({ ffmpegLabel, onClose }: AboutDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const [autosaveMinutes, setAutosaveMinutes] = useState<AutosaveIntervalMinutes | null>(null);
-
-  useEffect(() => {
-    if (!isTauri()) return;
-    void readAutosaveIntervalMinutes().then(setAutosaveMinutes);
-  }, []);
 
   useEffect(() => {
     cancelRef.current?.focus();
@@ -64,41 +47,12 @@ export function AboutDialog({ ffmpegLabel, onClose, onAutosaveIntervalChange }: 
             {ffmpegLabel}
           </p>
         ) : null}
-        {isTauri() && autosaveMinutes != null ? (
-          <div className="about-dialog__settings">
-            <label className="about-dialog__settings-label" htmlFor="about-autosave-interval">
-              Recovery autosave
-            </label>
-            <select
-              id="about-autosave-interval"
-              className="about-dialog__select"
-              value={autosaveMinutes}
-              onChange={(e) => {
-                const minutes = Number(e.target.value) as AutosaveIntervalMinutes;
-                setAutosaveMinutes(minutes);
-                void writeAutosaveIntervalMinutes(minutes).then(() => {
-                  onAutosaveIntervalChange?.(minutes);
-                });
-              }}
-            >
-              {AUTOSAVE_INTERVAL_OPTIONS.map(({ minutes, label }) => (
-                <option key={minutes} value={minutes}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <p className="muted small about-dialog__settings-hint">
-              While you edit, the app saves a recovery snapshot to app data on this schedule. Use{" "}
-              <strong>Save project</strong> for your <code>.prj</code> file.
-            </p>
-          </div>
-        ) : null}
         <p className="small">
-          <a href={RELEASE_NOTES_URL} target="_blank" rel="noopener noreferrer">
+          <a href={RELEASE_NOTES_BLOB_URL} target="_blank" rel="noopener noreferrer">
             V1.20 release notes
           </a>
           {" · "}
-          <a href={FEATURES_URL} target="_blank" rel="noopener noreferrer">
+          <a href={FEATURES_BLOB_URL} target="_blank" rel="noopener noreferrer">
             Feature roadmap
           </a>
           {" · "}
