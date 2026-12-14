@@ -233,8 +233,8 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps |
 |----|------|------|-------------|------|
-| B-1.12-01 | FE | Slide tool `U` | slide | S8 |
-| B-1.12-02 | UI | Neighbor clip feedback during slide | slide UI | B-1.12-01 |
+| B-1.12-01 | FE | Slide tool `U` | slide | S8 | done |
+| B-1.12-02 | UI | Neighbor clip feedback during slide | slide UI | B-1.12-01 | done |
 
 ---
 

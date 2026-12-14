@@ -50,7 +50,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 ### Wave 5 — Train E
 
 - [x] **V1.11** Slip — **Agent-Trim-Suite**
-- [ ] **V1.12** Slide — **Agent-Trim-Suite**
+- [x] **V1.12** Slide — **Agent-Trim-Suite**
 - [ ] **V1.13** Sequence settings + inspector transform/video — **Group-Inspector-E**
 - [x] **B-1.13-07** Color (Edit tab only) — **Agent-Color** (after schema lead)
 
@@ -138,7 +138,14 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.11 | B-1.11-01…02 | `cursor/v11-slip-8a33` | done (branch pushed) |
+| V1.11 | B-1.11-01…02 | `cursor/v11-slip-8a33` | done (**#49** → mvp `3ce9eb6`) |
+| Button pass | export guard (gaps-only) | **#48** → mvp `944b324` | done (see `docs/debug/BUTTON_PASS_2026-12-14.md`) |
+
+## V1.12 slide edit (Train E / Trim-Suite)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.12 | B-1.12-01…02 | `cursor/v112-slide-8a33` | done (branch pushed) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
