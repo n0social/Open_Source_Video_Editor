@@ -101,7 +101,7 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.5 | B-1.5-01…04 | `cursor/v15-delete-modes-8a33` | PR **#41** (pending merge) |
+| V1.5 | B-1.5-01…04 | `cursor/v15-delete-modes-8a33` | done (**#41** → mvp `35e5104`) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
