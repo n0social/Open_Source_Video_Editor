@@ -812,6 +812,20 @@ export default function App() {
               skipHistory,
             })
           }
+          canSlideEdit={canEditClip}
+          onBeginSlideGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
+          onSlideEdit={(clipId, prevId, nextId, delta, initial, skipHistory) =>
+            dispatch({
+              type: "SLIDE_EDIT",
+              clipId,
+              prevId,
+              nextId,
+              delta,
+              initialPrevTrimOut: initial.prevTrimOut,
+              initialNextTrimIn: initial.nextTrimIn,
+              skipHistory,
+            })
+          }
         />
       }
       inspector={

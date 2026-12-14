@@ -252,8 +252,8 @@ _Premiere Slip `Y`._
 
 _Premiere Slide `U`._
 
-- [ ] Slide tool: move clip forward/back, ripple neighbors
-- [ ] Visual feedback for overwritten/shrunk neighbors
+- [x] Slide tool: move clip forward/back, ripple neighbors
+- [x] Visual feedback for overwritten/shrunk neighbors
 
 ---
 

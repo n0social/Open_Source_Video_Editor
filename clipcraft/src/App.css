@@ -1269,6 +1269,23 @@ body {
   cursor: ew-resize;
 }
 
+.clip-block--slide {
+  cursor: ew-resize;
+  box-shadow: inset 0 0 0 2px var(--cc-accent, #6ea8fe);
+}
+
+.clip-block--slide-neighbor-prev,
+.clip-block-wrap--slide-neighbor-prev .clip-block--slide-neighbor-prev {
+  box-shadow: inset 0 0 0 2px var(--cc-warn, #f0ad4e);
+  opacity: 0.92;
+}
+
+.clip-block--slide-neighbor-next,
+.clip-block-wrap--slide-neighbor-next .clip-block--slide-neighbor-next {
+  box-shadow: inset 0 0 0 2px var(--cc-ok, #5cb85c);
+  opacity: 0.92;
+}
+
 .field--slip-live {
   background: var(--cc-accent-subtle, #9db2bf24);
   border-radius: 4px;

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { findSlideNeighbors } from "../../lib/slideEdit";
 import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
@@ -18,6 +19,7 @@ const TOOL_BUTTONS: ToolButton[] = [
   { id: "ripple", label: "Ripple edit", icon: "⇄" },
   { id: "rolling", label: "Rolling edit", icon: "⫽" },
   { id: "slip", label: "Slip edit", icon: "⇔" },
+  { id: "slide", label: "Slide edit", icon: "⇉" },
   { id: "text", label: "Text", icon: "T" },
 ];
 
@@ -85,6 +87,16 @@ export type TimelineChromeProps = {
     },
     skipHistory?: boolean,
   ) => void;
+  canSlideEdit?: boolean;
+  onBeginSlideGesture?: () => void;
+  onSlideEdit?: (
+    clipId: string,
+    prevId: string,
+    nextId: string,
+    delta: number,
+    initial: { prevTrimOut: number; nextTrimIn: number },
+    skipHistory?: boolean,
+  ) => void;
 };
 
 export function TimelineChrome({
@@ -127,6 +139,9 @@ export function TimelineChrome({
   canSlipEdit = false,
   onBeginSlipGesture,
   onSlipEdit,
+  canSlideEdit = false,
+  onBeginSlideGesture,
+  onSlideEdit,
 }: TimelineChromeProps) {
   const clipMenuId = useId();
   const [clipMenu, setClipMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
@@ -154,6 +169,11 @@ export function TimelineChrome({
   const handMode = activeTool === "hand";
   const rollingMode = activeTool === "rolling";
   const slipMode = activeTool === "slip";
+  const slideMode = activeTool === "slide";
+  const slideNeighbors = useMemo(() => {
+    if (!selectedId || !slideMode) return null;
+    return findSlideNeighbors(clips, selectedId);
+  }, [clips, selectedId, slideMode]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ active: boolean; startX: number; startScroll: number } | null>(null);
   const trimRef = useRef<{
@@ -181,6 +201,14 @@ export function TimelineChrome({
     initialTrimOut: number;
     initialAudioTrimIn?: number;
     initialAudioTrimOut?: number;
+  } | null>(null);
+  const slideRef = useRef<{
+    clipId: string;
+    prevId: string;
+    nextId: string;
+    startX: number;
+    initialPrevTrimOut: number;
+    initialNextTrimIn: number;
   } | null>(null);
 
   const assetById = useCallback(
@@ -234,6 +262,22 @@ export function TimelineChrome({
         );
         return;
       }
+      const slide = slideRef.current;
+      if (slide && onSlideEdit && scrollEl) {
+        const delta = (ev.clientX - slide.startX) / pxPerSec;
+        onSlideEdit(
+          slide.clipId,
+          slide.prevId,
+          slide.nextId,
+          delta,
+          {
+            prevTrimOut: slide.initialPrevTrimOut,
+            nextTrimIn: slide.initialNextTrimIn,
+          },
+          true,
+        );
+        return;
+      }
       const rolling = rollingRef.current;
       if (rolling && onRollingEdit && scrollEl) {
         let t = timeFromClientX(ev.clientX, scrollEl);
@@ -275,6 +319,7 @@ export function TimelineChrome({
       if (trimRef.current) trimRef.current = null;
       rollingRef.current = null;
       slipRef.current = null;
+      slideRef.current = null;
     };
 
     window.addEventListener("pointermove", onMove);
@@ -285,7 +330,7 @@ export function TimelineChrome({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [maybeSnap, onRollingEdit, onSlipEdit, onTrimClip, pxPerSec, timeFromClientX]);
+  }, [maybeSnap, onRollingEdit, onSlideEdit, onSlipEdit, onTrimClip, pxPerSec, timeFromClientX]);
 
   const startPan = (clientX: number) => {
     const scroll = scrollRef.current;
@@ -332,7 +377,8 @@ export function TimelineChrome({
               id === "hand" ||
               id === "ripple" ||
               id === "rolling" ||
-              id === "slip";
+              id === "slip" ||
+              id === "slide";
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -352,7 +398,9 @@ export function TimelineChrome({
                             ? `${tool.label} — drag a cut between two clips`
                             : id === "slip"
                               ? `${tool.label} — drag selected clip to slip source`
-                              : `${tool.label} (coming soon)`
+                              : id === "slide"
+                                ? `${tool.label} — drag selected clip to slide on timeline`
+                                : `${tool.label} (coming soon)`
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
@@ -469,15 +517,30 @@ export function TimelineChrome({
                 const thumbKey = clip.assetId;
                 const thumbSrc = clipThumbnails?.[thumbKey] ?? null;
                 const asset = assetById(clip.assetId);
+                const slideNeighbor =
+                  slideMode &&
+                  slideNeighbors &&
+                  (clip.id === slideNeighbors.prev.id
+                    ? "prev"
+                    : clip.id === slideNeighbors.next.id
+                      ? "next"
+                      : null);
+                const slideCenter = slideMode && selected && slideNeighbors != null;
                 return (
                   <div
                     key={clip.id}
-                    className={`clip-block-wrap ${selected ? "clip-block-wrap--selected" : ""}`}
+                    className={`clip-block-wrap ${selected ? "clip-block-wrap--selected" : ""}${
+                      slideNeighbor === "prev" ? " clip-block-wrap--slide-neighbor-prev" : ""
+                    }${slideNeighbor === "next" ? " clip-block-wrap--slide-neighbor-next" : ""}`}
                     style={{ left, width: w, top: 6 }}
                   >
                     <button
                       type="button"
-                      className={`clip-block ${selected ? "selected" : ""}${slipMode && selected ? " clip-block--slip" : ""}`}
+                      className={`clip-block ${selected ? "selected" : ""}${
+                        slipMode && selected ? " clip-block--slip" : ""
+                      }${slideCenter ? " clip-block--slide" : ""}${
+                        slideNeighbor === "prev" ? " clip-block--slide-neighbor-prev" : ""
+                      }${slideNeighbor === "next" ? " clip-block--slide-neighbor-next" : ""}`}
                       onContextMenu={(ev) => {
                         if (!onReplaceClipFromSource || !canReplaceFromSource) return;
                         ev.preventDefault();
@@ -485,8 +548,22 @@ export function TimelineChrome({
                         setClipMenu({ clipId: clip.id, x: ev.clientX, y: ev.clientY });
                       }}
                       onPointerDown={(ev) => {
-                        if (!slipMode || !canSlipEdit || !selected || !onSlipEdit) return;
                         if (ev.button !== 0) return;
+                        if (slideMode && canSlideEdit && selected && onSlideEdit && slideNeighbors) {
+                          ev.stopPropagation();
+                          ev.preventDefault();
+                          onBeginSlideGesture?.();
+                          slideRef.current = {
+                            clipId: clip.id,
+                            prevId: slideNeighbors.prev.id,
+                            nextId: slideNeighbors.next.id,
+                            startX: ev.clientX,
+                            initialPrevTrimOut: slideNeighbors.prev.trimOut,
+                            initialNextTrimIn: slideNeighbors.next.trimIn,
+                          };
+                          return;
+                        }
+                        if (!slipMode || !canSlipEdit || !selected || !onSlipEdit) return;
                         ev.stopPropagation();
                         ev.preventDefault();
                         onBeginSlipGesture?.();

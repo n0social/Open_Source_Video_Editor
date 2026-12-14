@@ -79,7 +79,8 @@ export type EditorActionType =
   | "UPDATE_A1_CLIP"
   | "ROLLING_EDIT"
   | "EXTEND_CLIP_TO_PLAYHEAD"
-  | "SLIP_EDIT";
+  | "SLIP_EDIT"
+  | "SLIDE_EDIT";
 
 const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "ADD_CLIP",
@@ -100,6 +101,7 @@ const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "ROLLING_EDIT",
   "EXTEND_CLIP_TO_PLAYHEAD",
   "SLIP_EDIT",
+  "SLIDE_EDIT",
 ]);
 
 export function isUndoableEditorAction(type: string): type is EditorActionType {
