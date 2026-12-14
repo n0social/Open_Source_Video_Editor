@@ -6,7 +6,15 @@ import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
 import { InspectorSplitAvSection } from "../inspector/InspectorSplitAvSection";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import type { ClipAudioMix } from "../../lib/audioLevels";
-import type { MediaAsset, TimelineClip, TimelineGap, TimelineTrackItem, TimelineTransition } from "../../types";
+import { TitleClipSection } from "../inspector/TitleClipSection";
+import type {
+  MediaAsset,
+  TextTimelineClip,
+  TimelineClip,
+  TimelineGap,
+  TimelineTrackItem,
+  TimelineTransition,
+} from "../../types";
 
 export type InspectorPanelProps = {
   clips: TimelineTrackItem[];
@@ -18,6 +26,10 @@ export type InspectorPanelProps = {
   onUpdateTransition: (id: string, durationFrames: number) => void;
   onRemoveTransition: (id: string) => void;
   clip: TimelineClip | null;
+  textClip?: TextTimelineClip | null;
+  onTextChange?: (
+    patch: Partial<import("../../types").TitleClipStyle> & { trimOut?: number },
+  ) => void;
   previewAsset?: MediaAsset | null;
   canEditClip: boolean;
   sourceDurationSecs?: number;
@@ -50,6 +62,8 @@ export function InspectorPanel({
   onUpdateTransition,
   onRemoveTransition,
   clip,
+  textClip = null,
+  onTextChange,
   previewAsset = null,
   canEditClip,
   sourceDurationSecs,
@@ -180,6 +194,9 @@ export function InspectorPanel({
                 </p>
               </div>
             )}
+            {textClip && onTextChange ? (
+              <TitleClipSection clip={textClip} canEdit={canEditClip} onChange={onTextChange} />
+            ) : null}
             <div className="inspector-panel__edit-core">
               <Inspector
                 clip={clip}

@@ -41,7 +41,7 @@ export type OseprojBinAsset = {
 };
 export type OseprojTimelineClip = {
   id: string;
-  kind?: "gap";
+  kind?: "gap" | "text";
   assetId?: string;
   label?: string;
   trimIn?: number;
@@ -56,6 +56,7 @@ export type OseprojTimelineClip = {
   color?: Partial<ClipColor>;
   video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
+  style?: import("./types").TitleClipStyle;
 };
 export type OseprojTransition = {
   id: string;
@@ -146,6 +147,20 @@ function parseOseprojTimelineClip(
       duration: asNumber(raw.duration, "duration"),
     };
   }
+  if (raw.kind === "text") {
+    const style = raw.style as import("./types").TitleClipStyle | undefined;
+    if (!style || typeof style.text !== "string") {
+      throw new Error(`${field}[${index}]: text clip needs style.text`);
+    }
+    return {
+      id: asString(raw.id, "id"),
+      kind: "text" as const,
+      label: asString(raw.label ?? "Title", "label"),
+      trimIn: raw.trimIn === undefined ? 0 : asNumber(raw.trimIn, "trimIn"),
+      trimOut: asNumber(raw.trimOut, "trimOut"),
+      style,
+    };
+  }
   return {
     id: asString(raw.id, "id"),
     assetId: asString(raw.assetId, "assetId"),
@@ -177,6 +192,16 @@ function mapOseprojClipsToRuntime(
   return rows.map((c) => {
     if (c.kind === "gap") {
       return { id: c.id, kind: "gap" as const, duration: c.duration ?? 0 };
+    }
+    if (c.kind === "text") {
+      return {
+        id: c.id,
+        kind: "text" as const,
+        label: c.label ?? "Title",
+        trimIn: c.trimIn ?? 0,
+        trimOut: c.trimOut ?? 3,
+        style: c.style!,
+      };
     }
     return withClipVideoDefaults({
       id: c.id,
@@ -320,11 +345,15 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
   const ids = new Set(doc.bin.assets.map((a) => a.id));
   const validateClipRows = (rows: OseprojTimelineClip[], label: string) => {
     for (const c of rows) {
-      if (c.kind === "gap") {
-        if ((c.duration ?? 0) <= 0) throw new Error(`Invalid gap duration on ${c.id}`);
-        continue;
-      }
-      if (!c.assetId || !ids.has(c.assetId)) {
+    if (c.kind === "gap") {
+      if ((c.duration ?? 0) <= 0) throw new Error(`Invalid gap duration on ${c.id}`);
+      continue;
+    }
+    if (c.kind === "text") {
+      if ((c.trimOut ?? 0) <= (c.trimIn ?? 0)) throw new Error(`Invalid text duration on ${c.id}`);
+      continue;
+    }
+    if (!c.assetId || !ids.has(c.assetId)) {
         throw new Error(`Unknown assetId ${c.assetId} on ${label}`);
       }
       if ((c.trimOut ?? 0) <= (c.trimIn ?? 0)) throw new Error(`Invalid trim on ${c.id}`);
@@ -382,6 +411,16 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
 function runtimeClipToOseproj(c: TimelineTrackItem): OseprojTimelineClip {
   if (isTimelineGap(c)) {
     return { id: c.id, kind: "gap" as const, duration: c.duration };
+  }
+  if ("kind" in c && c.kind === "text") {
+    return {
+      id: c.id,
+      kind: "text" as const,
+      label: c.label,
+      trimIn: c.trimIn,
+      trimOut: c.trimOut,
+      style: c.style,
+    };
   }
   const {
     transform,

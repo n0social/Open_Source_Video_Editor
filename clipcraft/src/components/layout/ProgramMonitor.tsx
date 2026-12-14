@@ -7,7 +7,8 @@ import type { ProgramMonitorFit } from "../../lib/sequenceSettings";
 import { safeMarginPercents } from "../../lib/sequenceSettings";
 import { useStereoPeakMeter } from "../../hooks/useStereoPeakMeter";
 import { mediaSrc } from "../../lib/tauri";
-import type { A1TimelineClip, TimelineClip } from "../../types";
+import { isTextClip, isTimelineClip } from "../../lib/timelineTrack";
+import type { A1TimelineClip, TextTimelineClip, TimelineClip } from "../../types";
 import { PeakMeter } from "./PeakMeter";
 import { TransportBar, type TransportBarProps } from "./TransportBar";
 
@@ -15,13 +16,13 @@ export type ProgramMonitorProps = {
   isActive?: boolean;
   onActivate?: () => void;
   context: {
-    clip: TimelineClip;
+    clip: TimelineClip | TextTimelineClip;
     sourceTime: number;
     timelineOffset: number;
   } | null;
   /** V2 overlay layer (V1.16); composited above `context` at 100% opacity. */
   overlayContext?: {
-    clip: TimelineClip;
+    clip: TimelineClip | TextTimelineClip;
     sourceTime: number;
     timelineOffset: number;
   } | null;
@@ -89,13 +90,14 @@ export function ProgramMonitor({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !context) return;
+    if (!video || !context || !isTimelineClip(context.clip)) return;
+    const mediaClip = context.clip;
 
     const onError = () => {
       const showPath = import.meta.env.VITE_CLIPCRAFT_SHOW_DECODE_PATH === "true";
       const msg = showPath
-        ? `Could not decode video at ${context.clip.sourcePath}.`
-        : `Could not decode "${context.clip.label}". The file may be corrupt or use an unsupported codec.`;
+        ? `Could not decode video at ${mediaClip.sourcePath}.`
+        : `Could not decode "${mediaClip.label}". The file may be corrupt or use an unsupported codec.`;
       onDecodeError?.(msg);
     };
 
@@ -105,7 +107,7 @@ export function ProgramMonitor({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !context) return;
+    if (!video || !context || isTextClip(context.clip)) return;
 
     const src = mediaSrc(context.clip.sourcePath);
     if (!src) {
@@ -141,7 +143,7 @@ export function ProgramMonitor({
   useEffect(() => {
     const video = overlayVideoRef.current;
     if (!video) return;
-    if (!overlayContext) {
+    if (!overlayContext || isTextClip(overlayContext.clip)) {
       video.pause();
       video.removeAttribute("src");
       return;
@@ -243,10 +245,24 @@ export function ProgramMonitor({
 
   const hasPicture = context != null || overlayContext != null;
   const transportDisabled = !hasPicture || duration <= 0;
-  const clipVideo = context ? withClipVideoDefaults(context.clip) : null;
-  const overlayClipVideo = overlayContext ? withClipVideoDefaults(overlayContext.clip) : null;
-  const colorFilter = context ? clipColorCssFilter(context.clip.color) : undefined;
-  const overlayColorFilter = overlayContext ? clipColorCssFilter(overlayContext.clip.color) : undefined;
+  const contextTextClip =
+    context && isTextClip(context.clip) ? context.clip : null;
+  const clipVideo =
+    context && isTimelineClip(context.clip) ? withClipVideoDefaults(context.clip) : null;
+  const overlayTextClip =
+    overlayContext && isTextClip(overlayContext.clip) ? overlayContext.clip : null;
+  const overlayClipVideo =
+    overlayContext && isTimelineClip(overlayContext.clip)
+      ? withClipVideoDefaults(overlayContext.clip)
+      : null;
+  const colorFilter =
+    context && isTimelineClip(context.clip)
+      ? clipColorCssFilter(context.clip.color)
+      : undefined;
+  const overlayColorFilter =
+    overlayContext && isTimelineClip(overlayContext.clip)
+      ? clipColorCssFilter(overlayContext.clip.color)
+      : undefined;
   const transformStyle = clipVideo
     ? clipTransformPreviewStyle(clipVideo.transform, clipVideo.video)
     : undefined;
@@ -273,7 +289,18 @@ export function ProgramMonitor({
             style={{ aspectRatio: `${sequenceWidth} / ${sequenceHeight}` }}
           >
             <div className="program-monitor__composition">
-              {context ? (
+              {contextTextClip ? (
+                <div
+                  className="program-monitor__text-overlay program-monitor__text-overlay--base"
+                  style={{
+                    fontSize: `${Math.max(12, contextTextClip.style.fontSize * 0.35)}px`,
+                    color: contextTextClip.style.color,
+                    textAlign: contextTextClip.style.alignment,
+                  }}
+                >
+                  {contextTextClip.style.text}
+                </div>
+              ) : context ? (
                 <video
                   ref={videoRef}
                   className={`program-monitor__video program-monitor__video--${programFit}`}
@@ -286,7 +313,18 @@ export function ProgramMonitor({
               ) : (
                 <div className="program-monitor__video program-monitor__video--letterbox" aria-hidden />
               )}
-              {overlayContext ? (
+              {overlayTextClip ? (
+                <div
+                  className="program-monitor__text-overlay"
+                  style={{
+                    fontSize: `${Math.max(12, overlayTextClip.style.fontSize * 0.35)}px`,
+                    color: overlayTextClip.style.color,
+                    textAlign: overlayTextClip.style.alignment,
+                  }}
+                >
+                  {overlayTextClip.style.text}
+                </div>
+              ) : overlayContext ? (
                 <video
                   ref={overlayVideoRef}
                   className={`program-monitor__video program-monitor__video--overlay program-monitor__video--${programFit}`}

@@ -4,7 +4,7 @@ import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
 import { isA1Clip } from "../../lib/a1Track";
-import { isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
+import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
 import { buildV2TimelineLayout } from "../../lib/v2Track";
 import type {
@@ -78,6 +78,7 @@ export type TimelineChromeProps = {
   canSliceAtTime?: (time: number) => boolean;
   onDropBinAsset?: (assetId: string, dropTime: number) => void;
   onDropBinAssetOnV2?: (assetId: string, dropTime: number) => void;
+  onAddTextAtV2?: (time: number) => void;
   onDropBinAssetOnA1?: (assetId: string, dropTime: number) => void;
   onBeginTrimGesture?: () => void;
   onTrimClip?: (
@@ -165,6 +166,7 @@ export function TimelineChrome({
   canSliceAtTime,
   onDropBinAsset,
   onDropBinAssetOnV2,
+  onAddTextAtV2,
   onDropBinAssetOnA1,
   onBeginTrimGesture,
   onTrimClip,
@@ -210,6 +212,7 @@ export function TimelineChrome({
   const rollingMode = activeTool === "rolling";
   const slipMode = activeTool === "slip";
   const slideMode = activeTool === "slide";
+  const textMode = activeTool === "text";
   const slideNeighbors = useMemo(() => {
     if (!selectedId || !slideMode) return null;
     return findSlideNeighbors(clips, selectedId);
@@ -467,7 +470,8 @@ export function TimelineChrome({
               id === "ripple" ||
               id === "rolling" ||
               id === "slip" ||
-              id === "slide";
+              id === "slide" ||
+              id === "text";
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -489,7 +493,9 @@ export function TimelineChrome({
                               ? `${tool.label} — drag selected clip to slip source`
                               : id === "slide"
                                 ? `${tool.label} — drag selected clip to slide on timeline`
-                                : `${tool.label} (coming soon)`
+                                : id === "text"
+                                  ? `${tool.label} — click V2 to add a title clip`
+                                  : `${tool.label} (coming soon)`
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
@@ -604,6 +610,16 @@ export function TimelineChrome({
                 ev.preventDefault();
                 ev.dataTransfer.dropEffect = "copy";
               }}
+              onClick={(ev) => {
+                if (!textMode || !onAddTextAtV2 || v2Locked || handMode) return;
+                ev.stopPropagation();
+                const scrollEl = scrollRef.current;
+                const rect = ev.currentTarget.getBoundingClientRect();
+                const scrollLeft = scrollEl?.scrollLeft ?? 0;
+                const x = ev.clientX - rect.left + scrollLeft;
+                const t = maybeSnap(x / pxPerSec);
+                onAddTextAtV2(t);
+              }}
               onDrop={(ev) => {
                 if (v2Locked || !onDropBinAssetOnV2) return;
                 const assetId = ev.dataTransfer.getData(BIN_ASSET_DRAG_MIME);
@@ -638,6 +654,27 @@ export function TimelineChrome({
                             title={`Gap ${item.duration.toFixed(2)}s`}
                           >
                             <span className="gap-block__label">Gap</span>
+                          </button>
+                        </div>
+                      );
+                    }
+                    if (isTextClip(item)) {
+                      return (
+                        <div
+                          key={item.id}
+                          className={`clip-block-wrap clip-block-wrap--v2 clip-block-wrap--text ${selected ? "clip-block-wrap--selected" : ""}`}
+                          style={{ left, width: w, top: 6 }}
+                        >
+                          <button
+                            type="button"
+                            className={`clip-block clip-block--v2 clip-block--text ${selected ? "selected" : ""}`}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onSelect(item.id);
+                            }}
+                            title={item.style.text}
+                          >
+                            <span className="clip-label clip-label--text">T · {item.style.text}</span>
                           </button>
                         </div>
                       );
@@ -724,6 +761,7 @@ export function TimelineChrome({
                     </div>
                   );
                 }
+                if (!isTimelineClip(item)) return null;
                 const clip = item;
                 const nextItem = v1Blocks[blockIndex + 1]?.item;
                 const nextClip =

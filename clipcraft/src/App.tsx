@@ -75,6 +75,7 @@ export default function App() {
     sourceAsset,
     sourceDuration,
     selectedClip,
+    selectedTextClip,
     selectedA1Clip,
     selectedGap,
     canEditClip,
@@ -594,6 +595,7 @@ export default function App() {
       rippleOverwriteSource: () => dispatch({ type: "RIPPLE_OVERWRITE_SOURCE_AT_PLAYHEAD" }),
       placeSourceOnV2: () => dispatch({ type: "PLACE_SOURCE_ON_V2_AT_PLAYHEAD" }),
       canPlaceSourceOnV2: Boolean(sourceAsset?.hasVideo),
+      addTextOnV2: () => dispatch({ type: "ADD_TEXT_ON_V2_AT_PLAYHEAD" }),
       replaceSourceInSelection: () => dispatch({ type: "REPLACE_SOURCE_IN_SELECTED_CLIP" }),
       canReplaceSource: Boolean(sourceAsset?.hasVideo && canEditClip && selectedClip),
       openImportTimeline: () => openImportDialog("timeline"),
@@ -867,6 +869,7 @@ export default function App() {
           }
           onDropBinAsset={placeBinAssetOnTimeline}
           onDropBinAssetOnV2={placeBinAssetOnV2}
+          onAddTextAtV2={(t) => dispatch({ type: "ADD_TEXT_ON_V2_AT_TIME", time: t })}
           onDropBinAssetOnA1={placeBinAssetOnA1}
           onBeginTrimGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
           onTrimClip={(id, patch, skipHistory, options) =>
@@ -946,6 +949,12 @@ export default function App() {
           }
           onRemoveTransition={(id) => dispatch({ type: "REMOVE_TRANSITION", id })}
           clip={selectedClip}
+          textClip={selectedTextClip}
+          onTextChange={(patch) => {
+            if (selectedTextClip && canEditClip) {
+              dispatch({ type: "UPDATE_TEXT_CLIP", id: selectedTextClip.id, patch });
+            }
+          }}
           selectedGap={selectedGap}
           onCloseAllGaps={closeAllGaps}
           deleteButtonLabel={deleteButtonLabel}
@@ -958,10 +967,11 @@ export default function App() {
             }
           }}
           onDelete={() => {
-            if (selectedClip && canEditClip) {
+            const id = selectedTextClip?.id ?? selectedClip?.id;
+            if (id && canEditClip) {
               dispatch({
                 type: "DELETE_CLIP",
-                id: selectedClip.id,
+                id,
                 mode: defaultDeleteMode,
               });
             }

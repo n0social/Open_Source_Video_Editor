@@ -1,7 +1,16 @@
 import { buildV1TimelineLayout } from "./transitions";
-import { isTimelineClip, trackItemDuration } from "./timelineTrack";
+import { isTextClip, isTimelineClip, trackItemDuration } from "./timelineTrack";
 import { clipAtTimelineTime, clipDuration } from "./time";
-import type { TimelineClip, TimelineTrackItem, TimelineTransition } from "../types";
+import type {
+  TextTimelineClip,
+  TimelineClip,
+  TimelineTrackItem,
+  TimelineTransition,
+} from "../types";
+
+function isV2OverlayClip(item: TimelineTrackItem): item is TimelineClip | TextTimelineClip {
+  return isTimelineClip(item) || isTextClip(item);
+}
 
 /** Independent V2 layout (no transitions on V2 in V1.16). */
 export function buildV2TimelineLayout(items: TimelineTrackItem[]) {
@@ -24,10 +33,10 @@ export function buildV2TimelineLayout(items: TimelineTrackItem[]) {
 export function clipAtV2TimelineTime(
   items: TimelineTrackItem[],
   time: number,
-): { clip: TimelineClip; timelineOffset: number; localTime: number } | null {
+): { clip: TimelineClip | TextTimelineClip; timelineOffset: number; localTime: number } | null {
   const { blocks } = buildV2TimelineLayout(items);
   for (const { item, timelineOffset, len } of blocks) {
-    if (isTimelineClip(item) && time >= timelineOffset && time <= timelineOffset + len + 1e-6) {
+    if (isV2OverlayClip(item) && time >= timelineOffset && time <= timelineOffset + len + 1e-6) {
       return { clip: item, timelineOffset, localTime: time - timelineOffset };
     }
   }
@@ -55,7 +64,7 @@ export function findClipTrack(
   v1: TimelineTrackItem[],
   v2: TimelineTrackItem[],
 ): "v1" | "v2" | null {
-  if (v1.some((c) => c.id === clipId)) return "v1";
+  if (v1.some((c) => c.id === clipId && !("kind" in c && c.kind === "text"))) return "v1";
   if (v2.some((c) => c.id === clipId)) return "v2";
   return null;
 }
@@ -78,17 +87,32 @@ export function v2ClipTimelineOffset(clips: TimelineTrackItem[], clipId: string)
   return row?.timelineOffset ?? null;
 }
 
-export function exportOverlaySegments(
-  v2Clips: TimelineTrackItem[],
-): Array<{ clip: TimelineClip; timelineStart: number; duration: number }> {
+export type V2ExportSegment =
+  | { kind: "video"; clip: TimelineClip; timelineStart: number; duration: number }
+  | { kind: "text"; clip: TextTimelineClip; timelineStart: number; duration: number };
+
+export function exportOverlaySegments(v2Clips: TimelineTrackItem[]): V2ExportSegment[] {
   const { blocks } = buildV2TimelineLayout(v2Clips);
-  return blocks
-    .filter((b) => isTimelineClip(b.item))
-    .map((b) => ({
-      clip: b.item as TimelineClip,
-      timelineStart: b.timelineOffset,
-      duration: clipDuration(b.item as TimelineClip),
-    }));
+  const segments: V2ExportSegment[] = [];
+  for (const b of blocks) {
+    if (!isV2OverlayClip(b.item)) continue;
+    if (isTextClip(b.item)) {
+      segments.push({
+        kind: "text",
+        clip: b.item,
+        timelineStart: b.timelineOffset,
+        duration: clipDuration(b.item),
+      });
+    } else {
+      segments.push({
+        kind: "video",
+        clip: b.item,
+        timelineStart: b.timelineOffset,
+        duration: clipDuration(b.item),
+      });
+    }
+  }
+  return segments;
 }
 
 /** Program monitor: V1 under V2 at playhead (gaps skipped). */
@@ -102,7 +126,11 @@ export function programStackAtTime(
   v2Visible: boolean,
 ): {
   v1: { clip: TimelineClip; timelineOffset: number; sourceTime: number } | null;
-  v2: { clip: TimelineClip; timelineOffset: number; sourceTime: number } | null;
+  v2: {
+    clip: TimelineClip | TextTimelineClip;
+    timelineOffset: number;
+    sourceTime: number;
+  } | null;
 } {
   const v1Hit = v1Visible
     ? clipAtTimelineTime(v1, time, transitions, sequenceFps)
@@ -120,7 +148,9 @@ export function programStackAtTime(
       ? {
           clip: v2Hit.clip,
           timelineOffset: v2Hit.timelineOffset,
-          sourceTime: v2Hit.clip.trimIn + v2Hit.localTime,
+          sourceTime: isTextClip(v2Hit.clip)
+            ? v2Hit.localTime
+            : v2Hit.clip.trimIn + v2Hit.localTime,
         }
       : null,
   };

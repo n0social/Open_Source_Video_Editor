@@ -47,6 +47,16 @@ pub struct ExportOverlayClip {
   #[serde(flatten)]
   pub clip: ExportClip,
   pub timeline_start_secs: f64,
+  #[serde(default)]
+  pub overlay_kind: String,
+  #[serde(default)]
+  pub text: String,
+  #[serde(default)]
+  pub font_size: f64,
+  #[serde(default)]
+  pub font_color: String,
+  #[serde(default)]
+  pub text_alignment: String,
 }
 
 impl Default for ExportOverlayClip {
@@ -54,6 +64,11 @@ impl Default for ExportOverlayClip {
     Self {
       clip: ExportClip::default(),
       timeline_start_secs: 0.0,
+      overlay_kind: String::new(),
+      text: String::new(),
+      font_size: 0.0,
+      font_color: String::new(),
+      text_alignment: String::new(),
     }
   }
 }
@@ -963,6 +978,95 @@ fn merge_pair_with_xfade(
   run_ffmpeg(&args)
 }
 
+fn escape_drawtext_literal(input: &str) -> String {
+  input
+    .replace('\\', "\\\\")
+    .replace(':', "\\:")
+    .replace('\'', "\\'")
+    .replace('%', "\\%")
+}
+
+fn drawtext_x_expr(alignment: &str) -> &'static str {
+  match alignment {
+    "left" => "48",
+    "right" => "w-text_w-48",
+    _ => "(w-text_w)/2",
+  }
+}
+
+fn export_text_overlay_segment(
+  overlay: &ExportOverlayClip,
+  dest: &Path,
+  quality: &ExportQuality,
+  sequence: &ExportSequenceSettings,
+) -> Result<(), String> {
+  let duration = (overlay.clip.trim_out_secs - overlay.clip.trim_in_secs).max(0.05);
+  let text = escape_drawtext_literal(if overlay.text.is_empty() {
+    "Title"
+  } else {
+    &overlay.text
+  });
+  let font_size = if overlay.font_size > 1.0 {
+    filter_float(overlay.font_size)
+  } else {
+    "72".into()
+  };
+  let font_color = if overlay.font_color.is_empty() {
+    "white".into()
+  } else if overlay.font_color.starts_with('#') && overlay.font_color.len() == 7 {
+    format!("0x{}", &overlay.font_color[1..])
+  } else {
+    overlay.font_color.clone()
+  };
+  let x = drawtext_x_expr(
+    if overlay.text_alignment.is_empty() {
+      "center"
+    } else {
+      &overlay.text_alignment
+    },
+  );
+  let mut vf = format!(
+    "format=yuva420p,drawtext=text='{text}':fontsize={font_size}:fontcolor={font_color}:x={x}:y=(h-text_h)/2"
+  );
+  if let Some(scale) = quality_scale_filter(quality) {
+    vf = format!("{vf},{scale}");
+  }
+  let out_fps = if sequence.fps > 1e-6 {
+    filter_float(sequence.fps)
+  } else {
+    "30".into()
+  };
+  let dest_s = dest.to_string_lossy().into_owned();
+  let mut args = vec![
+    "-y".into(),
+    "-f".into(),
+    "lavfi".into(),
+    "-i".into(),
+    format!(
+      "color=c=black@0.0:s={}x{}:r={}:d={duration:.3}",
+      sequence.width.max(1280),
+      sequence.height.max(720),
+      out_fps
+    ),
+    "-t".into(),
+    format!("{duration:.3}"),
+    "-vf".into(),
+    vf,
+    "-c:v".into(),
+    "libx264".into(),
+    "-pix_fmt".into(),
+    "yuv420p".into(),
+  ];
+  args.extend(quality_args(quality));
+  args.extend([
+    "-an".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    dest_s,
+  ]);
+  run_ffmpeg(&args)
+}
+
 fn composite_v2_overlays_on_base(
   base_path: &Path,
   overlays: &[ExportOverlayClip],
@@ -982,9 +1086,13 @@ fn composite_v2_overlays_on_base(
   let mut current_label = "[0:v]".to_string();
 
   for (index, overlay) in overlays.iter().enumerate() {
-    let probe = validate_clip_source(index, &overlay.clip)?;
     let seg_path = temp_dir.path().join(format!("v2_{index:04}.mp4"));
-    export_segment(&overlay.clip, &seg_path, quality, sequence, &probe)?;
+    if overlay.overlay_kind == "text" {
+      export_text_overlay_segment(overlay, &seg_path, quality, sequence)?;
+    } else {
+      let probe = validate_clip_source(index, &overlay.clip)?;
+      export_segment(&overlay.clip, &seg_path, quality, sequence, &probe)?;
+    }
     let input_idx = index + 1;
     input_paths.push(seg_path.to_string_lossy().into_owned());
 

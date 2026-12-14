@@ -1,4 +1,10 @@
-import { createTimelineGap, isTimelineClip, isTimelineGap, trackItemDuration } from "./timelineTrack";
+import {
+  createTimelineGap,
+  isTextClip,
+  isTimelineClip,
+  isTimelineGap,
+  trackItemDuration,
+} from "./timelineTrack";
 import { effectiveAudioTrim } from "./splitAvTrim";
 import { clipDuration } from "./time";
 import type {
@@ -79,6 +85,12 @@ export function mirrorA1ToV1(
     if (isTimelineGap(item)) {
       return createTimelineGap(
         item.duration,
+        prev && isTimelineGap(prev) ? prev.id : newId(),
+      );
+    }
+    if (isTextClip(item) || !isTimelineClip(item)) {
+      return createTimelineGap(
+        trackItemDuration(item),
         prev && isTimelineGap(prev) ? prev.id : newId(),
       );
     }
