@@ -26,13 +26,8 @@ export function WelcomeScreen({
   return (
     <div className="welcome-screen">
       <div className="welcome-screen__card">
-        <p className="welcome-screen__eyebrow">Offline video editor</p>
         <h1 className="welcome-screen__title">RenderEdit Studio</h1>
         <WelcomeLogo className="welcome-screen__logo" />
-        <p className="welcome-screen__lead">
-          Import media, edit on the timeline, then <strong>export video</strong> (MP4) or{" "}
-          <strong>save project</strong> (<code>.prj</code>) — no cloud upload required.
-        </p>
         <div className="welcome-screen__actions">
           <button type="button" className="btn btn--primary welcome-screen__btn" onClick={onStartNewProject}>
             Start new project
