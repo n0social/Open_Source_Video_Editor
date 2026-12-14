@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
+import { ClipColorSection } from "../inspector/ClipColorSection";
 import type { MediaAsset, TimelineClip } from "../../types";
 
 export type InspectorPanelProps = {
@@ -68,7 +69,7 @@ export function InspectorPanel({
                 <p className="inspector-chrome__meta">
                   <strong>{clip.label}</strong>
                 </p>
-                <InspectorStubSections />
+                <InspectorStubSections clip={clip} onChange={onChange} />
               </div>
             )}
 
@@ -101,7 +102,13 @@ export function InspectorPanel({
   );
 }
 
-function InspectorStubSections() {
+function InspectorStubSections({
+  clip,
+  onChange,
+}: {
+  clip: TimelineClip;
+  onChange: (patch: Partial<TimelineClip>) => void;
+}) {
   return (
     <>
       <section className="inspector-section">
@@ -113,13 +120,7 @@ function InspectorStubSections() {
         </div>
         <StubSlider label="Rotation" value="0°" />
       </section>
-      <section className="inspector-section">
-        <h3 className="inspector-section__heading">Color</h3>
-        <StubSelect label="Color Grade" value="None" />
-        <StubSlider label="Brightness" value="100%" />
-        <StubSlider label="Contrast" value="100%" />
-        <StubSlider label="Saturation" value="100%" />
-      </section>
+      <ClipColorSection clip={clip} onChange={onChange} />
       <section className="inspector-section">
         <h3 className="inspector-section__heading">Video</h3>
         <StubSelect label="Blend Mode" value="Normal" />

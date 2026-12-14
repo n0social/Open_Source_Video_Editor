@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { clipColorCssFilter } from "../../lib/clipColorPreview";
 import { mediaSrc } from "../../lib/tauri";
 import type { TimelineClip } from "../../types";
 import { TransportBar, type TransportBarProps } from "./TransportBar";
@@ -129,6 +130,7 @@ export function ProgramMonitor({
   }, [isPlaying, context]);
 
   const transportDisabled = !context || duration <= 0;
+  const colorFilter = context ? clipColorCssFilter(context.clip.color) : undefined;
 
   return (
     <section
@@ -141,7 +143,12 @@ export function ProgramMonitor({
       </header>
       <div className="program-monitor__stage monitor-panel__stage">
         {context ? (
-          <video ref={videoRef} className="program-monitor__video" playsInline />
+          <video
+            ref={videoRef}
+            className="program-monitor__video"
+            playsInline
+            style={colorFilter ? { filter: colorFilter } : undefined}
+          />
         ) : (
           <div className="program-monitor__empty">
             <div className="program-monitor__empty-frame" aria-hidden />

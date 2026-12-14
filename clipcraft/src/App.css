@@ -577,6 +577,34 @@ body {
   color: var(--cc-text-disabled);
 }
 
+.inspector-section__heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.inspector-section__heading-row .inspector-section__heading {
+  margin: 0;
+}
+
+.inspector-section__reset {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.65rem;
+  line-height: 1.2;
+}
+
+.inspector-section__hint {
+  margin: 0 0 0.35rem;
+}
+
+.btn--ghost {
+  background: transparent;
+  border: 1px solid var(--cc-border-subtle);
+  color: var(--cc-text-muted);
+}
+
 .inspector-section__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

@@ -38,9 +38,89 @@ impl Default for ExportClip {
   }
 }
 
-/// Schema v1: accept clip video fields; FFmpeg filters ship in B-1.13-06/07.
-fn segment_video_filter_chain(_clip: &ExportClip, _quality: &ExportQuality) -> Option<String> {
-  None
+const COLOR_NEUTRAL_CONTRAST: f64 = 100.0;
+const COLOR_NEUTRAL_SATURATION: f64 = 100.0;
+
+fn filter_float(v: f64) -> String {
+  let s = format!("{v:.4}");
+  s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+fn clip_color_is_neutral(color: &ClipColor) -> bool {
+  color.exposure.abs() < 1e-6
+    && (color.contrast - COLOR_NEUTRAL_CONTRAST).abs() < 1e-6
+    && (color.saturation - COLOR_NEUTRAL_SATURATION).abs() < 1e-6
+    && color.temperature.abs() < 1e-6
+}
+
+fn clip_color_filter_fragment(color: &ClipColor) -> Option<String> {
+  if clip_color_is_neutral(color) {
+    return None;
+  }
+
+  let mut parts: Vec<String> = Vec::new();
+
+  if color.temperature.abs() >= 1e-6 {
+    let mix = (color.temperature / 100.0).clamp(-1.0, 1.0);
+    let shift = mix * 0.25;
+    parts.push(format!(
+      "colorbalance=rm={}:gm={}:bm={}:rh={}:gh={}:bh={}",
+      filter_float(shift),
+      filter_float(-shift * 0.15),
+      filter_float(-shift),
+      filter_float(shift * 0.6),
+      filter_float(-shift * 0.1),
+      filter_float(-shift * 0.6),
+    ));
+  }
+
+  let brightness = (color.exposure / 100.0) * 0.3;
+  let contrast = color.contrast / COLOR_NEUTRAL_CONTRAST;
+  let saturation = color.saturation / COLOR_NEUTRAL_SATURATION;
+  let needs_eq = brightness.abs() >= 1e-6
+    || (contrast - 1.0).abs() >= 1e-6
+    || (saturation - 1.0).abs() >= 1e-6;
+
+  if needs_eq {
+    parts.push(format!(
+      "eq=brightness={}:contrast={}:saturation={}",
+      filter_float(brightness),
+      filter_float(contrast),
+      filter_float(saturation),
+    ));
+  }
+
+  if parts.is_empty() {
+    None
+  } else {
+    Some(parts.join(","))
+  }
+}
+
+fn segment_video_filter_chain(clip: &ExportClip, _quality: &ExportQuality) -> Option<String> {
+  clip_color_filter_fragment(&clip.color)
+}
+
+fn quality_scale_filter(quality: &ExportQuality) -> Option<&'static str> {
+  match quality {
+    ExportQuality::Compact => Some("scale='min(1280,iw)':-2"),
+    _ => None,
+  }
+}
+
+fn segment_export_video_filter(clip: &ExportClip, quality: &ExportQuality) -> Option<String> {
+  let mut chain: Vec<String> = Vec::new();
+  if let Some(color) = segment_video_filter_chain(clip, quality) {
+    chain.push(color);
+  }
+  if let Some(scale) = quality_scale_filter(quality) {
+    chain.push(scale.to_string());
+  }
+  if chain.is_empty() {
+    None
+  } else {
+    Some(chain.join(","))
+  }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -291,8 +371,6 @@ fn quality_args(quality: &ExportQuality) -> Vec<String> {
       "28".into(),
       "-preset".into(),
       "veryfast".into(),
-      "-vf".into(),
-      "scale='min(1280,iw)':-2".into(),
     ],
   }
 }
@@ -324,7 +402,7 @@ fn export_segment(
   let trim_out = clip.trim_out_secs;
   let source = clip.source_path.as_str();
   let duration = (trim_out - trim_in).max(0.05);
-  let _vf = segment_video_filter_chain(clip, quality);
+  let video_filter = segment_export_video_filter(clip, quality);
   let dest_s = dest.to_string_lossy().into_owned();
   let mut tail = quality_args(quality);
   tail.extend([
@@ -338,7 +416,7 @@ fn export_segment(
   ]);
 
   let mut args = if probe.has_video {
-    vec![
+    let mut args = vec![
       "-y".into(),
       "-ss".into(),
       format!("{trim_in:.3}"),
@@ -350,7 +428,12 @@ fn export_segment(
       "libx264".into(),
       "-pix_fmt".into(),
       "yuv420p".into(),
-    ]
+    ];
+    if let Some(vf) = &video_filter {
+      args.push("-vf".into());
+      args.push(vf.clone());
+    }
+    args
   } else {
     // Audio-only: synthetic black video + trimmed audio (see policy above).
     vec![
@@ -695,4 +778,41 @@ mod tests {
       "Clip 3 (My Song.mp3)"
     );
   }
+  #[test]
+  fn segment_video_filter_chain_neutral_is_none() {
+    let clip = ExportClip::default();
+    assert!(segment_video_filter_chain(&clip, &ExportQuality::Balanced).is_none());
+  }
+
+  #[test]
+  fn segment_video_filter_chain_includes_eq_and_colorbalance() {
+    let clip = ExportClip {
+      color: ClipColor {
+        exposure: 10.0,
+        contrast: 120.0,
+        saturation: 90.0,
+        temperature: 50.0,
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    let vf = segment_video_filter_chain(&clip, &ExportQuality::Balanced).expect("filter chain");
+    assert!(vf.contains("eq="), "{vf}");
+    assert!(vf.contains("colorbalance="), "{vf}");
+  }
+
+  #[test]
+  fn segment_export_video_filter_compact_appends_scale() {
+    let clip = ExportClip {
+      color: ClipColor {
+        exposure: 5.0,
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    let vf = segment_export_video_filter(&clip, &ExportQuality::Compact).expect("vf");
+    assert!(vf.contains("eq="), "{vf}");
+    assert!(vf.contains("scale="), "{vf}");
+  }
+
 }

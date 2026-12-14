@@ -51,7 +51,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [ ] **V1.11** Slip — **Agent-Trim-Suite**
 - [ ] **V1.12** Slide — **Agent-Trim-Suite**
 - [ ] **V1.13** Sequence settings + inspector transform/video — **Group-Inspector-E**
-- [ ] **B-1.13-07** Color (Edit tab only) — **Agent-Color** (after schema lead)
+- [x] **B-1.13-07** Color (Edit tab only) — **Agent-Color** (after schema lead)
 
 ### Wave 6 — Train F
 
