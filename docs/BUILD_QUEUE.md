@@ -157,7 +157,7 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.14 | B-1.14-01…04 | `cursor/v114-transitions-8a33` | done (branch pushed; no PR) |
+| V1.14 | B-1.14-01…04 | `cursor/v114-transitions-8a33` | done (**#52** → mvp `0e6955f`) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
