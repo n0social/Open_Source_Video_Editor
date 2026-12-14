@@ -372,4 +372,4 @@ V2.0 opens **optional** pro-adjacent features (LUTs, more transitions, multicam,
 
 ## Naming
 
-Reply with a product name to rename the app, folders, and spec filenames. “ClipCraft” remains a deprecated codename only.
+**RenderEdit Studio** is the product name; `clipcraft/` is the internal repo folder. “ClipCraft” is a deprecated codename only.
