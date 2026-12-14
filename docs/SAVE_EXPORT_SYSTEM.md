@@ -138,10 +138,11 @@ Implementation map:
 ### Wave 2 limits (documented)
 
 - One recovery snapshot per install (overwritten on each autosave while dirty).
-- Autosave interval: 2 minutes; only while the editor is open and `projectDirty`.
+- Autosave interval: 2 minutes; only while the editor is open and `projectDirty`; **skipped while export encode is in progress**.
+- If the app exits before export finishes, `prefs.json` keeps `exportInProgress` until the next welcome; recovery dialog notes that the last export may be incomplete.
 - Recovery is cleared on successful **Save project**; discard clears the snapshot.
 - Relink updates bin `path` + probe metadata; skipped items stay offline until relinked.
 
 ---
 
-*Last updated: 2026-12-14 — Wave 2 (`cursor/save-export-wave2-8a33`).*
+*Last updated: 2026-12-14 — Wave 3 recovery vs export (`cursor/wave3-recovery-export-8a33`).*

@@ -64,9 +64,15 @@ export function RecoveryRestoreDialog({
           )}
           .
         </p>
+        {offer.endedDuringExport ? (
+          <p className="muted small">
+            The last session ended while a video export was still running. Any partial file on disk may be unusable —
+            check your export folder before re-exporting after you restore.
+          </p>
+        ) : null}
         <p className="muted small">
-          Recovery keeps one rolling autosave in app data every few minutes while you edit. It does not replace Save
-          project — save to a <code>.prj</code> file when you are ready.
+          Recovery keeps one rolling autosave in app data every few minutes while you edit (paused during export). It
+          does not replace Save project — save to a <code>.prj</code> file when you are ready.
         </p>
         <div className="modal-card__actions">
           <button type="button" className="btn" onClick={onDismiss} disabled={restoring}>

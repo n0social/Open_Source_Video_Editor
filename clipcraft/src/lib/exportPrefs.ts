@@ -4,6 +4,8 @@ const PREFS_FILE = "prefs.json";
 
 type ExportPrefs = {
   lastExportPath?: string;
+  /** True while an export encode is running; left set if the app exits before `markExportSessionEnded`. */
+  exportInProgress?: boolean;
 };
 
 function parentDir(filePath: string): string | null {
@@ -28,4 +30,25 @@ export async function defaultExportSavePath(): Promise<string> {
 export async function rememberLastExportPath(outputPath: string): Promise<void> {
   const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
   await writeAppDataJson(PREFS_FILE, { ...prefs, lastExportPath: outputPath });
+}
+
+
+export async function markExportSessionStarted(): Promise<void> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  await writeAppDataJson(PREFS_FILE, { ...prefs, exportInProgress: true });
+}
+
+export async function markExportSessionEnded(): Promise<void> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  const { exportInProgress: _drop, ...rest } = prefs;
+  await writeAppDataJson(PREFS_FILE, rest);
+}
+
+/** Clears a stuck export flag and reports whether the previous session likely ended mid-encode. */
+export async function consumeExportInterruptedFlag(): Promise<boolean> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  if (!prefs.exportInProgress) return false;
+  const { exportInProgress: _drop, ...rest } = prefs;
+  await writeAppDataJson(PREFS_FILE, rest);
+  return true;
 }
