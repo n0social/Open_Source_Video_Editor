@@ -1,17 +1,6 @@
 /**
- * Welcome title typeface — Sky requested “Envato” (Envato Elements display license).
- * Drop your licensed WOFF2 at `clipcraft/public/fonts/envato-title.woff2` to enable.
- * Until then, Cormorant Garamond at 700 approximates a bolder display serif from CDN.
- * TODO: replace with licensed Envato file when Sky supplies `envato-title.woff2`.
+ * Welcome title — clean NLE-style sans (DaVinci Resolve–like: neutral, professional).
+ * Loaded for `.welcome-screen__title` only (see App.css).
+ * TODO: optional custom brand WOFF2 at `clipcraft/public/fonts/welcome-title.woff2`.
  */
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap");
-
-@font-face {
-  font-family: "Envato";
-  src:
-    url("/fonts/envato-title.woff2") format("woff2"),
-    local("Envato");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@600;700&display=swap");

@@ -40,11 +40,11 @@ body {
 
 .welcome-screen__title {
   margin: 0 0 0.5rem;
-  font-family: "Envato", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", serif;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 1.85rem;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   text-align: center;
   color: var(--cc-border-strong);
 }
