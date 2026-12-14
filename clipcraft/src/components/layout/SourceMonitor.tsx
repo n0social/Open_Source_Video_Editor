@@ -9,6 +9,7 @@ export type SourceMonitorProps = {
   playhead: number;
   duration: number;
   isPlaying: boolean;
+  playbackRate?: number;
   marks: SourceIoMarks;
   isActive: boolean;
   onActivate?: () => void;
@@ -23,6 +24,7 @@ export function SourceMonitor({
   playhead,
   duration,
   isPlaying,
+  playbackRate = 1,
   marks,
   isActive,
   onActivate,
@@ -67,12 +69,14 @@ export function SourceMonitor({
     if (Math.abs(video.currentTime - playhead) > 0.15) {
       video.currentTime = playhead;
     }
-    if (isPlaying) {
+    video.playbackRate = Math.max(0.1, Math.abs(playbackRate));
+
+    if (isPlaying && playbackRate > 0) {
       void video.play().catch(() => undefined);
     } else {
       video.pause();
     }
-  }, [asset, isPlaying, playhead]);
+  }, [asset, isPlaying, playbackRate, playhead]);
 
   useEffect(() => {
     const video = videoRef.current;

@@ -163,11 +163,11 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.3 — Keyboard & transport (Premiere/Resolve parity)
 
-- [ ] **JKL shuttle** (J reverse, K pause, L forward; multi-tap speed steps)
-- [ ] Frame step **← / →** (Shift = 5 frames)
-- [ ] Go to sequence start / end (`Home` / `End`)
-- [ ] Shortcut cheat sheet in app (`?`)
-- [ ] Import `Ctrl/Cmd+I`, Export `Ctrl/Cmd+M` (Premiere muscle memory)
+- [x] **JKL shuttle** (J reverse, K pause, L forward; multi-tap speed steps)
+- [x] Frame step **← / →** (Shift = 5 frames)
+- [x] Go to sequence start / end (`Home` / `End`)
+- [x] Shortcut cheat sheet in app (`?`)
+- [x] Import `Ctrl/Cmd+I`, Export `Ctrl/Cmd+M` (Premiere muscle memory)
 
 ---
 

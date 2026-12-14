@@ -1093,6 +1093,65 @@ body {
   margin-top: 0.15rem;
 }
 
+.shortcut-overlay {
+  width: min(100%, 34rem);
+  max-height: min(85vh, 36rem);
+  display: flex;
+  flex-direction: column;
+}
+
+.shortcut-overlay__intro {
+  margin: 0 0 0.75rem;
+}
+
+.shortcut-overlay__scroll {
+  overflow: auto;
+  flex: 1;
+  padding-right: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.shortcut-overlay__section {
+  margin-bottom: 0.85rem;
+}
+
+.shortcut-overlay__category {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.shortcut-overlay__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shortcut-overlay__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.28rem 0;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--cc-border-subtle, rgba(255, 255, 255, 0.06));
+}
+
+.shortcut-overlay__label {
+  flex: 1;
+}
+
+.shortcut-overlay__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: flex-end;
+}
+
+.shortcut-overlay__keys kbd,
 .modal-shortcuts-hint kbd {
   font-size: 0.75rem;
   padding: 0.1rem 0.3rem;
