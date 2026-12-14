@@ -61,8 +61,8 @@ export function InspectorEffectsStack({ clip, disabled = false, onChange }: Prop
         Effects stack
       </h3>
       <p className="muted small">
-        {enabledEffectCount(effects)} active · order is top-to-bottom in the list (export runs after
-        transform &amp; color)
+        {enabledEffectCount(effects)} active on this clip · order is top-to-bottom (export runs after
+        transform &amp; color, before any cut cross dissolve)
       </p>
 
       {effects.length === 0 ? (

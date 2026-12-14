@@ -21,7 +21,8 @@ export function InspectorEffectsTab({
       <Panel>
         <p className="inspector-stub-empty__title">No timeline clip selected</p>
         <p className="muted small">
-          Select a clip on the timeline (program focus) to adjust speed and duration.
+          Select a timeline clip (program focus) to edit speed and per-clip filters. Cut crossfades
+          live on the <strong>Transitions</strong> tab, not here.
         </p>
       </Panel>
     );
@@ -42,6 +43,10 @@ export function InspectorEffectsTab({
     <Panel>
       <p className="inspector-chrome__meta">
         <strong>{clip.label}</strong>
+      </p>
+      <p className="muted small inspector-chrome__hint">
+        Effects apply to this clip only, for its full timeline duration (including overlap when a
+        cross dissolve is on its head or tail).
       </p>
       <ClipSpeedSection
         clip={clip}

@@ -1041,7 +1041,7 @@ export function TimelineChrome({
                         ev.stopPropagation();
                         onSelectTransition?.(transition.id);
                       }}
-                      title={`Cross dissolve ${durationSecs.toFixed(2)}s`}
+                      title={`Cross dissolve at cut (${durationSecs.toFixed(2)}s overlap)`}
                     >
                       Fade
                     </button>

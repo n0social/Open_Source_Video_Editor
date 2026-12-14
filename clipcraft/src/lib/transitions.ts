@@ -1,3 +1,7 @@
+/**
+ * V1 cut transitions: sequence-level records between adjacent clips (not per-clip effects).
+ * Timeline layout overlaps clip blocks by transition duration; export xfade uses the same overlap.
+ */
 import { timelineDurationForClip } from "./clipSpeed";
 import { isTimelineClip, trackItemDuration } from "./timelineTrack";
 import type { TimelineClip, TimelineTrackItem, TimelineTransition } from "../types";
