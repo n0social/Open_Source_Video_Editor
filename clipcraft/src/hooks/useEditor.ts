@@ -8,16 +8,25 @@ import {
   undoHistory,
   type CommandHistory,
 } from "../lib/commandStack";
-import { canEditClip as computeCanEditClip } from "../lib/editGate";
+import { canEditClip as computeCanEditClip, canEditTimelineSelection } from "../lib/editGate";
+import { liftDeleteAt, rippleCloseAllGaps, rippleDeleteAt } from "../lib/timelineDelete";
+import { isTimelineClip, isTimelineGap, trackItemDuration } from "../lib/timelineTrack";
 import {
   insertClipAtPlayhead,
   overwriteClipAtPlayhead,
   timelineClipFromAsset,
 } from "../lib/sourceTimelineEdit";
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
-import { clipDuration, totalTimelineDuration } from "../lib/time";
+import { clipAtTimelineTime, clipDuration, totalTimelineDuration } from "../lib/time";
 import { clampClipTrim } from "../lib/trim";
-import type { ActiveMonitor, MediaAsset, SourceIoMarks, TimelineClip } from "../types";
+import type {
+  ActiveMonitor,
+  DeleteMode,
+  MediaAsset,
+  SourceIoMarks,
+  TimelineClip,
+  TimelineTrackItem,
+} from "../types";
 
 export type TimelineTool = "select" | "razor" | "hand";
 
@@ -27,7 +36,7 @@ export type { ActiveMonitor };
 
 type State = {
   assets: MediaAsset[];
-  clips: TimelineClip[];
+  clips: TimelineTrackItem[];
   selectedClipId: string | null;
   sourceAssetId: string | null;
   activeMonitor: ActiveMonitor;
@@ -52,7 +61,8 @@ type Action =
   | { type: "SET_PLAYING"; playing: boolean; rate?: number }
   | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip>; skipHistory?: boolean }
   | { type: "CAPTURE_UNDO_CHECKPOINT" }
-  | { type: "DELETE_CLIP"; id: string }
+  | { type: "DELETE_CLIP"; id: string; mode: DeleteMode }
+  | { type: "CLOSE_ALL_GAPS" }
   | { type: "MOVE_CLIP"; id: string; direction: -1 | 1 }
   | { type: "SPLIT_AT_PLAYHEAD" }
   | { type: "SPLIT_AT_TIME"; time: number }
@@ -65,12 +75,12 @@ type Action =
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
   | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
   | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
-  | { type: "REPLACE_PROJECT"; assets: MediaAsset[]; clips: TimelineClip[] }
+  | { type: "REPLACE_PROJECT"; assets: MediaAsset[]; clips: TimelineTrackItem[] }
   | { type: "SET_TIMELINE_ZOOM"; percent: number }
   | { type: "SET_SNAP_ENABLED"; enabled: boolean }
   | { type: "TOGGLE_SNAP" }
   | { type: "SET_TIMELINE_TOOL"; tool: TimelineTool }
-  | { type: "RESTORE_UNDO_SNAPSHOT"; clips: TimelineClip[]; selectedClipId: string | null };
+  | { type: "RESTORE_UNDO_SNAPSHOT"; clips: TimelineTrackItem[]; selectedClipId: string | null };
 
 function newId(): string {
   return crypto.randomUUID();
@@ -132,21 +142,13 @@ function placeClipOnTimeline(
 
 function splitAtTimelineTime(state: State, time: number): State {
   if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
-  const { clips } = state;
-  let offset = 0;
-  for (const clip of clips) {
-    const len = clipDuration(clip);
-    if (time > offset && time < offset + len) {
-      const local = time - offset;
-      const splitPoint = clip.trimIn + local;
-      const first: TimelineClip = { ...clip, id: newId(), trimOut: splitPoint };
-      const second: TimelineClip = { ...clip, id: newId(), trimIn: splitPoint };
-      const rebuilt = clips.flatMap((c) => (c.id === clip.id ? [first, second] : [c]));
-      return focusProgram({ ...state, clips: rebuilt, selectedClipId: second.id, playhead: time });
-    }
-    offset += len;
-  }
-  return state;
+  const hit = clipAtTimelineTime(state.clips, time);
+  if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
+  const splitPoint = hit.clip.trimIn + hit.localTime;
+  const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
+  const second: TimelineClip = { ...hit.clip, id: newId(), trimIn: splitPoint };
+  const rebuilt = state.clips.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
+  return focusProgram({ ...state, clips: rebuilt, selectedClipId: second.id, playhead: time });
 }
 
 function reducer(state: State, action: Action): State {
@@ -213,31 +215,59 @@ function reducer(state: State, action: Action): State {
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
       const clips = state.clips.map((c) => {
-        if (c.id !== action.id) return c;
+        if (c.id !== action.id || !isTimelineClip(c)) return c;
         const asset = state.assets.find((a) => a.id === c.assetId);
         return clampClipTrim(c, action.patch, asset?.duration);
       });
       return { ...state, clips, playhead: Math.min(state.playhead, totalTimelineDuration(clips)) };
     }
     case "DELETE_CLIP": {
-      if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
-      const clips = state.clips.filter((c) => c.id !== action.id);
+      if (!canEditTimelineSelection(state.activeMonitor, state.selectedClipId)) return state;
+      if (state.selectedClipId !== action.id) return state;
+      const target = state.clips.find((c) => c.id === action.id);
+      let clips = state.clips;
+      if (target && isTimelineGap(target)) {
+        clips = rippleCloseAllGaps(state.clips);
+      } else if (action.mode === "lift") {
+        clips = liftDeleteAt(state.clips, action.id, newId);
+      } else {
+        clips = rippleDeleteAt(state.clips, action.id);
+      }
       return {
         ...state,
         clips,
-        selectedClipId: state.selectedClipId === action.id ? null : state.selectedClipId,
+        selectedClipId: null,
+        playhead: Math.min(state.playhead, totalTimelineDuration(clips)),
+      };
+    }
+    case "CLOSE_ALL_GAPS": {
+      if (!canEditTimelineSelection(state.activeMonitor, state.selectedClipId)) return state;
+      const selected = state.clips.find((c) => c.id === state.selectedClipId);
+      if (!selected || !isTimelineGap(selected)) return state;
+      const clips = rippleCloseAllGaps(state.clips);
+      return {
+        ...state,
+        clips,
+        selectedClipId: null,
         playhead: Math.min(state.playhead, totalTimelineDuration(clips)),
       };
     }
     case "MOVE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      const clipIndices = state.clips
+        .map((item, index) => (isTimelineClip(item) ? index : -1))
+        .filter((i) => i >= 0);
       const idx = state.clips.findIndex((c) => c.id === action.id);
-      if (idx < 0) return state;
-      const next = idx + action.direction;
-      if (next < 0 || next >= state.clips.length) return state;
+      if (idx < 0 || !isTimelineClip(state.clips[idx])) return state;
+      const posInClips = clipIndices.indexOf(idx);
+      if (posInClips < 0) return state;
+      const nextPos = posInClips + action.direction;
+      if (nextPos < 0 || nextPos >= clipIndices.length) return state;
+      const swapWith = clipIndices[nextPos];
       const clips = [...state.clips];
-      const [item] = clips.splice(idx, 1);
-      clips.splice(next, 0, item);
+      const tmp = clips[idx];
+      clips[idx] = clips[swapWith];
+      clips[swapWith] = tmp;
       return { ...state, clips };
     }
     case "SPLIT_AT_PLAYHEAD":
@@ -414,22 +444,30 @@ export function useEditor() {
     durationRef.current = duration;
   }, [state.clips, duration]);
 
-  const selectedClip = useMemo(
-    () => state.clips.find((c) => c.id === state.selectedClipId) ?? null,
-    [state.clips, state.selectedClipId],
+  const selectedClip = useMemo(() => {
+    const item = state.clips.find((c) => c.id === state.selectedClipId);
+    return item && isTimelineClip(item) ? item : null;
+  }, [state.clips, state.selectedClipId]);
+  const selectedGap = useMemo(() => {
+    const item = state.clips.find((c) => c.id === state.selectedClipId);
+    return item && isTimelineGap(item) ? item : null;
+  }, [state.clips, state.selectedClipId]);
+  const canEditClip = computeCanEditClip(state.activeMonitor, selectedClip?.id ?? null);
+  const canEditTimelineSelectionFlag = canEditTimelineSelection(
+    state.activeMonitor,
+    state.selectedClipId,
   );
-  const canEditClip = computeCanEditClip(state.activeMonitor, state.selectedClipId);
 
   const playheadContext = useMemo(() => {
     let offset = 0;
-    for (const clip of state.clips) {
-      const len = clipDuration(clip);
-      if (state.playhead >= offset && state.playhead <= offset + len + 1e-6) {
+    for (const item of state.clips) {
+      const len = trackItemDuration(item);
+      if (isTimelineClip(item) && state.playhead >= offset && state.playhead <= offset + len + 1e-6) {
         return {
-          clip,
+          clip: item,
           timelineOffset: offset,
           localTime: state.playhead - offset,
-          sourceTime: clip.trimIn + (state.playhead - offset),
+          sourceTime: item.trimIn + (state.playhead - offset),
         };
       }
       offset += len;
@@ -502,7 +540,7 @@ export function useEditor() {
     }
     let offset = 0;
     for (const clip of clips) {
-      const len = clipDuration(clip);
+      const len = trackItemDuration(clip);
       const clipEnd = offset + len;
       if (
         programRateRef.current > 0 &&
@@ -655,7 +693,9 @@ export function useEditor() {
     sourceAsset,
     sourceDuration,
     selectedClip,
+    selectedGap,
     canEditClip,
+    canEditTimelineSelection: canEditTimelineSelectionFlag,
     playheadContext,
     setPlaying,
     setSourcePlaying,

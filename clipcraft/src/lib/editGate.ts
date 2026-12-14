@@ -7,3 +7,11 @@ export function canEditClip(
 ): boolean {
   return activeMonitor === "program" && selectedClipId != null;
 }
+
+/** Delete / gap-close require program monitor and a selected timeline item. */
+export function canEditTimelineSelection(
+  activeMonitor: ActiveMonitor,
+  selectedItemId: string | null,
+): boolean {
+  return activeMonitor === "program" && selectedItemId != null;
+}

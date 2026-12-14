@@ -119,7 +119,7 @@ Future: multi-track placement polish.
 | `previewAsset?` | `MediaAsset \| null` | Source-only hint when edit gate blocks trim |
 | `canEditClip?` | `boolean` | Program focus + timeline selection (`editGate`) |
 | `onChange` | `(patch: Partial<TimelineClip>) => void` | Trim updates |
-| `onDelete` | `() => void` | Remove clip |
+| `onDelete` | `() => void` | Remove clip (lift or ripple per default) |
 | `onMove` | `(dir: -1 \| 1) => void` | Reorder |
 | `onSplit` | `() => void` | Split at playhead |
 | `canSplit` | `boolean` | Enable split |

@@ -1,6 +1,7 @@
 import { withClipVideoDefaults } from "../clip-schema";
+import { isTimelineClip, trackItemDuration } from "./timelineTrack";
 import { canSplitAtTime, clipAtTimelineTime, clipDuration } from "./time";
-import type { MediaAsset, SourceIoMarks, TimelineClip } from "../types";
+import type { MediaAsset, SourceIoMarks, TimelineClip, TimelineTrackItem } from "../types";
 
 const EPS = 1e-5;
 
@@ -42,31 +43,31 @@ function splitClipAtLocalTime(clip: TimelineClip, localTime: number, newId: () =
   };
 }
 
-function splitClipsAtTime(clips: TimelineClip[], time: number, newId: () => string): TimelineClip[] {
-  if (!canSplitAtTime(clips, time)) return clips;
-  const hit = clipAtTimelineTime(clips, time);
-  if (!hit || hit.localTime <= EPS || hit.localTime >= clipDuration(hit.clip) - EPS) return clips;
+function splitClipsAtTime(items: TimelineTrackItem[], time: number, newId: () => string): TimelineTrackItem[] {
+  if (!canSplitAtTime(items, time)) return items;
+  const hit = clipAtTimelineTime(items, time);
+  if (!hit || hit.localTime <= EPS || hit.localTime >= clipDuration(hit.clip) - EPS) return items;
   const { first, second } = splitClipAtLocalTime(hit.clip, hit.localTime, newId);
-  return clips.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
+  return items.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
 }
 
-function insertIndexAtTime(clips: TimelineClip[], time: number): number {
+function insertIndexAtTime(items: TimelineTrackItem[], time: number): number {
   let offset = 0;
-  for (let i = 0; i < clips.length; i++) {
-    const len = clipDuration(clips[i]);
+  for (let i = 0; i < items.length; i++) {
+    const len = trackItemDuration(items[i]);
     if (time < offset + len - EPS) return i + 1;
     if (Math.abs(time - (offset + len)) <= EPS) return i + 1;
     offset += len;
   }
-  return clips.length;
+  return items.length;
 }
 
 export function insertClipAtPlayhead(
-  clips: TimelineClip[],
+  clips: TimelineTrackItem[],
   playhead: number,
   newClip: TimelineClip,
   newId: () => string,
-): TimelineClip[] {
+): TimelineTrackItem[] {
   if (clipDuration(newClip) <= 0) return clips;
   const time = Math.max(0, playhead);
   const working = splitClipsAtTime(clips, time, newId);
@@ -76,34 +77,38 @@ export function insertClipAtPlayhead(
   return next;
 }
 
-function clipTimelineSpan(clips: TimelineClip[]) {
+function itemTimelineSpan(items: TimelineTrackItem[]) {
   let offset = 0;
-  return clips.map((clip) => {
-    const len = clipDuration(clip);
+  return items.map((item) => {
+    const len = trackItemDuration(item);
     const start = offset;
     offset += len;
-    return { clip, start, end: offset };
+    return { item, start, end: offset };
   });
 }
 
 export function overwriteClipAtPlayhead(
-  clips: TimelineClip[],
+  clips: TimelineTrackItem[],
   playhead: number,
   newClip: TimelineClip,
   newId: () => string,
-): TimelineClip[] {
+): TimelineTrackItem[] {
   const replaceDur = clipDuration(newClip);
   if (replaceDur <= 0) return clips;
   const startT = Math.max(0, playhead);
   const endT = startT + replaceDur;
   let working = splitClipsAtTime(clips, startT, newId);
   if (endT > startT + EPS) working = splitClipsAtTime(working, endT, newId);
-  const kept: TimelineClip[] = [];
-  for (const { clip, start, end } of clipTimelineSpan(working)) {
+  const kept: TimelineTrackItem[] = [];
+  for (const { item, start, end } of itemTimelineSpan(working)) {
     if (end <= startT + EPS || start >= endT - EPS) {
-      kept.push(clip);
+      kept.push(item);
       continue;
     }
+    if (!isTimelineClip(item)) {
+      continue;
+    }
+    const clip = item;
     if (start < startT - EPS && end > endT + EPS) {
       const { first, second } = splitClipAtLocalTime(clip, startT - start, newId);
       kept.push(first, { ...second, id: newId(), trimIn: clip.trimIn + (endT - start) });

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
-import { clipDuration } from "../../lib/time";
-import type { MediaAsset, TimelineClip } from "../../types";
+import { isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
+import type { DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 
 type ToolButton = { id: TimelineTool | "crop" | "ripple" | "text" | "link"; label: string; icon: string };
@@ -21,7 +21,7 @@ const TOOL_BUTTONS: ToolButton[] = [
 const TRACK_ROW_H = 48;
 
 export type TimelineChromeProps = {
-  clips: TimelineClip[];
+  clips: TimelineTrackItem[];
   assets: MediaAsset[];
   selectedId: string | null;
   playhead: number;
@@ -44,6 +44,8 @@ export type TimelineChromeProps = {
   onBeginTrimGesture?: () => void;
   onTrimClip?: (id: string, patch: Partial<TimelineClip>, skipHistory?: boolean) => void;
   clipThumbnails?: Record<string, string | null>;
+  defaultDeleteMode?: DeleteMode;
+  onDefaultDeleteModeChange?: (mode: DeleteMode) => void;
 };
 
 export function TimelineChrome({
@@ -70,6 +72,8 @@ export function TimelineChrome({
   onBeginTrimGesture,
   onTrimClip,
   clipThumbnails,
+  defaultDeleteMode = "lift",
+  onDefaultDeleteModeChange,
 }: TimelineChromeProps) {
   const pxPerSec = pxPerSecFromZoomPercent(zoomPercent);
   const width = Math.max(duration * pxPerSec, 480);
@@ -166,13 +170,13 @@ export function TimelineChrome({
   };
 
   let offset = 0;
-  const blocks = clips.map((clip) => {
-    const len = clipDuration(clip);
+  const blocks = clips.map((item) => {
+    const len = trackItemDuration(item);
     const left = offset * pxPerSec;
-    const w = Math.max(len * pxPerSec, 24);
+    const w = Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24);
     const timelineOffset = offset;
     offset += len;
-    return { clip, left, w, timelineOffset, len };
+    return { item, left, w, timelineOffset, len };
   });
 
   return (
@@ -270,11 +274,33 @@ export function TimelineChrome({
                 onDropBinAsset(assetId, t);
               }}
             >
-              {blocks.map(({ clip, left, w, timelineOffset, len }) => {
+              {blocks.map(({ item, left, w, timelineOffset, len }) => {
+                const selected = selectedId === item.id;
+                if (isTimelineGap(item)) {
+                  return (
+                    <div
+                      key={item.id}
+                      className={`gap-block-wrap ${selected ? "gap-block-wrap--selected" : ""}`}
+                      style={{ left, width: w, top: 6 }}
+                    >
+                      <button
+                        type="button"
+                        className={`gap-block ${selected ? "selected" : ""}`}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onSelect(item.id);
+                        }}
+                        title={`Gap ${item.duration.toFixed(2)}s`}
+                      >
+                        <span className="gap-block__label">Gap</span>
+                      </button>
+                    </div>
+                  );
+                }
+                const clip = item;
                 const thumbKey = clip.assetId;
                 const thumbSrc = clipThumbnails?.[thumbKey] ?? null;
                 const asset = assetById(clip.assetId);
-                const selected = selectedId === clip.id;
                 return (
                   <div
                     key={clip.id}
@@ -385,6 +411,20 @@ export function TimelineChrome({
           />
           <span className="timeline-footer-control__value">{zoomPercent}%</span>
         </label>
+        {onDefaultDeleteModeChange && (
+          <label className="timeline-footer-control">
+            <span>Delete</span>
+            <select
+              className="timeline-footer-select"
+              value={defaultDeleteMode}
+              onChange={(e) => onDefaultDeleteModeChange(e.target.value as DeleteMode)}
+              aria-label="Default delete mode"
+            >
+              <option value="lift">Lift (leave gap)</option>
+              <option value="ripple">Ripple (close gap)</option>
+            </select>
+          </label>
+        )}
         <label className="timeline-footer-control timeline-footer-control--toggle">
           <span>Snapping</span>
           <input

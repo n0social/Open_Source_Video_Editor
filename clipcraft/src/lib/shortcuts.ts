@@ -1,4 +1,5 @@
 import { shouldBlockGlobalShortcuts } from "./keyboard";
+import type { DeleteMode } from "../types";
 
 /** J/L multi-tap speed steps (Premiere-style shuttle). */
 export const SHUTTLE_SPEED_STEPS = [1, 2, 4, 8] as const;
@@ -41,6 +42,20 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
   { id: "slice", category: "Editing", label: "Slice at playhead", keysWin: ["C"] },
   { id: "toggle-snap", category: "Editing", label: "Toggle timeline snap", keysWin: ["S"] },
   { id: "hand-tool", category: "Editing", label: "Hand tool (pan)", keysWin: ["H"] },
+  {
+    id: "lift-delete",
+    category: "Editing",
+    label: "Lift delete (default)",
+    keysWin: ["Delete"],
+    keysMac: ["⌫"],
+  },
+  {
+    id: "ripple-delete",
+    category: "Editing",
+    label: "Ripple delete",
+    keysWin: ["Shift", "Delete"],
+    keysMac: ["Shift", "⌫"],
+  },
   { id: "undo", category: "Editing", label: "Undo", keysWin: [mod, "Z"], keysMac: ["⌘", "Z"] },
   {
     id: "redo",
@@ -134,6 +149,9 @@ export type EditorShortcutActions = {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  deleteSelection: (mode: DeleteMode) => void;
+  canDeleteSelection: boolean;
+  defaultDeleteMode: DeleteMode;
   setSourceMarkIn: () => void;
   setSourceMarkOut: () => void;
   insertSource: () => void;
@@ -218,6 +236,16 @@ export function handleEditorShortcutKey(
     e.preventDefault();
     actions.setTimelineTool("hand");
     return true;
+  }
+
+  if (!isMod(e) && !e.altKey && (key === "Delete" || key === "Backspace")) {
+    if (actions.canDeleteSelection) {
+      e.preventDefault();
+      const mode: DeleteMode = e.shiftKey ? "ripple" : actions.defaultDeleteMode;
+      actions.deleteSelection(mode);
+      return true;
+    }
+    return false;
   }
 
   if (!isMod(e) && !e.altKey && lower === "c") {

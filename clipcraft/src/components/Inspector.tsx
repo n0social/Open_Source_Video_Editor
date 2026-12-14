@@ -7,6 +7,7 @@ type Props = {
   sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
+  deleteButtonLabel?: string;
   onMove: (dir: -1 | 1) => void;
   onSplit: () => void;
   canSplit: boolean;
@@ -18,6 +19,7 @@ export function Inspector({
   sourceDurationSecs,
   onChange,
   onDelete,
+  deleteButtonLabel = "Remove clip",
   onMove,
   onSplit,
   canSplit,
@@ -87,7 +89,7 @@ export function Inspector({
           Split at playhead
         </button>
         <button type="button" className="btn danger" onClick={onDelete}>
-          Remove clip
+          {deleteButtonLabel}
         </button>
       </div>
       <p className="muted small">

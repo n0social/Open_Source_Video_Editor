@@ -3,12 +3,13 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { timelineClipToExportWire } from "../clip-schema";
+import { timelineClipsOnly } from "./timelineTrack";
+import type { TimelineTrackItem } from "../types";
 import type {
   ExportFinishedPayload,
   ExportProgress,
   ExportQuality,
   ExportStartedPayload,
-  TimelineClip,
 } from "../types";
 
 /** Required audio extensions for the import file picker (M-4). */
@@ -142,10 +143,11 @@ export async function writeTextFile(path: string, contents: string): Promise<voi
 
 
 export async function exportTimeline(
-  clips: TimelineClip[],
+  track: TimelineTrackItem[],
   outputPath: string,
   quality: ExportQuality,
 ): Promise<void> {
+  const clips = timelineClipsOnly(track);
   await invoke("export_project", {
     request: {
       clips: clips.map((c) => timelineClipToExportWire(c)),
