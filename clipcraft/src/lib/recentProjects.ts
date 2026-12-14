@@ -54,6 +54,6 @@ export async function recordRecentProject(path: string, title: string): Promise<
 
 export async function openRecentProjectFile(path: string) {
   const loaded = await openProjectFile(path);
-  await recordRecentProject(loaded.projectPath, loaded.title);
+  await recordRecentProject(path, loaded.title);
   return loaded;
 }

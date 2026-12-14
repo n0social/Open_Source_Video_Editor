@@ -1,7 +1,7 @@
 # Save / export system (RenderEdit Studio)
 
 Deep-dive for **Save project** (`.prj` persistence) vs **Export video** (FFmpeg MP4 deliverable).  
-**Wave 1** ships in `cursor/save-export-ux-8a33`; **Wave 2+** tracks relink, autosave, editable title in the roadmap.
+**Wave 1** merged to MVP; **Wave 2** (`cursor/save-export-wave2-8a33`) adds relink, autosave/recovery, and editable title.
 
 **Related:** [`OSEPROJ.md`](./OSEPROJ.md) · [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · [`debug/SAVE_EXPORT_FOLLOWUP.md`](./debug/SAVE_EXPORT_FOLLOWUP.md)
 
@@ -82,6 +82,8 @@ flowchart TD
 | Recent validation | `path_exists` |
 | Window close guard | `CloseRequested` → `app-close-requested` event; FE calls `destroy()` when allowed |
 | Reveal export | `@tauri-apps/plugin-opener` `revealItemInDir` |
+| Recovery autosave | `recovery-snapshot.json` via `read_app_data_file` / `write_app_data_file` |
+| Compare restore vs disk | `path_modified_time_ms` + `prefs.lastProjectSaveAt` |
 
 Implementation map:
 
@@ -98,9 +100,9 @@ Implementation map:
 3. ~~Save vs Export copy easy to confuse~~ — **Wave 1** (labels, tooltips, export modal, shortcuts legend)
 4. ~~No post-export reveal in folder~~ — **Wave 1**
 5. ~~Default title until Save As~~ — **Wave 1** (display + title from filename on first save)
-6. **Relink missing media on open** — Wave 2 (`RelinkMediaDialog`, update bin paths)
-7. **Autosave + crash recovery** — Wave 2 (`*.prj.autosave`, settings toggle; pairs B-1.2-05, B-1.20-06)
-8. **Editable project title in top bar** — Wave 2 (writes `meta.title` without rename-on-disk)
+6. ~~Relink missing media on open~~ — **Wave 2** (`RelinkMediaDialog`, `UPDATE_ASSET`, bin path refresh)
+7. ~~Autosave + crash recovery~~ — **Wave 2** (`recovery-snapshot.json` in app data; welcome restore dialog; pairs B-1.2-05)
+8. ~~Editable project title in top bar~~ — **Wave 2** (inline edit → `meta.title` / Save; does not rename `.prj` on disk)
 9. Export format matrix (ProRes, audio-only) — export train, out of SE scope
 10. Estimated export size/duration in modal — optional polish
 11. Save on main toolbar — intentionally menu/shortcut only
@@ -111,11 +113,9 @@ Implementation map:
 
 | PR | ID | Scope |
 |----|-----|--------|
-| **This PR** | SE-W1 | Unsaved dialog, close event, recent list, Save/Export clarity, reveal in folder, default title, last export folder |
-| Next | SE-W2 | Relink on open (B-1.2-04) |
-| Next | SE-W3 | Autosave + recovery stub (B-1.2-05) |
-| Next | SE-W4 | Editable title (B-1.2-07) |
-| Later | SE-W5 | Export empty-state hints, estimated duration |
+| Done | SE-W1 | Unsaved dialog, close event, recent list, Save/Export clarity, reveal in folder, default title, last export folder |
+| **This PR** | SE-W2 | Relink on open (B-1.2-04), autosave + recovery (B-1.2-05), editable title (B-1.2-07) |
+| Later | SE-W3 | Export empty-state hints, estimated duration |
 
 ---
 
@@ -126,6 +126,22 @@ Implementation map:
 - `lib/recentProjects.ts`, `lib/appStorage.ts`, `lib/exportPrefs.ts`, `lib/projectTitle.ts`
 - `src-tauri` — app data commands, `app-close-requested`
 
+## Wave 2 files touched
+
+- `RelinkMediaDialog.tsx`, `RecoveryRestoreDialog.tsx`
+- `lib/autosaveRecovery.ts`, `lib/mediaRelink.ts`, `lib/projectSavePrefs.ts`
+- `lib/project-io.ts` — missing bin detection on open
+- `TopBar.tsx` — inline `meta.title` edit
+- `App.tsx` — relink flow, autosave interval, recovery on welcome
+- `src-tauri` — `path_modified_time_ms`
+
+### Wave 2 limits (documented)
+
+- One recovery snapshot per install (overwritten on each autosave while dirty).
+- Autosave interval: 2 minutes; only while the editor is open and `projectDirty`.
+- Recovery is cleared on successful **Save project**; discard clears the snapshot.
+- Relink updates bin `path` + probe metadata; skipped items stay offline until relinked.
+
 ---
 
-*Last updated: 2026-12-14 — Wave 1 (`cursor/save-export-ux-8a33`).*
+*Last updated: 2026-12-14 — Wave 2 (`cursor/save-export-wave2-8a33`).*

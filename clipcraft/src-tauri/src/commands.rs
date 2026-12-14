@@ -177,6 +177,17 @@ pub fn path_exists(path: String) -> bool {
   std::path::Path::new(&path).is_file()
 }
 
+/// File mtime in milliseconds since UNIX epoch, or `None` if missing / unreadable.
+#[tauri::command]
+pub fn path_modified_time_ms(path: String) -> Option<u64> {
+  let meta = std::fs::metadata(path).ok()?;
+  let modified = meta.modified().ok()?;
+  modified
+    .duration_since(std::time::UNIX_EPOCH)
+    .ok()
+    .map(|d| d.as_millis() as u64)
+}
+
 #[tauri::command]
 pub fn read_app_data_file(app: AppHandle, name: String) -> Result<String, String> {
   let path = app_data_file_path(&app, &name)?;

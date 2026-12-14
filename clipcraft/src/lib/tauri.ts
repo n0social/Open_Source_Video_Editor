@@ -84,6 +84,29 @@ export async function getFfmpegVersion(): Promise<string> {
   }
 }
 
+export async function pickRelinkMediaFile(): Promise<string | null> {
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [
+      {
+        name: "Video",
+        extensions: ["mp4", "mov", "mkv", "webm", "avi", "m4v"],
+      },
+      {
+        name: "Audio",
+        extensions: [...PICK_MEDIA_AUDIO_EXTENSIONS],
+      },
+    ],
+  });
+  if (selected === null) return null;
+  if (Array.isArray(selected)) {
+    const first = selected[0];
+    return typeof first === "string" ? first : null;
+  }
+  return selected;
+}
+
 export async function pickMediaFiles(): Promise<string[]> {
   const selected = await open({
     multiple: true,

@@ -298,6 +298,92 @@ body {
   font-size: 0.95rem;
 }
 
+.top-bar__project-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.top-bar__title-edit {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  max-width: 14rem;
+  text-align: left;
+}
+
+.top-bar__title-edit:hover:not(:disabled) {
+  background: var(--cc-bg-elevated, rgba(255, 255, 255, 0.06));
+}
+
+.top-bar__title-edit:disabled {
+  cursor: default;
+}
+
+.top-bar__title-input {
+  font: inherit;
+  color: inherit;
+  background: var(--cc-bg-elevated, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--cc-border, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+  min-width: 10rem;
+  max-width: 16rem;
+}
+
+.relink-dialog__list {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.relink-dialog__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--cc-border, rgba(255, 255, 255, 0.08));
+}
+
+.relink-dialog__meta {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.relink-dialog__name {
+  display: block;
+  font-weight: 600;
+}
+
+.relink-dialog__path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.relink-dialog__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.recovery-dialog__path {
+  word-break: break-all;
+}
+
 .top-bar__project-wrap {
   justify-self: center;
   position: relative;
