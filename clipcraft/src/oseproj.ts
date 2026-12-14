@@ -9,6 +9,7 @@ import type {
   ClipAudioLink,
   MediaAsset,
   TimelineTrackItem,
+  TimelineTransition,
 } from "./types";
 
 export const OSEPROJ_SCHEMA_ID = "clipcraft.oseproj" as const;
@@ -54,6 +55,14 @@ export type OseprojTimelineClip = {
   video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
 };
+export type OseprojTransition = {
+  id: string;
+  type: "crossDissolve";
+  leadingClipId: string;
+  trailingClipId: string;
+  durationFrames: number;
+};
+
 export type OseprojA1Clip = {
   id: string;
   kind?: "gap";
@@ -74,7 +83,12 @@ export type OseprojDocument = {
   meta: OseprojMeta;
   sequence: OseprojSequence;
   bin: { assets: OseprojBinAsset[] };
-  timeline: { clips: OseprojTimelineClip[]; a1Clips?: OseprojA1Clip[]; a1Solo?: boolean };
+  timeline: {
+    clips: OseprojTimelineClip[];
+    a1Clips?: OseprojA1Clip[];
+    a1Solo?: boolean;
+    transitions?: OseprojTransition[];
+  };
 };
 export type EditorProjectSnapshot = {
   title: string;
@@ -83,6 +97,7 @@ export type EditorProjectSnapshot = {
   clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
   a1Solo?: boolean;
+  transitions?: TimelineTransition[];
 };
 
 const DEFAULT_SEQUENCE: OseprojSequence = {
@@ -223,6 +238,20 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
         : undefined,
       a1Solo:
         raw.timeline.a1Solo === undefined ? undefined : asBool(raw.timeline.a1Solo, "a1Solo"),
+      transitions: Array.isArray(raw.timeline.transitions)
+        ? raw.timeline.transitions.map((t, i) => {
+            if (!isRecord(t)) throw new Error(`timeline.transitions[${i}]`);
+            const type = asString(t.type, "type");
+            if (type !== "crossDissolve") throw new Error(`Unsupported transition type ${type}`);
+            return {
+              id: asString(t.id, "id"),
+              type: "crossDissolve" as const,
+              leadingClipId: asString(t.leadingClipId, "leadingClipId"),
+              trailingClipId: asString(t.trailingClipId, "trailingClipId"),
+              durationFrames: asNumber(t.durationFrames, "durationFrames"),
+            };
+          })
+        : undefined,
     },
   };
   const ids = new Set(doc.bin.assets.map((a) => a.id));
@@ -288,6 +317,7 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
     clips,
     a1Clips,
     a1Solo: doc.timeline.a1Solo,
+    transitions: doc.timeline.transitions?.map((t) => ({ ...t })),
   };
 }
 
@@ -348,6 +378,17 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
         };
       }),
       ...(snapshot.a1Solo ? { a1Solo: snapshot.a1Solo } : {}),
+      ...(snapshot.transitions?.length
+        ? {
+            transitions: snapshot.transitions.map((t) => ({
+              id: t.id,
+              type: t.type,
+              leadingClipId: t.leadingClipId,
+              trailingClipId: t.trailingClipId,
+              durationFrames: t.durationFrames,
+            })),
+          }
+        : {}),
     },
   };
 }
@@ -359,6 +400,7 @@ export function defaultProjectSnapshot(title = "Untitled Project"): EditorProjec
     assets: [],
     clips: [],
     a1Clips: [],
+    transitions: [],
   };
 }
 

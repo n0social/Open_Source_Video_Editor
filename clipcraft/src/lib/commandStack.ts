@@ -1,22 +1,28 @@
-import type { A1TrackItem, TimelineTrackItem } from "../types";
+import type { A1TrackItem, TimelineTrackItem, TimelineTransition } from "../types";
 
 export const MAX_UNDO_DEPTH = 50;
 
 export type UndoableEditorSnapshot = {
   clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
+  transitions: TimelineTransition[];
   selectedClipId: string | null;
+  selectedTransitionId: string | null;
 };
 
 export function snapshotEditorState(
   clips: TimelineTrackItem[],
   a1Clips: A1TrackItem[],
+  transitions: TimelineTransition[],
   selectedClipId: string | null,
+  selectedTransitionId: string | null,
 ): UndoableEditorSnapshot {
   return {
     clips: clips.map((c) => ({ ...c })),
     a1Clips: a1Clips.map((c) => ({ ...c })),
+    transitions: transitions.map((t) => ({ ...t })),
     selectedClipId,
+    selectedTransitionId,
   };
 }
 
@@ -80,7 +86,10 @@ export type EditorActionType =
   | "ROLLING_EDIT"
   | "EXTEND_CLIP_TO_PLAYHEAD"
   | "SLIP_EDIT"
-  | "SLIDE_EDIT";
+  | "SLIDE_EDIT"
+  | "ADD_CROSS_DISSOLVE"
+  | "UPDATE_TRANSITION"
+  | "REMOVE_TRANSITION";
 
 const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "ADD_CLIP",
@@ -102,6 +111,9 @@ const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "EXTEND_CLIP_TO_PLAYHEAD",
   "SLIP_EDIT",
   "SLIDE_EDIT",
+  "ADD_CROSS_DISSOLVE",
+  "UPDATE_TRANSITION",
+  "REMOVE_TRANSITION",
 ]);
 
 export function isUndoableEditorAction(type: string): type is EditorActionType {

@@ -25,6 +25,7 @@ export type ProjectIoContext = {
   clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
   a1Solo?: boolean;
+  transitions?: EditorProjectSnapshot["transitions"];
   projectPath: string | null;
 };
 
@@ -89,6 +90,7 @@ async function writeProjectToPath(ctx: ProjectIoContext, path: string): Promise<
     clips: ctx.clips,
     a1Clips: ctx.a1Clips,
     a1Solo: ctx.a1Solo,
+    transitions: ctx.transitions,
   });
   await writeTextFile(path, serializeOseproj(doc));
 }

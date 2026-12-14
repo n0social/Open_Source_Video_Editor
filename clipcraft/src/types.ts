@@ -70,6 +70,16 @@ export type TimelineGap = {
 
 export type TimelineTrackItem = TimelineClip | TimelineGap;
 
+export type CrossDissolveTransition = {
+  id: string;
+  type: "crossDissolve";
+  leadingClipId: string;
+  trailingClipId: string;
+  durationFrames: number;
+};
+
+export type TimelineTransition = CrossDissolveTransition;
+
 export type DeleteMode = "lift" | "ripple";
 
 export type ExportQuality = "high" | "balanced" | "compact";

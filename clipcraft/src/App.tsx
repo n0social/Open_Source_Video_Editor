@@ -79,6 +79,9 @@ export default function App() {
     selectedGap,
     canEditClip,
     canEditTimelineSelection,
+    transitions,
+    selectedTransition,
+    canEditTransitions,
     playheadContext,
     a1PlayheadContext,
     setPlaying,
@@ -121,6 +124,7 @@ export default function App() {
       clips: state.clips,
       a1Clips: state.a1Clips,
       a1Solo: state.a1Solo,
+      transitions: state.transitions,
       projectPath,
     }),
     [
@@ -130,6 +134,7 @@ export default function App() {
       state.clips,
       state.a1Clips,
       state.a1Solo,
+      state.transitions,
       projectPath,
     ],
   );
@@ -140,7 +145,11 @@ export default function App() {
       return;
     }
     setProjectDirty(true);
-  }, [state.assets, state.clips, state.a1Clips, state.a1Solo]);
+  }, [state.assets, state.clips, state.a1Clips, state.a1Solo, state.transitions]);
+
+  useEffect(() => {
+    dispatch({ type: "SET_SEQUENCE_FPS", fps: projectSequence.fps });
+  }, [dispatch, projectSequence.fps]);
 
   const showBanner = useCallback((message: string, kind: BannerKind = "info") => {
     setBanner({ message, kind });
@@ -272,6 +281,7 @@ export default function App() {
           fps: projectSequence.fps,
         },
         exportNormalizePeak,
+        state.transitions,
       );
       if (!sawExportFinished) {
         showBanner(`Saved to ${output}`, "success");
@@ -345,6 +355,7 @@ export default function App() {
       clips: TimelineTrackItem[];
       a1Clips: A1TrackItem[];
       a1Solo?: boolean;
+      transitions?: import("./types").TimelineTransition[];
       projectPath: string;
     }) => {
       projectHydratingRef.current = true;
@@ -354,6 +365,8 @@ export default function App() {
         clips: loaded.clips,
         a1Clips: loaded.a1Clips,
         a1Solo: loaded.a1Solo,
+        transitions: loaded.transitions,
+        sequenceFps: loaded.sequence.fps,
       });
       setProjectTitle(loaded.title);
       setProjectSequence(loaded.sequence);
@@ -770,6 +783,18 @@ export default function App() {
       timeline={
         <TimelineChrome
           clips={state.clips}
+          transitions={transitions}
+          selectedTransitionId={state.selectedTransitionId}
+          onSelectTransition={(id) => dispatch({ type: "SELECT_TRANSITION", id })}
+          onBeginTransitionResize={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
+          onResizeTransition={(id, durationFrames, skipHistory) =>
+            dispatch({
+              type: "UPDATE_TRANSITION",
+              id,
+              durationFrames,
+              skipHistory,
+            })
+          }
           a1Clips={state.a1Clips}
           a1Expanded={state.a1TrackExpanded}
           onA1ExpandedChange={(expanded) =>
@@ -799,7 +824,9 @@ export default function App() {
           onSlice={splitAtPlayhead}
           canSlice={canSplit}
           onSliceAtTime={canEditClip ? splitAtTime : undefined}
-          canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
+          canSliceAtTime={(t) =>
+            canEditClip && canSplitAtTime(state.clips, t, state.transitions, sequenceFps)
+          }
           onDropBinAsset={placeBinAssetOnTimeline}
           onDropBinAssetOnA1={placeBinAssetOnA1}
           onBeginTrimGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
@@ -867,6 +894,18 @@ export default function App() {
       }
       inspector={
         <InspectorPanel
+          clips={state.clips}
+          transitions={transitions}
+          selectedTransition={selectedTransition}
+          sequenceFps={sequenceFps}
+          canEditTransitions={canEditTransitions}
+          onAddCrossDissolve={(leadingClipId) =>
+            dispatch({ type: "ADD_CROSS_DISSOLVE", leadingClipId })
+          }
+          onUpdateTransition={(id, durationFrames) =>
+            dispatch({ type: "UPDATE_TRANSITION", id, durationFrames })
+          }
+          onRemoveTransition={(id) => dispatch({ type: "REMOVE_TRANSITION", id })}
           clip={selectedClip}
           selectedGap={selectedGap}
           onCloseAllGaps={closeAllGaps}

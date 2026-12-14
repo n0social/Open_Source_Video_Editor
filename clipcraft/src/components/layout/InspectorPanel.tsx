@@ -1,13 +1,22 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
 import { InspectorDeferredStackTab } from "../inspector/InspectorDeferredStackTab";
+import { InspectorTransitionsTab } from "../inspector/InspectorTransitionsTab";
 import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
 import { InspectorSplitAvSection } from "../inspector/InspectorSplitAvSection";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import type { ClipAudioMix } from "../../lib/audioLevels";
-import type { MediaAsset, TimelineClip, TimelineGap } from "../../types";
+import type { MediaAsset, TimelineClip, TimelineGap, TimelineTrackItem, TimelineTransition } from "../../types";
 
 export type InspectorPanelProps = {
+  clips: TimelineTrackItem[];
+  transitions: TimelineTransition[];
+  selectedTransition: TimelineTransition | null;
+  sequenceFps: number;
+  canEditTransitions: boolean;
+  onAddCrossDissolve: (leadingClipId: string) => void;
+  onUpdateTransition: (id: string, durationFrames: number) => void;
+  onRemoveTransition: (id: string) => void;
   clip: TimelineClip | null;
   previewAsset?: MediaAsset | null;
   canEditClip: boolean;
@@ -32,6 +41,14 @@ export type InspectorPanelProps = {
 type InspectorTab = "edit" | "effects" | "transitions";
 
 export function InspectorPanel({
+  clips,
+  transitions,
+  selectedTransition,
+  sequenceFps,
+  canEditTransitions,
+  onAddCrossDissolve,
+  onUpdateTransition,
+  onRemoveTransition,
   clip,
   previewAsset = null,
   canEditClip,
@@ -87,7 +104,7 @@ export function InspectorPanel({
           aria-selected={tab === "transitions"}
           aria-controls="inspector-tabpanel-transitions"
           className={`tab-strip__tab ${tab === "transitions" ? "tab-strip__tab--active" : ""}`}
-          title="Transitions — V1.14+"
+          title="Transitions"
           onClick={() => setTab("transitions")}
         >
           Transitions
@@ -194,10 +211,16 @@ export function InspectorPanel({
             id="inspector-tabpanel-transitions"
             aria-labelledby="inspector-tab-transitions"
           >
-            <InspectorDeferredStackTab
-              kind="transitions"
-              clip={clip}
-              canEditClip={canEditClip}
+            <InspectorTransitionsTab
+              clips={clips}
+              transitions={transitions}
+              selectedClip={clip}
+              selectedTransition={selectedTransition}
+              sequenceFps={sequenceFps}
+              canEdit={canEditTransitions}
+              onAddCrossDissolve={onAddCrossDissolve}
+              onUpdateTransition={onUpdateTransition}
+              onRemoveTransition={onRemoveTransition}
             />
           </div>
         )}
