@@ -313,10 +313,10 @@ _Resolve: Place on Top; Premiere: V2._
 
 _Premiere: Rate Stretch / Speed-Duration; Resolve: Fit to Fill._
 
-- [ ] **Speed** percent per clip (50%–200% sane range)
-- [ ] **Fit to fill** — marked source fills selected timeline duration (FFmpeg `setpts`)
-- [ ] Maintain pitch toggle (audio `atempo` chain, best-effort)
-- [ ] **90° / 180° rotate** on export per clip
+- [x] **Speed** percent per clip (50%–200% sane range)
+- [x] **Fit to fill** — marked source fills selected timeline duration (FFmpeg `setpts`)
+- [x] Maintain pitch toggle (audio `atempo` chain, best-effort)
+- [x] **90° / 180° rotate** on export per clip (`transpose` for 90° steps)
 
 ---
 

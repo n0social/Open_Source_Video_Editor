@@ -6,7 +6,7 @@ import {
   trackItemDuration,
 } from "./timelineTrack";
 import { effectiveAudioTrim } from "./splitAvTrim";
-import { clipDuration } from "./time";
+import { timelineDurationForClip } from "./clipSpeed";
 import type {
   A1TimelineClip,
   A1TrackItem,
@@ -42,7 +42,7 @@ function mirrorClipOnA1(
 ): A1TrackItem {
   const link = video.audioLink ?? defaultAudioLink(asset);
   if (link === "off" || !asset?.hasAudio) {
-    const dur = clipDuration(video);
+    const dur = timelineDurationForClip(video);
     return createTimelineGap(
       dur,
       prev && isTimelineGap(prev) ? prev.id : newId(),

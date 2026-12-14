@@ -1,3 +1,4 @@
+import { timelineDurationForClip } from "./clipSpeed";
 import { clipDuration } from "./time";
 import type { TextTimelineClip, TimelineClip, TimelineGap, TimelineTrackItem } from "../types";
 
@@ -15,6 +16,7 @@ export function isTimelineClip(item: TimelineTrackItem): item is TimelineClip {
 
 export function trackItemDuration(item: TimelineTrackItem): number {
   if (isTimelineGap(item)) return Math.max(0, item.duration);
+  if (isTimelineClip(item)) return timelineDurationForClip(item);
   return clipDuration(item);
 }
 
