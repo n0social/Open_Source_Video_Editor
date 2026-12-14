@@ -69,15 +69,15 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 - [x] **V1.19** Markers & export range
 - [x] **V1.20** Ship polish (`214e8ec` on mvp; tagged release / **B-0-02** installer upload still coordinator **1c**)
-- [ ] **Agent-Templates** templates tab content (post–V1.2) — see [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §2
+- ~~**Agent-Templates** templates tab content~~ — **cancelled** (out of scope; tab removed 2026-12-14)
 
 ### Wave 8 — Post-MVP (serialize; Sky one-by-one)
 
-Recommended order: **Save/Export UX → Effects → Templates** (rationale in roadmap doc).
+Recommended order: **Save/Export UX → Effects** (rationale in roadmap doc).
 
 - [ ] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · follow-up [`debug/SAVE_EXPORT_FOLLOWUP.md`](./debug/SAVE_EXPORT_FOLLOWUP.md)
 - [ ] **Post-MVP-FX** Effects tab / FX badges (real stack UI + export) — §1 · research [`research/effects.md`](./research/effects.md)
-- [ ] **Post-MVP-TPL** Templates tab (starter projects) — §2 · research [`research/templates.md`](./research/templates.md)
+- ~~**Post-MVP-TPL** Templates tab~~ — **cancelled** (out of scope; see roadmap §2)
 
 ---
 

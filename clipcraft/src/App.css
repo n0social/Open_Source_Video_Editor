@@ -1067,68 +1067,6 @@ body {
   line-height: 1.45;
 }
 
-.templates-tab {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.templates-tab__header {
-  padding: 0.65rem 0.65rem 0;
-}
-
-.templates-tab__title {
-  margin: 0.25rem 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.templates-tab__lede {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.templates-tab__code {
-  font-size: 0.8em;
-  color: var(--cc-text-muted);
-}
-
-.templates-tab__footnote {
-  margin: 0;
-  padding: 0.5rem 0.65rem 0.65rem;
-  line-height: 1.4;
-}
-
-.templates-tab__preview-flag {
-  display: block;
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.templates-tab__tag {
-  font-size: 0.7rem;
-  padding: 0.15rem 0.35rem;
-  border-radius: 0.2rem;
-  background: var(--cc-bg-panel);
-  border: 1px solid var(--cc-border-subtle);
-  color: var(--cc-text-muted);
-}
-
-.media-card--template {
-  pointer-events: none;
-  cursor: default;
-}
-
-.media-card__thumb--template {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 0.35rem;
-}
-
 .panel-title {
   margin: 0 0 0.75rem;
   font-size: 0.95rem;
