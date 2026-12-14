@@ -214,6 +214,21 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
                 </button>
               </li>
             ) : null}
+            {onSettings ? (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="top-bar__menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSettings();
+                  }}
+                >
+                  Settings…
+                </button>
+              </li>
+            ) : null}
             {onCloseToWelcome ? (
               <li role="none">
                 <button
@@ -247,13 +262,21 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
         <button
           type="button"
           className="btn btn--icon"
-          aria-label="About RenderEdit Studio"
-          title="About"
+          aria-label="Settings"
+          title="Settings"
           onClick={onSettings}
         >
           ⚙
         </button>
-        <button type="button" className="btn btn--icon" aria-label="Help" onClick={onHelp}>?</button>
+        <button
+          type="button"
+          className="btn btn--icon"
+          aria-label="Help — open FAQ on GitHub"
+          title="FAQ on GitHub"
+          onClick={onHelp}
+        >
+          ?
+        </button>
       </div>
     </header>
   );

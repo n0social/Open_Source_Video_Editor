@@ -6,6 +6,8 @@ What the **open-source offline video editor** in this repo will include. We take
 
 **Implementation plan:** [`BUILDSET.md`](./BUILDSET.md) maps every item below to build tasks and versions.
 
+**FAQ (in-app help):** [`FAQ.md`](./FAQ.md) — opened from the **?** button in the editor title bar.
+
 ---
 
 ## Research baseline: what “basics” mean in Premiere & Resolve
