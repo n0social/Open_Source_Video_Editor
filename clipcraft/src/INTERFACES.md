@@ -35,6 +35,7 @@ Shell components under `src/components/layout/`. Wire editor state through these
 | `onSearchChange?` | `(q: string) => void` | Search handler |
 | `onImport?` | `() => void` | Import and append timeline clips (`+`) |
 | `onImportToBinOnly?` | `() => void` | Bin-only import (`⊕`, no auto clip) |
+| `offlineAssetIds?` | `ReadonlySet<string>` | Missing-path bin items (offline badge) |
 
 | `selectedAssetId?` | `string \| null` | Highlight bin item loaded in source monitor |
 | `onSelectAsset?` | `(assetId: string) => void` | Single click → load source (clears timeline selection) |

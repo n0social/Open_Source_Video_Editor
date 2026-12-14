@@ -17,9 +17,15 @@ import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import { SaveBeforeExportDialog } from "./components/SaveBeforeExportDialog";
 import { RelinkMediaDialog } from "./components/RelinkMediaDialog";
 import { RecoveryRestoreDialog } from "./components/RecoveryRestoreDialog";
-import { defaultExportSavePath, rememberLastExportPath } from "./lib/exportPrefs";
+import {
+  defaultExportSavePath,
+  markExportSessionEnded,
+  markExportSessionStarted,
+  rememberLastExportPath,
+} from "./lib/exportPrefs";
 import {
   loadRecentProjects,
   openRecentProjectFile,
@@ -33,7 +39,6 @@ import {
 import { APP_VERSION_LABEL } from "./lib/appVersion";
 import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
-  AUTOSAVE_INTERVAL_MS,
   clearRecoverySnapshot,
   loadRecoveryOffer,
   loadRecoveryProject,
@@ -41,14 +46,24 @@ import {
   type RecoveryOffer,
 } from "./lib/autosaveRecovery";
 import { relinkAssetToPath } from "./lib/mediaRelink";
-import { recordProjectDiskSave } from "./lib/projectSavePrefs";
 import {
+  autosaveIntervalMsFromMinutes,
+  readAutosaveIntervalMinutes,
+  recordProjectDiskSave,
+  type AutosaveIntervalMinutes,
+} from "./lib/projectSavePrefs";
+import {
+  findMissingAssets,
   openProjectFromDialog,
   saveProject,
   saveProjectAs,
   type LoadedProject,
   type ProjectIoContext,
 } from "./lib/project-io";
+import {
+  findOfflinePathsOnTimeline,
+  formatOfflineExportBlockMessage,
+} from "./lib/offlineMedia";
 import { frameRatesDiffer } from "./lib/clipTransformPreview";
 import { programFitFromSequence, safeMarginsFromSequence } from "./lib/sequenceSettings";
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
@@ -56,6 +71,11 @@ import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs
 import type { ClipAudioMix } from "./lib/audioLevels";
 import { youtubeChaptersText } from "./lib/exportChapters";
 import { canExportTimeline } from "./lib/exportBuild";
+import {
+  captureExportRangeSnapshot,
+  exportRangeSnapshotChanged,
+  type ExportRangeSnapshot,
+} from "./lib/exportRangeSnapshot";
 import { effectiveExportRange } from "./lib/sequenceMarkers";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
@@ -103,6 +123,8 @@ type PendingExit =
   | { kind: "open-project" }
   | { kind: "open-recent"; path: string }
   | { kind: "close-app" };
+
+type PendingExportAction = "open-dialog" | "run-export";
 
 async function destroyAppWindow(): Promise<void> {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -160,6 +182,8 @@ export default function App() {
   const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
   const [exportWriteChapters, setExportWriteChapters] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const exportRangeOpenSnapshotRef = useRef<ExportRangeSnapshot | null>(null);
+  const [exportRangeStaleAck, setExportRangeStaleAck] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importDestination, setImportDestination] = useState<ImportDestination>("timeline");
   const [mediaSearch, setMediaSearch] = useState("");
@@ -167,6 +191,8 @@ export default function App() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [lastExportSummary, setLastExportSummary] = useState<string | null>(null);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
+  const [autosaveIntervalMinutes, setAutosaveIntervalMinutes] =
+    useState<AutosaveIntervalMinutes>(2);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
@@ -181,19 +207,25 @@ export default function App() {
   const [recentProjects, setRecentProjects] = useState<RecentProjectEntry[]>([]);
   const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false);
   const [unsavedSaving, setUnsavedSaving] = useState(false);
+  const [saveBeforeExportOpen, setSaveBeforeExportOpen] = useState(false);
+  const [saveBeforeExportSaving, setSaveBeforeExportSaving] = useState(false);
   const pendingExitRef = useRef<PendingExit | null>(null);
+  const pendingExportRef = useRef<PendingExportAction | null>(null);
   const appPhaseRef = useRef(appPhase);
   const projectDirtyRef = useRef(projectDirty);
   const projectHydratingRef = useRef(false);
   const projectIoContextRef = useRef<ProjectIoContext | null>(null);
+  const exportingRef = useRef(false);
   const [relinkMissing, setRelinkMissing] = useState<MediaAsset[]>([]);
   const [relinkDialogOpen, setRelinkDialogOpen] = useState(false);
   const [relinkBusyId, setRelinkBusyId] = useState<string | null>(null);
+  const [offlineAssetIds, setOfflineAssetIds] = useState<ReadonlySet<string>>(() => new Set());
   const [recoveryOffer, setRecoveryOffer] = useState<RecoveryOffer | null>(null);
   const [recoveryDialogOpen, setRecoveryDialogOpen] = useState(false);
   const [recoveryRestoring, setRecoveryRestoring] = useState(false);
   appPhaseRef.current = appPhase;
   projectDirtyRef.current = projectDirty;
+  exportingRef.current = exporting;
 
   const projectIoContext: ProjectIoContext = useMemo(
     () => ({
@@ -257,6 +289,19 @@ export default function App() {
     [],
   );
 
+  const refreshOfflineBinAssets = useCallback(async () => {
+    if (!isTauri() || state.assets.length === 0) {
+      setOfflineAssetIds(new Set());
+      return;
+    }
+    const missing = await findMissingAssets(state.assets);
+    setOfflineAssetIds(new Set(missing.map((a) => a.id)));
+  }, [state.assets]);
+
+  useEffect(() => {
+    void refreshOfflineBinAssets();
+  }, [refreshOfflineBinAssets]);
+
   const refreshRecentProjects = useCallback(async () => {
     if (!isTauri()) return;
     setRecentProjects(await loadRecentProjects());
@@ -265,6 +310,11 @@ export default function App() {
   useEffect(() => {
     if (appPhase === "welcome") void refreshRecentProjects();
   }, [appPhase, refreshRecentProjects]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void readAutosaveIntervalMinutes().then(setAutosaveIntervalMinutes);
+  }, []);
 
   useEffect(() => {
     if (appPhase !== "welcome" || !isTauri()) return;
@@ -278,12 +328,15 @@ export default function App() {
 
   useEffect(() => {
     if (!isTauri() || appPhase !== "editor") return;
+    const intervalMs = autosaveIntervalMsFromMinutes(autosaveIntervalMinutes);
+    if (intervalMs == null) return;
     const id = window.setInterval(() => {
+      if (exportingRef.current) return;
       if (!projectDirtyRef.current || !projectIoContextRef.current) return;
       void writeRecoverySnapshot(projectIoContextRef.current);
-    }, AUTOSAVE_INTERVAL_MS);
+    }, intervalMs);
     return () => window.clearInterval(id);
-  }, [appPhase]);
+  }, [appPhase, autosaveIntervalMinutes]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -389,7 +442,7 @@ export default function App() {
   const importClips = useCallback(() => openImportDialog("timeline"), [openImportDialog]);
   const importToBinOnly = useCallback(() => openImportDialog("bin"), [openImportDialog]);
 
-  const runExport = useCallback(async () => {
+  const runExportCore = useCallback(async () => {
     if (!isTauri()) {
       showBanner("Export requires the RenderEdit Studio desktop app.", "error");
       return;
@@ -398,13 +451,25 @@ export default function App() {
       showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
+    const rangeStale = exportRangeSnapshotChanged(
+      exportRangeOpenSnapshotRef.current,
+      state.exportRange,
+      duration,
+    );
+    if (rangeStale && !exportRangeStaleAck) {
+      setExportRangeStaleAck(true);
+      return;
+    }
     const exportDefaultPath = await defaultExportSavePath();
     const output = await pickExportPath(exportDefaultPath);
     if (!output) return;
 
     setExportDialogOpen(false);
+    exportRangeOpenSnapshotRef.current = null;
+    setExportRangeStaleAck(false);
     setExporting(true);
     setExportStatus("Starting export…");
+    await markExportSessionStarted();
 
     let sawExportFinished = false;
     const [unlistenProgress, unlistenStarted, unlistenFinished] = await Promise.all([
@@ -467,11 +532,13 @@ export default function App() {
       showBanner(formatExportError(err), "error");
     } finally {
       await Promise.all([unlistenProgress(), unlistenStarted(), unlistenFinished()]);
+      await markExportSessionEnded();
       setExporting(false);
       setExportStatus(null);
     }
   }, [
     duration,
+    exportRangeStaleAck,
     exportNormalizePeak,
     exportWriteChapters,
     projectSequence.height,
@@ -593,6 +660,23 @@ export default function App() {
       }
     },
     [dispatch, relinkMissing, showBanner],
+  );
+
+  const relinkBatchComplete = useCallback(
+    (result: { updated: MediaAsset[]; remaining: MediaAsset[] }) => {
+      for (const asset of result.updated) {
+        dispatch({ type: "UPDATE_ASSET", asset });
+      }
+      setRelinkMissing(result.remaining);
+      if (result.updated.length > 0) {
+        setProjectDirty(true);
+        const n = result.updated.length;
+        showBanner(`Relinked ${n} file${n === 1 ? "" : "s"} from folder`, "success");
+      } else {
+        showBanner("No matching file names in that folder.", "error");
+      }
+    },
+    [dispatch, showBanner],
   );
 
   const dismissRecovery = useCallback(() => {
@@ -815,7 +899,51 @@ export default function App() {
     showBanner,
   ]);
 
-  const openExportDialog = useCallback(() => {
+  const closeExportDialog = useCallback(() => {
+    setExportDialogOpen(false);
+    exportRangeOpenSnapshotRef.current = null;
+    setExportRangeStaleAck(false);
+  }, []);
+
+  const guardOfflineTimelineForExport = useCallback(async (): Promise<boolean> => {
+    await refreshOfflineBinAssets();
+    const missingPaths = await findOfflinePathsOnTimeline(
+      state.clips,
+      state.v2Clips,
+      state.a1Clips,
+    );
+    if (missingPaths.length > 0) {
+      showBanner(formatOfflineExportBlockMessage(missingPaths), "error");
+      return false;
+    }
+    return true;
+  }, [refreshOfflineBinAssets, showBanner, state.a1Clips, state.clips, state.v2Clips]);
+
+  const proceedOpenExportDialog = useCallback(async () => {
+    if (!(await guardOfflineTimelineForExport())) return;
+    exportRangeOpenSnapshotRef.current = captureExportRangeSnapshot(state.exportRange, duration);
+    setExportRangeStaleAck(false);
+    setExportDialogOpen(true);
+  }, [duration, guardOfflineTimelineForExport, state.exportRange]);
+
+  const continuePendingExport = useCallback(
+    (pending: PendingExportAction | null) => {
+      if (pending === "open-dialog") void proceedOpenExportDialog();
+      else if (pending === "run-export") void runExportCore();
+    },
+    [proceedOpenExportDialog, runExportCore],
+  );
+
+  const requestRunExport = useCallback(() => {
+    if (projectDirty) {
+      pendingExportRef.current = "run-export";
+      setSaveBeforeExportOpen(true);
+      return;
+    }
+    void runExportCore();
+  }, [projectDirty, runExportCore]);
+
+  const openExportDialog = useCallback(async () => {
     if (!isTauri()) {
       showBanner("Export requires the RenderEdit Studio desktop app.", "error");
       return;
@@ -824,8 +952,71 @@ export default function App() {
       showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
-    setExportDialogOpen(true);
-  }, [state.a1Clips, state.clips]);
+    if (!(await guardOfflineTimelineForExport())) return;
+    if (projectDirty) {
+      pendingExportRef.current = "open-dialog";
+      setSaveBeforeExportOpen(true);
+      return;
+    }
+    await proceedOpenExportDialog();
+  }, [
+    guardOfflineTimelineForExport,
+    proceedOpenExportDialog,
+    projectDirty,
+    showBanner,
+    state.a1Clips,
+    state.clips,
+  ]);
+
+  const confirmSaveBeforeExport = useCallback(async () => {
+    setSaveBeforeExportSaving(true);
+    try {
+      const result = await saveProject(projectIoContext);
+      if (!result) return;
+      const nextTitle = titleAfterSave(projectTitle, result.path);
+      setProjectTitle(nextTitle);
+      setProjectPath(result.path);
+      setProjectDirty(false);
+      await recordRecentProject(result.path, nextTitle);
+      await recordProjectDiskSave(result.path);
+      await clearRecoverySnapshot();
+      await refreshRecentProjects();
+      showBanner(`Saved project to ${result.path}`, "success");
+      const pending = pendingExportRef.current;
+      pendingExportRef.current = null;
+      setSaveBeforeExportOpen(false);
+      continuePendingExport(pending);
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setSaveBeforeExportSaving(false);
+    }
+  }, [
+    continuePendingExport,
+    projectIoContext,
+    projectTitle,
+    refreshRecentProjects,
+    showBanner,
+  ]);
+
+  const exportRangeStaleSinceOpen = useMemo(() => {
+    if (!exportDialogOpen) return false;
+    return exportRangeSnapshotChanged(
+      exportRangeOpenSnapshotRef.current,
+      state.exportRange,
+      duration,
+    );
+  }, [duration, exportDialogOpen, state.exportRange]);
+
+  useEffect(() => {
+    if (!exportDialogOpen) return;
+    setExportRangeStaleAck(false);
+  }, [
+    exportDialogOpen,
+    state.exportRange.exportIn,
+    state.exportRange.exportOut,
+    duration,
+  ]);
 
   const splitAtPlayhead = useCallback(() => {
     dispatch({ type: "SPLIT_AT_PLAYHEAD" });
@@ -859,7 +1050,7 @@ export default function App() {
       if (e.key === "Escape") {
         e.preventDefault();
         if (exportDialogOpen) {
-          setExportDialogOpen(false);
+          closeExportDialog();
           requestAnimationFrame(() => exportButtonRef.current?.focus());
         } else if (importDialogOpen) {
           setImportDialogOpen(false);
@@ -886,7 +1077,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exportDialogOpen, importDialogOpen, shortcutOverlayOpen]);
+  }, [closeExportDialog, exportDialogOpen, importDialogOpen, shortcutOverlayOpen]);
 
   const advancePlayhead = useCallback(
     (time: number) => {
@@ -1212,7 +1403,10 @@ export default function App() {
           onImportToBinOnly={importToBinOnly}
           selectedAssetId={state.sourceAssetId}
           onSelectAsset={(id) => dispatch({ type: "LOAD_SOURCE_ASSET", assetId: id })}
-          draggableAssetIds={state.assets.map((a) => a.id)}
+          draggableAssetIds={state.assets
+            .filter((a) => !offlineAssetIds.has(a.id))
+            .map((a) => a.id)}
+          offlineAssetIds={offlineAssetIds}
         />
       }
       sourceMonitor={
@@ -1514,10 +1708,14 @@ export default function App() {
       }
     />
       {aboutDialogOpen && (
-        <AboutDialog ffmpegLabel={ffmpegLabel} onClose={() => setAboutDialogOpen(false)} />
+        <AboutDialog
+          ffmpegLabel={ffmpegLabel}
+          onClose={() => setAboutDialogOpen(false)}
+          onAutosaveIntervalChange={setAutosaveIntervalMinutes}
+        />
       )}
       {exportDialogOpen && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setExportDialogOpen(false)}>
+        <div className="modal-backdrop" role="presentation" onClick={closeExportDialog}>
           <div
             ref={exportDialogRef}
             className="modal-card"
@@ -1542,6 +1740,13 @@ export default function App() {
                 : `${duration.toFixed(1)}s full sequence`}
               . Choose quality, then pick a save location.
             </p>
+            {exportRangeStaleSinceOpen ? (
+              <p className="modal-notice modal-notice--warn" role="status">
+                In/out or sequence length changed since you opened this dialog. Review the range
+                above, then click{" "}
+                {exportRangeStaleAck ? "Choose location…" : "Confirm range…"} again to continue.
+              </p>
+            ) : null}
             <label className="modal-field">
               <span id="export-quality-label">Quality</span>
               <select
@@ -1580,17 +1785,23 @@ export default function App() {
                 ref={exportCancelRef}
                 type="button"
                 className="btn"
-                onClick={() => setExportDialogOpen(false)}
+                onClick={closeExportDialog}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className="btn btn--export"
-                onClick={() => void runExport()}
-                aria-label="Choose export save location"
+                onClick={() => requestRunExport()}
+                aria-label={
+                  exportRangeStaleSinceOpen && !exportRangeStaleAck
+                    ? "Confirm export range before choosing save location"
+                    : "Choose export save location"
+                }
               >
-                Choose location…
+                {exportRangeStaleSinceOpen && !exportRangeStaleAck
+                  ? "Confirm range…"
+                  : "Choose location…"}
               </button>
             </div>
           </div>
@@ -1669,13 +1880,36 @@ export default function App() {
         }}
         onSave={() => void confirmUnsavedSave()}
       />
+      <SaveBeforeExportDialog
+        open={saveBeforeExportOpen}
+        saving={saveBeforeExportSaving}
+        onCancel={() => {
+          pendingExportRef.current = null;
+          setSaveBeforeExportOpen(false);
+        }}
+        onExportAnyway={() => {
+          const pending = pendingExportRef.current;
+          pendingExportRef.current = null;
+          setSaveBeforeExportOpen(false);
+          continuePendingExport(pending);
+        }}
+        onSave={() => void confirmSaveBeforeExport()}
+      />
       <RelinkMediaDialog
         open={relinkDialogOpen}
         missingAssets={relinkMissing}
         busyAssetId={relinkBusyId}
         onRelink={(id) => void relinkMissingAsset(id)}
-        onSkip={(id) => setRelinkMissing((prev) => prev.filter((a) => a.id !== id))}
-        onDone={() => setRelinkDialogOpen(false)}
+        onSkip={(id) => {
+          setRelinkMissing((prev) => prev.filter((a) => a.id !== id));
+          void refreshOfflineBinAssets();
+        }}
+        onBatchRelinkComplete={relinkBatchComplete}
+        onBatchRelinkError={(msg) => showBanner(msg, "error")}
+        onDone={() => {
+          setRelinkDialogOpen(false);
+          void refreshOfflineBinAssets();
+        }}
       />
     </>
   );

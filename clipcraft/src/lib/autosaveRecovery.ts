@@ -9,11 +9,9 @@ import {
   type LoadedProject,
   type ProjectIoContext,
 } from "./project-io";
+import { consumeExportInterruptedFlag } from "./exportPrefs";
 import { readLastProjectSaveAt } from "./projectSavePrefs";
 import { isTauri } from "./tauri";
-
-/** Interval for background recovery snapshots (editor session). */
-export const AUTOSAVE_INTERVAL_MS = 120_000;
 
 const RECOVERY_FILE = "recovery-snapshot.json";
 
@@ -63,6 +61,7 @@ export type RecoveryOffer = {
   savedAt: string;
   title: string;
   projectPath: string | null;
+  endedDuringExport?: boolean;
 };
 
 async function recoveryIsNewerThanLastSave(
@@ -89,6 +88,7 @@ async function recoveryIsNewerThanLastSave(
 
 export async function loadRecoveryOffer(): Promise<RecoveryOffer | null> {
   if (!isTauri()) return null;
+  const endedDuringExport = await consumeExportInterruptedFlag();
   const recovery = await readRecoveryFile();
   if (!recovery) return null;
   if (!(await recoveryIsNewerThanLastSave(recovery))) return null;
@@ -100,6 +100,7 @@ export async function loadRecoveryOffer(): Promise<RecoveryOffer | null> {
     savedAt: recovery.savedAt,
     title,
     projectPath: recovery.projectPath,
+    ...(endedDuringExport ? { endedDuringExport: true } : {}),
   };
 }
 

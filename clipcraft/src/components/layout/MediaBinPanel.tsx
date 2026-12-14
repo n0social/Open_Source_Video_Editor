@@ -19,6 +19,7 @@ export type MediaBinPanelProps = {
   /** Import files into the bin without appending timeline clips. */
   onImportToBinOnly?: () => void;
   draggableAssetIds?: string[];
+  offlineAssetIds?: ReadonlySet<string>;
 };
 
 export const BIN_ASSET_DRAG_MIME = "application/x-clipcraft-asset-id";
@@ -32,8 +33,10 @@ export function MediaBinPanel({
   onImport,
   onImportToBinOnly,
   draggableAssetIds,
+  offlineAssetIds,
 }: MediaBinPanelProps) {
   const draggableSet = new Set(draggableAssetIds ?? []);
+  const offlineSet = offlineAssetIds ?? new Set<string>();
   const [localQuery, setLocalQuery] = useState("");
   const query = controlledQuery ?? localQuery;
   const setQuery = (q: string) => {
@@ -108,19 +111,22 @@ export function MediaBinPanel({
           items.map((item) => {
             const selectable = !showPlaceholders && !!onSelectAsset;
             const selected = selectable && selectedAssetId === item.id;
-            const draggable = selectable && draggableSet.has(item.id);
+            const offline = selectable && offlineSet.has(item.id);
+            const draggable = selectable && draggableSet.has(item.id) && !offline;
             return (
               <button
                 key={item.id}
                 type="button"
-                className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""} ${selected ? "media-card--selected" : ""} ${draggable ? "media-card--draggable" : ""}`}
+                className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""} ${selected ? "media-card--selected" : ""} ${draggable ? "media-card--draggable" : ""} ${offline ? "media-card--offline" : ""}`}
                 role="listitem"
                 disabled={!selectable}
                 aria-pressed={selectable ? selected : undefined}
                 draggable={draggable}
                 title={
                   selectable
-                    ? `${item.name} — click to load source monitor`
+                    ? offline
+                      ? `${item.name} — offline (file missing). Relink or remove from timeline.`
+                      : `${item.name} — click to load source monitor`
                     : item.name
                 }
                 onDoubleClick={() => {
@@ -139,6 +145,11 @@ export function MediaBinPanel({
                   className={`media-card__thumb ${item.kind === "audio" ? "media-card__thumb--audio" : ""}`}
                 >
                   {item.kind === "audio" ? "♪" : ""}
+                  {offline ? (
+                    <span className="media-card__offline-badge" aria-label="Offline media">
+                      Offline
+                    </span>
+                  ) : null}
                 </div>
                 <span className="media-card__label">{item.name}</span>
               </button>

@@ -58,20 +58,19 @@ verify_staged() {
 
 find_deb_artifact() {
   local triple="$1"
-  local candidates=(
-    "$TAURI/target/$triple/release/bundle/deb"/*.deb
-    "$TAURI/target/release/bundle/deb"/*.deb
-  )
   local deb=""
-  shopt -s nullglob
-  for pattern in "${candidates[@]}"; do
-    for f in $pattern; do
+  local candidates=(
+    "$TAURI/target/$triple/release/bundle/deb"
+    "$TAURI/target/release/bundle/deb"
+  )
+  for dir in "${candidates[@]}"; do
+    [[ -d "$dir" ]] || continue
+    while IFS= read -r -d '' f; do
       [[ -f "$f" ]] || continue
       deb="$f"
       break 2
-    done
+    done < <(find "$dir" -maxdepth 1 -type f -name '*.deb' -print0)
   done
-  shopt -u nullglob
   if [[ -z "$deb" ]]; then
     echo "error: no .deb under target/*/release/bundle/deb (triple=$triple)" >&2
     return 1

@@ -2,6 +2,15 @@ import { useEffect, useRef, useState } from "react";
 
 const elementSources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
 
+let sharedAudioContext: AudioContext | null = null;
+
+function meterAudioContext(): AudioContext {
+  if (!sharedAudioContext || sharedAudioContext.state === "closed") {
+    sharedAudioContext = new AudioContext();
+  }
+  return sharedAudioContext;
+}
+
 function peakFromAnalyser(analyser: AnalyserNode): number {
   const buf = new Float32Array(analyser.fftSize);
   analyser.getFloatTimeDomainData(buf);
@@ -31,16 +40,28 @@ export function useStereoPeakMeter(
     }
 
     let disposed = false;
-    const ctx = new AudioContext();
+    const ctx = meterAudioContext();
     let source = elementSources.get(mediaEl);
     if (!source) {
-      source = ctx.createMediaElementSource(mediaEl);
-      elementSources.set(mediaEl, source);
+      try {
+        source = ctx.createMediaElementSource(mediaEl);
+        elementSources.set(mediaEl, source);
+      } catch {
+        setLevels([0, 0]);
+        return;
+      }
     }
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 512;
-    source.connect(analyser);
-    analyser.connect(ctx.destination);
+    try {
+      source.connect(analyser);
+      analyser.connect(ctx.destination);
+    } catch {
+      setLevels([0, 0]);
+      return () => {
+        disposed = true;
+      };
+    }
 
     const tick = () => {
       if (disposed) return;
@@ -58,7 +79,6 @@ export function useStereoPeakMeter(
       disposed = true;
       cancelAnimationFrame(rafRef.current);
       analyser.disconnect();
-      void ctx.close();
     };
   }, [enabled, mediaEl, mediaKey]);
 
