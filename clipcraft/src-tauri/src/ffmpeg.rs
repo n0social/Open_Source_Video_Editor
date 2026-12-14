@@ -1374,6 +1374,9 @@ fn hard_concat_two(
   merge_segments_via_concat(&list_path, &out.to_string_lossy(), quality, false)
 }
 
+/// Blend two fully rendered clip segments at the edit (xfade/acrossfade).
+/// Each input already includes that clip's transform/color/effects chain — transitions are not
+/// part of `segment_video_filter_chain`.
 fn merge_pair_with_xfade(
   left: &Path,
   right: &Path,

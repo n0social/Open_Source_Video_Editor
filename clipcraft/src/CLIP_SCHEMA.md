@@ -84,6 +84,21 @@ decode → crop (future) → transform → opacity/blend (B-1.13-08) → color (
 `gblur`, `noise`, `pixelize` (mosaic), `posterize`, `crop`. Export runs effects in array order **after**
 transform and color (`segment_video_filter_chain` in `ffmpeg.rs`).
 
+## Effects vs transitions (do not mix)
+
+| Concern | Where it lives | Inspector tab | Export |
+|---------|----------------|---------------|--------|
+| Blur, mosaic, crop, etc. on one shot | `TimelineClip.effects[]` (V1 + V2 overlay clips) | **Effects** — selected clip | FFmpeg per-segment chain, then concat/xfade |
+| Cross dissolve at an edit | `timeline.transitions[]` (`leadingClipId` → `trailingClipId`) | **Transitions** — fade block or cut pair | `merge_pair_with_xfade` after each clip is rendered **with its own effects** |
+
+Rules:
+
+- Transitions apply only between **adjacent** V1 clips with no gap (`exportableTransitions`).
+- Transition duration shortens the collapsed program timeline by overlapping the outgoing tail and incoming head; it does **not** trim source in/out on the clips themselves.
+- V2 has no transition list in v1; PiP/title overlays composite on top after V1 (+ transitions) is rendered.
+
+Per-segment graph order in Rust: speed → transform → opacity → color → `effects[]` → (optional quality scale). Transition filters never run inside that chain.
+
 ## FFmpeg mapping (deferred)
 
 | Control | Target filter (Agent-Color / Agent-Effects) |

@@ -154,7 +154,7 @@ export function InspectorPanel({
           aria-selected={tab === "effects"}
           aria-controls="inspector-tabpanel-effects"
           className={`tab-strip__tab ${tab === "effects" ? "tab-strip__tab--active" : ""}`}
-          title="Speed & effects"
+          title="Per-clip speed and filter stack"
           onClick={() => setTab("effects")}
         >
           Effects
@@ -166,7 +166,7 @@ export function InspectorPanel({
           aria-selected={tab === "transitions"}
           aria-controls="inspector-tabpanel-transitions"
           className={`tab-strip__tab ${tab === "transitions" ? "tab-strip__tab--active" : ""}`}
-          title="Transitions"
+          title="Cross dissolve at cut between adjacent V1 clips"
           onClick={() => setTab("transitions")}
         >
           Transitions
