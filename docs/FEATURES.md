@@ -203,7 +203,7 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 ## V1.7 — Audio fundamentals
 
 - [x] **Audio track A1** linked/unlinked from V1 clip
-- [x] **Waveforms** drawn on timeline for audio
+- [x] **Waveforms** on A1: FFmpeg min/max envelope per bucket (mono downmix), resampled to clip pixels, disk-cached (`audio_peaks/`, `peaks_v2_minmax`)
 - [x] Expand/collapse track height
 - [x] Import **audio-only** (WAV, MP3, AAC, FLAC)
 - [x] Detach audio from video clip (duplicate audio to A1, mute V1 link — simple)

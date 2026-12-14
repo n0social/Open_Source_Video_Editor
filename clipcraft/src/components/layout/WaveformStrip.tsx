@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useAudioPeaks } from "../../hooks/useAudioPeaks";
+import { resamplePeaksToColumns } from "../../lib/waveformPeaks";
 
 type WaveformStripProps = {
   sourcePath: string;
@@ -19,34 +20,36 @@ export function WaveformStrip({
   heightPx,
 }: WaveformStripProps) {
   const peaks = useAudioPeaks(sourcePath);
+
   const pathD = useMemo(() => {
-    if (!peaks || peaks.length < 2 || widthPx < 2) return "";
+    if (!peaks || peaks.length < 4 || widthPx < 2 || heightPx < 4) return "";
+
     const fullDur = Math.max(sourceDurationSecs, 0.001);
-    const startIdx = Math.floor((trimIn / fullDur) * peaks.length);
-    const endIdx = Math.ceil((trimOut / fullDur) * peaks.length);
-    const slice = peaks.slice(
-      Math.max(0, Math.min(startIdx, peaks.length - 1)),
-      Math.max(1, Math.min(endIdx, peaks.length)),
+    const bucketCount = Math.floor(peaks.length / 2);
+    const startBucket = Math.floor((trimIn / fullDur) * bucketCount);
+    const endBucket = Math.ceil((trimOut / fullDur) * bucketCount);
+    const columns = resamplePeaksToColumns(
+      peaks,
+      startBucket,
+      endBucket,
+      Math.max(1, Math.floor(widthPx)),
     );
-    if (slice.length < 2) return "";
+    if (columns.length === 0) return "";
+
     const midY = heightPx / 2;
-    const step = widthPx / (slice.length - 1);
-    let d = `M 0 ${midY}`;
-    for (let i = 0; i < slice.length; i++) {
-      const amp = Math.min(1, slice[i] ?? 0);
-      const x = i * step;
-      const yTop = midY - amp * (midY - 2);
-      d += ` L ${x} ${yTop}`;
+    const halfH = midY - 1;
+    const step = widthPx / columns.length;
+    let d = "";
+    for (let i = 0; i < columns.length; i++) {
+      const { min, max } = columns[i]!;
+      const yTop = midY - max * halfH;
+      const yBot = midY - min * halfH;
+      if (Math.abs(yTop - yBot) < 0.35) continue;
+      const x = i * step + step * 0.5;
+      d += `M ${x.toFixed(2)} ${yTop.toFixed(2)} L ${x.toFixed(2)} ${yBot.toFixed(2)} `;
     }
-    for (let i = slice.length - 1; i >= 0; i--) {
-      const amp = Math.min(1, slice[i] ?? 0);
-      const x = i * step;
-      const yBot = midY + amp * (midY - 2);
-      d += ` L ${x} ${yBot}`;
-    }
-    d += " Z";
-    return d;
-  }, [peaks, trimIn, trimOut, widthPx, heightPx]);
+    return d.trim();
+  }, [peaks, trimIn, trimOut, widthPx, heightPx, sourceDurationSecs]);
 
   if (!pathD) {
     return (
@@ -67,7 +70,7 @@ export function WaveformStrip({
       preserveAspectRatio="none"
       aria-hidden
     >
-      <path d={pathD} className="waveform-strip__fill" />
+      <path d={pathD} className="waveform-strip__trace" />
     </svg>
   );
 }

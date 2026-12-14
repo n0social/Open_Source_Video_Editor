@@ -648,7 +648,44 @@ pub fn ensure_clip_thumbnail(
   Ok(out)
 }
 
-const AUDIO_PEAK_BUCKETS: usize = 512;
+const AUDIO_PEAK_BUCKETS: usize = 4096;
+
+/// Signed min/max pairs per bucket: `[min0, max0, min1, max1, …]` in `[-1, 1]`.
+fn bucket_min_max_envelope(samples: &[f32], buckets: usize) -> Vec<f32> {
+  if samples.is_empty() {
+    return vec![0.0; buckets * 2];
+  }
+  let bucket_size = (samples.len() + buckets - 1) / buckets;
+  let bucket_size = bucket_size.max(1);
+  let mut out = Vec::with_capacity(buckets * 2);
+  let mut i = 0usize;
+  while out.len() < buckets * 2 && i < samples.len() {
+    let end = (i + bucket_size).min(samples.len());
+    let mut min_v = f32::INFINITY;
+    let mut max_v = f32::NEG_INFINITY;
+    for chunk in samples[i..end].iter() {
+      let v = chunk.clamp(-1.0, 1.0);
+      if v < min_v {
+        min_v = v;
+      }
+      if v > max_v {
+        max_v = v;
+      }
+    }
+    if !min_v.is_finite() {
+      min_v = 0.0;
+      max_v = 0.0;
+    }
+    out.push(min_v);
+    out.push(max_v);
+    i += bucket_size;
+  }
+  while out.len() < buckets * 2 {
+    out.push(0.0);
+    out.push(0.0);
+  }
+  out
+}
 
 fn decode_audio_peak_envelope(source_path: &str) -> Result<Vec<f32>, String> {
   let ffmpeg = resolve_ffmpeg()?;
@@ -659,10 +696,11 @@ fn decode_audio_peak_envelope(source_path: &str) -> Result<Vec<f32>, String> {
       "error",
       "-i",
       source_path,
+      "-vn",
       "-ac",
       "1",
       "-ar",
-      "8000",
+      "16000",
       "-f",
       "f32le",
       "-",
@@ -677,35 +715,15 @@ fn decode_audio_peak_envelope(source_path: &str) -> Result<Vec<f32>, String> {
     ));
   }
 
-  let mut abs_samples = Vec::new();
+  let mut samples = Vec::new();
   for chunk in output.stdout.chunks_exact(4) {
     let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
     if v.is_finite() {
-      abs_samples.push(v.abs());
+      samples.push(v);
     }
   }
 
-  if abs_samples.is_empty() {
-    return Ok(vec![0.0; AUDIO_PEAK_BUCKETS]);
-  }
-
-  let bucket_size = (abs_samples.len() + AUDIO_PEAK_BUCKETS - 1) / AUDIO_PEAK_BUCKETS;
-  let bucket_size = bucket_size.max(1);
-  let mut peaks = Vec::with_capacity(AUDIO_PEAK_BUCKETS);
-  let mut i = 0;
-  while peaks.len() < AUDIO_PEAK_BUCKETS && i < abs_samples.len() {
-    let end = (i + bucket_size).min(abs_samples.len());
-    let max = abs_samples[i..end]
-      .iter()
-      .copied()
-      .fold(0.0f32, |a, b| a.max(b));
-    peaks.push(max.min(1.0));
-    i += bucket_size;
-  }
-  while peaks.len() < AUDIO_PEAK_BUCKETS {
-    peaks.push(0.0);
-  }
-  Ok(peaks)
+  Ok(bucket_min_max_envelope(&samples, AUDIO_PEAK_BUCKETS))
 }
 
 /// Downsampled peak envelope for timeline waveforms (B-1.7-06); disk-cached per source path.
@@ -716,16 +734,17 @@ pub fn ensure_audio_peaks(source_path: &str, cache_dir: &Path) -> Result<Vec<f32
 
   let mut hasher = DefaultHasher::new();
   source_path.hash(&mut hasher);
-  "peaks_v1".hash(&mut hasher);
+  "peaks_v2_minmax".hash(&mut hasher);
   let file_name = format!("peaks_{:016x}.bin", hasher.finish());
   let out = cache_dir.join(file_name);
+  let expected_len = AUDIO_PEAK_BUCKETS * 2;
   if out.is_file() {
     let bytes = std::fs::read(&out).map_err(|e| format!("Read peak cache: {e}"))?;
     let peaks: Vec<f32> = bytes
       .chunks_exact(4)
       .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
       .collect();
-    if peaks.len() == AUDIO_PEAK_BUCKETS {
+    if peaks.len() == expected_len {
       return Ok(peaks);
     }
   }
@@ -1650,6 +1669,52 @@ mod tests {
       .status()
       .expect("spawn ffmpeg");
     assert!(status.success(), "lavfi encode failed for {}", path.display());
+  }
+
+  #[test]
+  fn bucket_min_max_envelope_pairs() {
+    let samples: Vec<f32> = vec![
+      -0.5, -0.2, 0.1, 0.9, 0.0, -0.8, 0.3, 0.3, 0.2, -0.1, 0.05, 0.4,
+    ];
+    let out = bucket_min_max_envelope(&samples, 3);
+    assert_eq!(out.len(), 6);
+    assert!(out[0] <= -0.2);
+    assert!(out[1] >= 0.9);
+    assert!(out[2] <= -0.8);
+    assert!(out[3] >= 0.3);
+  }
+
+  #[test]
+  fn audio_peak_cache_minmax_when_ffmpeg_present() {
+    if skip_without_ffmpeg() {
+      eprintln!("SKIP: ffmpeg/ffprobe not on PATH");
+      return;
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let clip = dir.path().join("tone.wav");
+    let status = StdCommand::new(resolve_ffmpeg().expect("ffmpeg"))
+      .args([
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:sample_rate=16000:duration=2",
+        clip.to_str().expect("path"),
+      ])
+      .status()
+      .expect("spawn ffmpeg");
+    assert!(status.success());
+    let peaks = ensure_audio_peaks(
+      clip.to_str().expect("path"),
+      &dir.path().join("cache"),
+    )
+    .expect("peaks");
+    assert_eq!(peaks.len(), AUDIO_PEAK_BUCKETS * 2);
+    let loudest = peaks
+      .chunks(2)
+      .map(|p| p[0].abs().max(p[1].abs()))
+      .fold(0.0f32, f32::max);
+    assert!(loudest > 0.5, "expected full-scale sine envelope, got {loudest}");
   }
 
   #[test]
