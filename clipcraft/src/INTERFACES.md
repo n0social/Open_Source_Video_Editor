@@ -40,9 +40,7 @@ Shell components under `src/components/layout/`. Wire editor state through these
 | `onSelectAsset?` | `(assetId: string) => void` | Single click → load source (clears timeline selection) |
 | `onOpenSourceAsset?` | `(assetId: string) => void` | Double-click / Enter → load source |
 
-**Templates tab:** switchable stub with decorative “Preview only” cards (no import). **Project Media** remains the only functional tab for bin I/O.
-
-Future: `onAssetDragStart`, drag-to-timeline, template import.
+Future: `onAssetDragStart`, drag-to-timeline.
 
 ## `SourceMonitor`
 

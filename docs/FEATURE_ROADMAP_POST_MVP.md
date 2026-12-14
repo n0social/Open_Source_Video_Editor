@@ -1,7 +1,7 @@
 # Post-MVP feature roadmap (coordination brief)
 
 **Integration branch (baseline):** `cursor/clipcraft-mvp-8a33` — **V1.20 ship polish** (`0.20.0`, roadmap through V1.19).  
-**Purpose:** Sequential, PR-sized breakdown for three post–V1.20 user-facing tracks Sky requested **one at a time**.  
+**Purpose:** Sequential, PR-sized breakdown for post–V1.20 user-facing tracks Sky requested **one at a time** (Templates tab **removed from scope** — see §2).  
 **Companion:** [`FEATURES.md`](./FEATURES.md) · [`BUILDSET.md`](./BUILDSET.md) · [`BUILD_QUEUE.md`](./BUILD_QUEUE.md)
 
 ---
@@ -10,11 +10,12 @@
 
 | Order | Feature | Rationale |
 |-------|---------|-----------|
-| **1** | [Deep save / export UX](#3-deep-save--export-ux) | Finish persistence and delivery clarity before new authoring surfaces. Templates need relink/recent/dirty guards; Effects need users to trust Save vs Export. Unblocks B-1.2-03…07 and release gates without schema risk. |
+| **1** | [Deep save / export UX](#3-deep-save--export-ux) | Finish persistence and delivery clarity before new authoring surfaces. Effects need users to trust Save vs Export. Unblocks B-1.2-03…07 and release gates without schema risk. |
 | **2** | [Effects tab / FX badges](#1-effects-tab--fx-badges-real-ui) | `ClipEffectStub` and inspector chrome exist; speed already ships on Effects tab. Extends export graph incrementally; defers heavy GPU stacks. |
-| **3** | [Templates tab](#2-templates-tab-starter-projects) | Content + catalog work; best after project lifecycle is polished. Research in [`research/templates.md`](./research/templates.md). |
 
-Sky’s “one-by-one” sequencing: **Save/Export → Effects → Templates**.
+Sky’s “one-by-one” sequencing: **Save/Export → Effects**.
+
+**Removed:** Starter **Templates** tab / bundled projects — not in product scope; stub UI deleted (`cursor/remove-templates-tab-8a33`). Historical research remains in [`research/templates.md`](./research/templates.md) only.
 
 ---
 
@@ -100,83 +101,13 @@ Extend clip `effects[]` from stub to **versioned effect instances**:
 
 ---
 
-## 2. Templates tab (starter projects)
+## 2. Templates tab (starter projects) — **removed / out of scope**
 
-### Current MVP state (ships today)
+**Status (2026-12-14):** Sky dropped starter-project templates from the editor scope. The media bin no longer exposes a **Templates** tab (`TemplatesTabPanel` deleted; `MediaBinPanel` is Project Media only). **Post-MVP-TPL**, **Agent-Templates**, and **B-TPL-*** build rows are cancelled in [`BUILD_QUEUE.md`](./BUILD_QUEUE.md).
 
-| Area | What exists |
-|------|-------------|
-| **UI** | [`TemplatesTabPanel.tsx`](../clipcraft/src/components/layout/TemplatesTabPanel.tsx) — tab **enabled**; “Coming soon” badge; **four decorative cards** (no actions). [`MediaBinPanel.tsx`](../clipcraft/src/components/layout/MediaBinPanel.tsx) switches media/templates tabs. |
-| **Welcome** | [`WelcomeScreen.tsx`](../clipcraft/src/components/WelcomeScreen.tsx) — **New project** / **Open project** only; no “from template”. |
-| **Projects** | `.prj` / legacy `.oseproj` via [`oseproj.ts`](../clipcraft/src/oseproj.ts), save/open in [`project-io.ts`](../clipcraft/src/lib/project-io.ts), TopBar menu Save/Save As/Open. |
-| **BUILDSET** | B-1.0-04 stub **done**; template **content** row: “Post–V1.0 (content TBD)”. |
-| **Research** | [`docs/research/templates.md`](./research/templates.md) — starter timelines vs title packs, offline install layout. |
+Welcome screen was never wired for “from template”; no further welcome changes required.
 
-### User-visible goals / acceptance criteria
-
-- **Templates** tab lists **real** starters (thumbnail, name, aspect/duration tags, category filter).
-- **Use template** creates a **new `.prj`** from bundled template (copy to user-chosen path or temp + Save As prompt).
-- Template projects open with **placeholder or bundled media**; missing media uses **relink** flow (when available).
-- Optional: welcome hub **“Start from template”** mirroring tab.
-- Search/filter on tab; no network / account required.
-- Clear distinction: template = **new project**, not import into current bin.
-
-### Data model changes (`.prj`)
-
-- **Template package** (not necessarily the same schema id): e.g. `renderedit.template` manifest:
-
-```json
-{
-  "id": "social-vertical-9x16",
-  "title": "Social vertical",
-  "prjPath": "project.prj",
-  "assetsDir": "media/",
-  "thumb": "thumb.webp"
-}
-```
-
-- Installed under `clipcraft/resources/templates/` (dev) and app resource dir (release).
-- Template **`.prj`** files are normal `renderedit.prj` documents; may reference **relative** asset paths resolved from package root on instantiate.
-- Optional: `templateId` + `templateVersion` metadata fields on project root for telemetry-free “created from” (debug support).
-
-### UI surfaces (files to touch)
-
-| Surface | Files |
-|---------|--------|
-| Templates grid | `TemplatesTabPanel.tsx`, `App.css` |
-| Loader | New `lib/templateCatalog.ts`, `lib/instantiateTemplate.ts` |
-| Tauri | Optional `read_resource_dir`, copy tree to user project folder |
-| Welcome | `WelcomeScreen.tsx`, `App.tsx` phase transitions |
-| Media bin | `MediaBinPanel.tsx` (wire search parity) |
-| Docs | `FEATURES.md`, sample templates README in resources |
-
-### Backend / FFmpeg scope
-
-- **Minimal:** None for static templates (pre-authored `.prj` + media).
-- **Thumbnails:** ffmpeg single-frame or bundled WebP (reuse B-1.0-21 / bin thumbnail pipeline).
-- **Export:** Uses existing export; templates may include V2/title clips — no new codecs required.
-
-### Suggested implementation phases (PR-sized)
-
-1. **TPL-01** — Manifest + catalog loader; tab shows real metadata (no instantiate).
-2. **TPL-02** — Instantiate → new editor session from template `.prj` + asset copy.
-3. **TPL-03** — Ship 2–3 bundled templates (16:9 promo, 9:16 social, podcast bumper).
-4. **TPL-04** — Welcome “from template” + search/category chips.
-5. **TPL-05** — Relink-on-missing integration (requires save/export track relink PR).
-
-### Dependencies & risks
-
-| Dependency | Notes |
-|------------|--------|
-| B-1.2-04 relink | Templates with external media need relink dialog. |
-| B-1.2-03 recent | Nice pairing for “my projects” vs templates. |
-| V1.15 titles / V1.16 V2 | Templates can use existing title/V2 features. |
-
-| Risk | Mitigation |
-|------|------------|
-| Repo size | Keep bundled media small (short loops, SVG titles). |
-| Licensing | Only CC0 / in-house assets in repo. |
-| Path fragility | Relative paths + instantiate copies media beside `.prj`. |
+Prior planning and competitor notes remain archived in [`research/templates.md`](./research/templates.md) for reference only — do not implement without an explicit product reopen.
 
 ---
 
@@ -240,7 +171,6 @@ Extend clip `effects[]` from stub to **versioned effect instances**:
 
 | Dependency | Notes |
 |------------|--------|
-| Templates | Instantiate should use SE-02/03 patterns. |
 | Effects | Users need clear Save before long export experiments. |
 
 | Risk | Mitigation |

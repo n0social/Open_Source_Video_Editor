@@ -88,6 +88,7 @@ _Goal: someone can finish a simple YouTube-style cut today._
 
 - [x] Desktop app window (Tauri) — Win / macOS / Linux targets
 - [x] **Media bin** panel listing imported files (name, duration; thumbnail in V1.0.1 / B-1.0-21)
+- [x] **Starter Templates tab** — removed from scope (2026-12-14); media bin is **Project Media** only
 - [x] **Program monitor** + transport scrubber
 - [x] **Timeline** (one video track); audio follows video until V1.7
 - [x] Toolbar: Import · Slice · Export
