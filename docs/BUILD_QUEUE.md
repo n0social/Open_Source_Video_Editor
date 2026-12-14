@@ -38,7 +38,11 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 - [x] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C** (`cursor/v14-timeline-ux-8a33`, **#40**)
 - [x] **V1.5** Lift / ripple delete — **Agent-Editor-Core** (`cursor/v15-delete-modes-8a33`, **#41**)
+<<<<<<< HEAD
 - [x] **V1.6** Ripple trim tool — **Agent-Editor-Core** (`cursor/v16-ripple-trim-8a33`)
+=======
+- [ ] **V1.6** Ripple trim tool — **Agent-Editor-Core**
+>>>>>>> origin/cursor/clipcraft-mvp-8a33
 
 ### Wave 4 — Train D
 
