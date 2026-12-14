@@ -1982,6 +1982,20 @@ body {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
+.modal-notice {
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.modal-notice--warn {
+  color: var(--cc-text-primary);
+  background: #2a2418;
+  border: 1px solid #4a4028;
+}
+
 .modal-card__title {
   margin: 0 0 0.35rem;
   font-size: 1.05rem;

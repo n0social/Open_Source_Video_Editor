@@ -57,6 +57,11 @@ import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs
 import type { ClipAudioMix } from "./lib/audioLevels";
 import { youtubeChaptersText } from "./lib/exportChapters";
 import { canExportTimeline } from "./lib/exportBuild";
+import {
+  captureExportRangeSnapshot,
+  exportRangeSnapshotChanged,
+  type ExportRangeSnapshot,
+} from "./lib/exportRangeSnapshot";
 import { effectiveExportRange } from "./lib/sequenceMarkers";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
@@ -163,6 +168,8 @@ export default function App() {
   const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
   const [exportWriteChapters, setExportWriteChapters] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const exportRangeOpenSnapshotRef = useRef<ExportRangeSnapshot | null>(null);
+  const [exportRangeStaleAck, setExportRangeStaleAck] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importDestination, setImportDestination] = useState<ImportDestination>("timeline");
   const [mediaSearch, setMediaSearch] = useState("");
@@ -404,11 +411,22 @@ export default function App() {
       showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
+    const rangeStale = exportRangeSnapshotChanged(
+      exportRangeOpenSnapshotRef.current,
+      state.exportRange,
+      duration,
+    );
+    if (rangeStale && !exportRangeStaleAck) {
+      setExportRangeStaleAck(true);
+      return;
+    }
     const exportDefaultPath = await defaultExportSavePath();
     const output = await pickExportPath(exportDefaultPath);
     if (!output) return;
 
     setExportDialogOpen(false);
+    exportRangeOpenSnapshotRef.current = null;
+    setExportRangeStaleAck(false);
     setExporting(true);
     setExportStatus("Starting export…");
 
@@ -478,6 +496,7 @@ export default function App() {
     }
   }, [
     duration,
+    exportRangeStaleAck,
     exportNormalizePeak,
     exportWriteChapters,
     projectSequence.height,
@@ -821,9 +840,17 @@ export default function App() {
     showBanner,
   ]);
 
-  const proceedOpenExportDialog = useCallback(() => {
-    setExportDialogOpen(true);
+  const closeExportDialog = useCallback(() => {
+    setExportDialogOpen(false);
+    exportRangeOpenSnapshotRef.current = null;
+    setExportRangeStaleAck(false);
   }, []);
+
+  const proceedOpenExportDialog = useCallback(() => {
+    exportRangeOpenSnapshotRef.current = captureExportRangeSnapshot(state.exportRange, duration);
+    setExportRangeStaleAck(false);
+    setExportDialogOpen(true);
+  }, [duration, state.exportRange]);
 
   const continuePendingExport = useCallback(
     (pending: PendingExportAction | null) => {
@@ -890,6 +917,25 @@ export default function App() {
     showBanner,
   ]);
 
+  const exportRangeStaleSinceOpen = useMemo(() => {
+    if (!exportDialogOpen) return false;
+    return exportRangeSnapshotChanged(
+      exportRangeOpenSnapshotRef.current,
+      state.exportRange,
+      duration,
+    );
+  }, [duration, exportDialogOpen, state.exportRange]);
+
+  useEffect(() => {
+    if (!exportDialogOpen) return;
+    setExportRangeStaleAck(false);
+  }, [
+    exportDialogOpen,
+    state.exportRange.exportIn,
+    state.exportRange.exportOut,
+    duration,
+  ]);
+
   const splitAtPlayhead = useCallback(() => {
     dispatch({ type: "SPLIT_AT_PLAYHEAD" });
   }, [dispatch]);
@@ -922,7 +968,7 @@ export default function App() {
       if (e.key === "Escape") {
         e.preventDefault();
         if (exportDialogOpen) {
-          setExportDialogOpen(false);
+          closeExportDialog();
           requestAnimationFrame(() => exportButtonRef.current?.focus());
         } else if (importDialogOpen) {
           setImportDialogOpen(false);
@@ -949,7 +995,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exportDialogOpen, importDialogOpen, shortcutOverlayOpen]);
+  }, [closeExportDialog, exportDialogOpen, importDialogOpen, shortcutOverlayOpen]);
 
   const advancePlayhead = useCallback(
     (time: number) => {
@@ -1580,7 +1626,7 @@ export default function App() {
         <AboutDialog ffmpegLabel={ffmpegLabel} onClose={() => setAboutDialogOpen(false)} />
       )}
       {exportDialogOpen && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setExportDialogOpen(false)}>
+        <div className="modal-backdrop" role="presentation" onClick={closeExportDialog}>
           <div
             ref={exportDialogRef}
             className="modal-card"
@@ -1605,6 +1651,13 @@ export default function App() {
                 : `${duration.toFixed(1)}s full sequence`}
               . Choose quality, then pick a save location.
             </p>
+            {exportRangeStaleSinceOpen ? (
+              <p className="modal-notice modal-notice--warn" role="status">
+                In/out or sequence length changed since you opened this dialog. Review the range
+                above, then click{" "}
+                {exportRangeStaleAck ? "Choose location…" : "Confirm range…"} again to continue.
+              </p>
+            ) : null}
             <label className="modal-field">
               <span id="export-quality-label">Quality</span>
               <select
@@ -1643,7 +1696,7 @@ export default function App() {
                 ref={exportCancelRef}
                 type="button"
                 className="btn"
-                onClick={() => setExportDialogOpen(false)}
+                onClick={closeExportDialog}
               >
                 Cancel
               </button>
@@ -1651,9 +1704,15 @@ export default function App() {
                 type="button"
                 className="btn btn--export"
                 onClick={() => requestRunExport()}
-                aria-label="Choose export save location"
+                aria-label={
+                  exportRangeStaleSinceOpen && !exportRangeStaleAck
+                    ? "Confirm export range before choosing save location"
+                    : "Choose export save location"
+                }
               >
-                Choose location…
+                {exportRangeStaleSinceOpen && !exportRangeStaleAck
+                  ? "Confirm range…"
+                  : "Choose location…"}
               </button>
             </div>
           </div>
