@@ -1,361 +1,238 @@
-# RenderEdit transition families — difficulty assessment (research only)
+# Timeline transitions — difficulty assessment
 
 **Branch:** `cursor/research-transitions-difficulty-8a33`  
-**Base:** `cursor/wave3-integration-8a33`  
-**Status:** Research — no implementation  
+**Status:** Research only (no implementation)  
 **Last updated:** 2026-12-14  
-**Product:** RenderEdit (ClipCraft codebase) · export stack FFmpeg **`xfade`** / **`acrossfade`**
+**Baseline:** `origin/cursor/wave3-integration-8a33` (RenderEdit Studio / ClipCraft — Tauri + React + bundled FFmpeg)  
+**Audience:** Coordinator (Sky), Agent-Transitions, export (S6), timeline UI (S2/S9), playback (S4)
 
-**Companion:** [`transitions.md`](./transitions.md) (V1.14 cross-dissolve plan) · [`FFMPEG.md`](../FFMPEG.md)
-
----
-
-## Executive summary
-
-Difficulty key: **S** = small (days of focused work once foundation lands), **M** = medium, **L** = large, **XL** = extra-large / different product surface.
-
-| Family | Item | Difficulty | Shipped? | FFmpeg primary | Audio default | UI/schema lift |
-|--------|------|------------|----------|----------------|---------------|----------------|
-| **Dissolve** | Cross Dissolve | **S** | **Yes** (export + timeline UI) | `xfade=transition=fade` | `acrossfade` (tri/tri) | Baseline (`crossDissolve`) |
-| **Dissolve** | Additive Dissolve | **S** | No | `xfade=transition=dissolve` | `acrossfade` | Enum + name map |
-| **Dissolve** | Non-Additive Dissolve | **M** | No | Custom `expr` / `tblend` / geql stack | `acrossfade` | Type + “parity note” in UI |
-| **Dissolve** | Dip To Black | **M** | No | `xfade=transition=fadeblack` | Dip chain (`afade` out → silence → in) | Type + audio branch in Rust |
-| **Dissolve** | Dip To White | **M** | No | `xfade=transition=fadewhite` | Same as dip black | Same |
-| **Dissolve** | Film Dissolve | **M–L** | No | `dissolve` + `fadegrays` / `noise` overlay | `acrossfade` or dip-like | Optional grain/curve params |
-| **Dissolve** | Morph Cut | **XL** | No | Not `xfade` (optical flow / ML) | Crossfade or cut | Separate feature flag / plugin |
-| **Slide** | Slide | **S** | No | `slideleft` / `slideright` / `slideup` / `slidedown` | `acrossfade` | Direction param |
-| **Slide** | Push | **S** | No | `coverleft` / `coverright` / `coverup` / `coverdown` | `acrossfade` | Direction (cover vs reveal) |
-| **Slide** | Split | **S** | No | `vertopen` / `vertclose` / `horzopen` / `horzclose` | `acrossfade` | Variant enum |
-| **Slide** | Center Split | **M** | No | Combo / `squeezeh`+`squeezev` / custom `expr` | `acrossfade` | Variant + preview cost |
-| **Slide** | Band Slide | **S** | No | `hlslice` / `hrslice` / `vuslice` / `vdslice` | `acrossfade` | Direction |
-| **Slide** | Whip | **L** | No | `hlwind` / `hrwind` / … or `hblur` composite | `acrossfade` (weak parity) | Motion / blur params |
-| **Wipe** | Wipe (cardinal) | **S** | No | `wipeleft` / `wiperight` / `wipeup` / `wipedown` | `acrossfade` | Direction enum |
-| **Wipe** | Wipe (diagonal) | **S** | No | `wipetl` / `wipetr` / `wipebl` / `wipebr` | `acrossfade` | Direction enum |
-| **Wipe** | Band Wipe | **S** | No | Same slice presets as band slide | `acrossfade` | Alias / naming in library |
-| **Wipe** | Barn Doors | **S** | No | `vertopen` / `horzopen` (and close variants) | `acrossfade` | Horizontal vs vertical |
-| **Wipe** | Radial Wipe | **S** | No | `xfade=transition=radial` | `acrossfade` | Optional invert (`circleclose`) |
-| **Wipe** | Clock Wipe | **M** | No | `circleopen` / `circleclose` (clock ≈ iris) | `acrossfade` | Start angle / CW not in xfade |
-| **Wipe** | Checker Wipe | **L** | No | Custom `expr` on `xfade` or geql mask animation | `acrossfade` | Grid size param |
-
-**Foundation (all families):** **M** — one-time work to pass `transition_type` through export, map to FFmpeg names, extend schema, transition picker UI, and category-appropriate preview. **Cross dissolve is already end-to-end** except the wire field is ignored in Rust (hard-coded `fade`).
-
-**Recommended phasing:** (1) plumbing + cardinal wipes + slides + dips video-only spike, (2) audio dip policy, (3) dissolve variants + barn/radial/split, (4) checker/whip/center-split custom graphs, (5) morph cut out of band.
+**Companion docs:** [`transitions.md`](./transitions.md) · [`EFFECTS_DIFFICULTY_ASSESSMENT.md`](./EFFECTS_DIFFICULTY_ASSESSMENT.md) (transition rows in effects pack) · [`FEATURES.md`](../FEATURES.md) · [`BUILDSET.md`](../BUILDSET.md) · [`CLIP_SCHEMA.md`](../../clipcraft/src/CLIP_SCHEMA.md)
 
 ---
 
-## 1. Current implementation baseline
+## 1. Executive summary
 
-### 1.1 Data model & UI
+V1.14 **cross dissolve** is **shipped end-to-end**: timeline object, overlap duration math, inspector tab, and export via pairwise **`xfade=transition=fade`** + **`acrossfade`**. Extending to Premiere/Resolve-style **libraries** (wipes, dips, irises, slides) is **mostly small-to-medium** per type because overlap timing and segment merge plumbing already exist; the hard parts are **audio semantics per type**, **program-monitor preview**, **V2-track transitions**, and **transition picker UX** at scale.
 
-| Layer | Location | Behavior today |
-|-------|----------|----------------|
-| **Timeline type** | `clipcraft/src/types.ts` | `TimelineTransition = CrossDissolveTransition` only (`type: "crossDissolve"`). |
-| **Project IO** | `clipcraft/src/oseproj.ts` | `OseprojTransition.type` locked to `"crossDissolve"`. |
-| **Layout** | `clipcraft/src/lib/transitions.ts` | Overlap semantics: sequence duration subtracts transition length; `exportableTransitions` requires adjacent V1 clips. |
-| **Inspector** | `InspectorTransitionsTab.tsx` | Add/remove/resize cross dissolve only; no library picker. |
-| **Timeline chrome** | `TimelineChrome.tsx` | Generic transition block + resize handles (type-agnostic chrome). |
+| Metric | Count |
+|--------|------:|
+| **Transition families assessed** | 12 (+ cross dissolve shipped) |
+| Difficulty **S** (per type after foundation) | 6 |
+| Difficulty **M** | 4 |
+| Difficulty **L** | 2 |
+| **Foundation work items** | 5 (enum, Rust map, audio planner, preview tier, catalog UI) |
 
-### 1.2 Export payload (frontend)
+**Recommended first pack (post foundation):** Linear Wipe (4 directions), Dip to Black, Iris Round (`circleopen`).
 
-`exportTimeline` in `clipcraft/src/lib/tauri.ts` builds wire objects from `exportableTransitions()`:
-
-- `leading_clip_id`, `trailing_clip_id`, `duration_secs`
-- **`transition_type` is always hard-coded `"crossDissolve"`** — does not read `t.type` (redundant today but blocks multi-type).
-
-`clipcraft/src/lib/exportBuild.ts` only collapses V1/A1 clip lists; **it does not touch transitions** (transitions are assembled in `tauri.ts`).
-
-`clipcraft/src/clip-schema.ts`:
-
-```ts
-export interface ExportTransitionWire {
-  transition_type: "crossDissolve";
-}
-```
-
-### 1.3 Export execution (Rust / FFmpeg)
-
-`ExportTransition` in `clipcraft/src-tauri/src/ffmpeg.rs` includes `transition_type: String` (default empty), but **`merge_pair_with_xfade` does not accept it** — video always uses:
-
-```text
-[0:v][1:v]xfade=transition=fade:duration=…:offset=…[vout]
-```
-
-Audio (when present): **`acrossfade=d=…:c1=tri:c2=tri`** with `aformat` to 48 kHz stereo; missing streams padded via `anullsrc`. Same duration as video. Export loop: per-clip segments → pairwise merge when `find_export_transition` matches clip IDs (`ffmpeg.rs` ~1648–1666).
-
-**Bundled FFmpeg reference:** system probe on dev VM is **FFmpeg 6.1** with **58 named `xfade` transitions** (indices 0–57) plus **`expr`** for custom.
-
-### 1.4 Preview (program monitor)
-
-No FFmpeg-backed transition preview in-app was found on this branch: playback uses standard clip/video plumbing; timeline shows a fade **block** but program output does **not** visibly blend overlapping A/B frames for dissolves in the general case (export is source of truth). Any new family multiplies preview cost (see §5).
+**Honest parity:** FFmpeg `xfade` covers many NLE transitions visually; **dip-to-black audio** and **custom motion** (push/slide with separate backgrounds) diverge from Adobe defaults. **Real-time preview** of wipes will be approximate in WebView unless a canvas/WebGL compositor is invested in.
 
 ---
 
-## 2. Shared foundation work (before scaling families)
+## 2. Codebase baseline (what exists today)
+
+| Area | Location | State |
+|------|----------|--------|
+| **Transition type** | `clipcraft/src/types.ts` → `CrossDissolveTransition` only | `type: "crossDissolve"`; union not yet extensible in TS but JSON-friendly. |
+| **Layout / edits** | `clipcraft/src/lib/transitions.ts` | Adjacency checks, default 12 frames, duration secs from sequence fps, exportable transition list. |
+| **Timeline UI** | `TimelineChrome.tsx`, fade block rendering | Cross dissolve block; resize handles (V1.14-04). |
+| **Inspector** | `InspectorTransitionsTab.tsx` | Add/remove cross dissolve; frame + second duration. **No type picker.** |
+| **Export wire** | `ExportTransitionWire` in `clip-schema.ts`, `tauri.ts` | Sends `transition_type: "crossDissolve"` always. |
+| **Rust wire** | `ExportTransition.transition_type: String` in `ffmpeg.rs` | Field exists; **ignored** in merge. |
+| **Export merge** | `merge_pair_with_xfade` in `ffmpeg.rs` | Hard-coded `xfade=transition=fade`; `acrossfade` with `aformat` + `anullsrc` padding for missing audio. |
+| **Planner** | `export_timeline` pairwise merge | When transitions present, re-encodes join path (no concat-copy across dissolve). |
+| **Sequence** | V1.13 sequence fps/size on export | Required for frame-accurate duration and scale before `xfade`. |
+
+**Not shipped:** transition library store, wipes/dips/irises on timeline, `transition_type` routing in Rust, per-type audio graphs, dissolve preview fidelity in program monitor, transitions on **V2** overlay cuts.
+
+---
+
+## 3. Shared foundation (blocks all new types)
 
 | Work item | Difficulty | Notes |
-|-----------|------------|--------|
-| **`merge_pair_with_xfade(..., transition_kind)`** | **S** | Thread `ExportTransition.transition_type`; map internal enum → FFmpeg `transition=` string. |
-| **Fallback policy** | **S** | Unknown type → `fade` or fail export with clear error (prefer fail for editor trust). |
-| **TS discriminated union** | **M** | Replace single alias with `{ type, …params }`; migrate `crossDissolve`; version `oseproj`. |
-| **Wire schema** | **S** | Widen `ExportTransitionWire.transition_type` union + optional `params` object (direction, etc.). |
-| **`tauri.ts` export mapping** | **S** | `transition_type: t.type` (+ serialize params). |
-| **Inspector / library UX** | **M** | Premiere-style categorized list; keep one transition per edit point. |
-| **Timeline visuals** | **S–M** | Icon/label per type on block; optional color by family. |
-| **Audio planner** | **M** | Single function: given video transition family → audio filter graph (see §4). |
-| **Tests** | **M** | Rust integration tests: 2-clip graphs per type; golden frame hash optional. |
+|-----------|------------|-------|
+| **T-01** Extend `TimelineTransition` union + project schema | **S** | Add enum variants; migration keeps `crossDissolve` as default. Optional `direction` / `holdBlackFrames` params. |
+| **T-02** Map TS type → FFmpeg `xfade` name in Rust | **S** | `merge_pair_with_xfade(..., transition_name)`; validate against bundled `ffmpeg -filters`. |
+| **T-03** Audio planner per transition family | **M** | Cross dissolve: keep `acrossfade`. Dip: `afade` out/in or split graph — **do not** reuse crossfade-only path. Wipes: usually `acrossfade` under wipe. |
+| **T-04** Inspector + timeline affordances | **M** | Type picker or library drag; timeline block icon/label per type; same resize UX as dissolve. |
+| **T-05** Preview tier | **M–L** | CSS `clip-path` / opacity for wipes & dips; irises need canvas mask; document “export truth” vs preview. |
 
-Once foundation is **M** (~1 cohesive milestone), most **S** xfade presets are **configuration only**.
+**Without T-01–T-03, adding FFmpeg names is a one-line spike** — not shippable product (wrong audio on dips, no UI discovery).
 
 ---
 
-## 3. Family assessments
+## 4. Difficulty legend
 
-### 3.1 Dissolve family
-
-#### Cross Dissolve — **S** — **Shipped**
-
-| Aspect | Detail |
-|--------|--------|
-| **FFmpeg** | `transition=fade` (default crossfade). `dissolve` is a **different** preset (random/dither feel). |
-| **Audio** | `acrossfade` with triangular curves — **implemented**. |
-| **UI/schema** | Shipped model; export wire ignores type in Rust. |
-| **Preview** | Opacity cross-blend between last frame of A and first of B is feasible in CSS/canvas — **not required for parity** with export today. |
-| **Premiere parity** | Default “Cross Dissolve” ≈ FFmpeg `fade`. Good enough for offline ship. |
-
-#### Additive Dissolve — **S**
-
-| Aspect | Detail |
-|--------|--------|
-| **FFmpeg** | `transition=dissolve` (built-in preset #25). |
-| **Audio** | Standard `acrossfade` (Premiere still crosses audio on dissolves). |
-| **UI/schema** | New enum value `additiveDissolve` → map to `dissolve`. |
-| **Preview** | Hard to match dither without shader; show simplified crossfade or static icon during scrub. |
-| **Premiere parity** | “Additive” in Premiere brightens overlapping regions; FFmpeg `dissolve` is **approximate**, not identical math. Document as “best-effort.” |
-
-#### Non-Additive Dissolve — **M**
-
-| Aspect | Detail |
-|--------|--------|
-| **FFmpeg** | No single preset. Options: `xfade=transition=custom:expr=…` if expression matches; or decode both streams and **`tblend=all_mode=max`** / **`blend=all_mode=lighten`** over overlap window with timed opacity envelopes. |
-| **Audio** | `acrossfade` unchanged. |
-| **UI/schema** | New type; no extra params for v1 of preset. |
-| **Preview** | Needs per-pixel max blend in canvas/WebGL for fidelity — **M** preview alone. |
-| **Premiere parity** | Noticeably different if implemented as plain `fade`. Label “Non-additive (approx.)” unless custom graph lands. |
-
-#### Dip To Black / Dip To White — **M**
-
-| Aspect | Detail |
-|--------|--------|
-| **FFmpeg video** | `fadeblack` / `fadewhite` — presets #12 / #13. |
-| **Audio** | Premiere: **fade out → hold silence → fade in**, not equal-power crossfade through overlap. Implement **`afade=t=out`** on tail of A, **`afade=t=in`** on head of B, aligned to overlap; or short mute in middle. **Requires branching** in `merge_pair_with_xfade` audio section today (always `acrossfade`). |
-| **UI/schema** | `dipToBlack` / `dipToWhite`. |
-| **Preview** | Single-ramp to black/white then reveal B — easy in canvas (flash) — **easier than cross dissolve preview**. |
-| **Premiere parity** | Video strong; audio dip behavior must be explicitly matched (don’t use `acrossfade` alone). |
-
-#### Film Dissolve — **M–L**
-
-| Aspect | Detail |
-|--------|--------|
-| **FFmpeg** | Composite approach: base `dissolve` or `fadeslow` + optional **`noise`** / **`geq`** flicker, or `fadegrays` for desaturated mid-point. True film gate/weave is **L** (overlay assets). |
-| **Audio** | Usually same as cross dissolve; optional slight level dip — **M** if emulating Premiere’s “film” audio. |
-| **UI/schema** | `filmDissolve`; optional sliders (grain, softness) → **L** if exposed. |
-| **Preview** | Grain needs noise texture or shader — **M**. |
-| **Premiere parity** | “Film Dissolve” is look-driven; FFmpeg can suggest mood, not match plugin quality without assets. |
-
-#### Morph Cut — **XL**
-
-| Aspect | Detail |
-|--------|--------|
-| **FFmpeg** | **Not an xfade family item.** Requires face alignment, optical flow, intermediate morph frames (external ML or `minterpolate` + heuristics). Far beyond `xfade`/`acrossfade`. |
-| **Audio** | Often hard cut or minimal crossfade; speech continuity is ML problem. |
-| **UI/schema** | Separate product decision (GPU, model bundle, legal). |
-| **Preview** | Must run same engine as export — **XL**. |
-| **Premiere parity** | Adobe Sensei-only class; **do not scope** under transition enum extension. |
+| Size | Meaning |
+|------|---------|
+| **S** | Same overlap math as cross dissolve; change `xfade` transition name (and optionally audio stays `acrossfade`); ≤1 agent slice after foundation. |
+| **M** | Different audio policy, extra params, or non-trivial preview; inspector/timeline polish. |
+| **L** | V2 compositing, multi-track overlap, or preview/export parity requiring new playback engine work. |
 
 ---
 
-### 3.2 Slide family
+## 5. Per-transition assessment
 
-Premiere **Slide** vs **Push**: Slide moves A off and B on in parallel; **Push** (FFmpeg **cover***) moves B over A. FFmpeg **reveal*** is the inverse (A moves off revealing B). Map UX labels explicitly in the name table.
+Assumes **adjacent V1 clips**, sequence-conformed segments, and **pairwise** merge (current architecture).
 
-#### Slide (cardinal) — **S**
+### 5.1 Shipped
 
-| FFmpeg | `slideleft`, `slideright`, `slideup`, `slidedown` (#5–8). |
-| Params | `direction: "left" \| "right" \| "up" \| "down"`. |
+| Transition | D | FFmpeg | Audio | Preview | Notes |
+|------------|---|--------|-------|---------|-------|
+| **Cross dissolve** | **S** | `xfade=transition=fade` | `acrossfade` + silence padding | Timeline block; program blend **partial** | Shipped; wire `transition_type` unused in Rust. |
 
-#### Push — **S**
+### 5.2 FFmpeg `xfade` family (video overlap unchanged)
 
-| FFmpeg | `coverleft`, `coverright`, `coverup`, `coverdown` (#50–53). |
+| Transition | D | FFmpeg `transition=` | Audio | Preview | Premiere parity |
+|------------|---|----------------------|-------|---------|-----------------|
+| **Linear wipe L/R/U/D** | **S** | `wipeleft`, `wiperight`, `wipeup`, `wipedown` | `acrossfade` (typical) | `clip-path` animate approx | Strong; angle UI can map to 4 presets first. |
+| **Iris round open/close** | **S** | `circleopen`, `circleclose` (verify look vs `circlecrop`) | `acrossfade` | Radial CSS/canvas mask | Good for center iris; off-center iris needs params FFmpeg may lack. |
+| **Cross dissolve (variant)** | **S** | `dissolve` vs `fade` | Same as fade | Same | Pick one name in catalog; avoid duplicate UX. |
+| **Slide / push** | **M** | `slideleft`, `slideright`, … | `acrossfade` | Motion preview harder than wipe | Looks like push; differs from Premiere “push” with background track. |
+| **Radial / clock wipe** | **S** | `radial`, `wipetl`, … | `acrossfade` | Canvas | Many presets; catalog curation needed. |
+| **Zoom / squeeze** | **M** | `zoomin`, `squeezeh`, … | `acrossfade` | Weak in CSS | Acceptable stylized transitions. |
 
-#### Split — **S**
+### 5.3 Dips and through-color
 
-| FFmpeg | `vertopen`, `vertclose`, `horzopen`, `horzclose` (#21–24). Premiere “Split” often symmetric from center — **open** variants match. |
+| Transition | D | FFmpeg | Audio | Preview | Premiere parity |
+|------------|---|--------|-------|---------|-----------------|
+| **Dip to black** | **M** | `xfade=transition=fadeblack` | **Not** simple `acrossfade`: fade out A, optional hold, fade in B (`afade` chain) | Opacity dip approx | Semantic match if audio ducks through silence. |
+| **Dip to white** | **M** | `fadewhite` | Same as dip black | Flash approx | Same audio policy as black. |
+| **Fade through dip (custom color)** | **L** | No single `xfade` for arbitrary color | Custom | WebGL | Defer; not in standard `xfade` enum. |
 
-#### Center Split — **M**
+### 5.4 Non-`xfade` or composite (defer)
 
-| FFmpeg | No dedicated preset. Candidates: `squeezeh` / `squeezev` (#41–42), or chained graphs, or custom `expr`. |
-| Preview | Dual-clip translate from center — **M** in canvas. |
-
-#### Band Slide — **S**
-
-| FFmpeg | `hlslice`, `hrslice`, `vuslice`, `vdslice` (#31–34). Premiere band width control **not** in xfade — fixed band geometry (**parity: partial**). |
-
-#### Whip — **L**
-
-| FFmpeg | `hlwind`, `hrwind`, `vuwind`, `vdwind` (#46–49) or `hblur` during `xfade` window via pre-filter. Premiere whip pan is **motion blur + high velocity** — wind presets are stylized. |
-| Audio | Often whoosh SFX in Premiere; not in core transition — `acrossfade` only. |
-| Preview | High motion + blur — **L** without WebGL. |
-
-**Slide family audio (default):** **`acrossfade`** for all except optional whip SFX (out of scope).
-
----
-
-### 3.3 Wipe family
-
-#### Standard wipe (cardinal + diagonal) — **S**
-
-| FFmpeg | Cardinal: `wipeleft`…`wipedown`. Diagonal: `wipetl`, `wipetr`, `wipebl`, `wipebr`. |
-| UI | Premiere supports angle — FFmpeg has **discrete set** only unless custom `expr`. **Angle wipe → M** (map to nearest cardinal or custom geql). |
-
-#### Band Wipe — **S**
-
-Same as band slide slice transitions; differentiate in UI taxonomy only.
-
-#### Barn Doors — **S**
-
-| FFmpeg | `horzopen` / `horzclose` / `vertopen` / `vertclose` — classic double-door. |
-
-#### Radial Wipe — **S**
-
-| FFmpeg | `radial` (#14); iris variants `circleopen` / `circleclose` (#19–20). |
-
-#### Clock Wipe — **M**
-
-| FFmpeg | Closest: `circleopen` with fixed center. Premiere clock wipe start angle / hand sweep **not exposed** in xfade API. |
-| Workaround | Custom `expr` on `xfade` (polar angle threshold animated) — **M** Rust + validation. |
-
-#### Checker Wipe — **L**
-
-| FFmpeg | No preset. Build animated checker mask: **`geq`** / **`blend`** with time-varying expressions, or `xfade=transition=custom:expr=…` if maintainable. |
-| Preview | Full mask animation — **L**. |
-| Premiere parity | Weak unless custom mask pipeline invested. |
-
-**Wipe family audio (default):** **`acrossfade`** under wipe (Premiere default). Optional dip unrelated.
+| Transition | D | Approach | Notes |
+|------------|---|----------|-------|
+| **Luma fade / film burn** | **L** | Custom shaders or multi-pass | Not in bundled `xfade` set; research only. |
+| **Transition on V2 cut** | **L** | Compositor must overlap two overlay segments | V1.16 PiP path; separate from V1 edge model. |
+| **Audio-only crossfade** | **M** | `acrossfade` without video `xfade` | Useful for J-cuts; different timeline UX (no video block). |
 
 ---
 
-## 4. Audio strategy matrix
+## 6. Transition library UX (Premiere / Resolve patterns)
 
-| Video transition class | Recommended export audio | vs today |
-|------------------------|---------------------------|----------|
-| Cross / additive / non-additive / film dissolve | `acrossfade` (tri/tri or configurable curves) | **Same** |
-| Slides / wipes / splits / radial / clock (checker) | `acrossfade` | **Same** |
-| Dip to black / white | `afade` out/in + gap or `volume=0` plateau | **New branch** |
-| Morph cut | Clip-dependent; often cut | **XL** |
+| Feature | Difficulty | Notes |
+|---------|------------|-------|
+| **Single-type tab (today)** | — | Add cross dissolve on selected cut. |
+| **Categorized library grid** | **M** | Thumbnails + search; store is **static JSON** in app (no cloud). |
+| **Drag to edit point** | **M** | Hit-test edit point between clips; reject gaps/non-adjacency (existing rules). |
+| **Favorites / recents** | **S** | localStorage or project metadata. |
+| **Default duration prefs** | **S** | Global default frames (Premiere-style); still per-transition override. |
+| **Replace transition type in place** | **S** | Keep `durationFrames`, swap `type` + params. |
 
-**A1 detached / mix:** Wave-3 export already mixes A1 after V1 composite. Transition audio today only affects **embedded** clip audio in pairwise merge. Extending dips/crossfades to **detached A1** under the same edit point is **M** additional (not shown in `merge_pair_with_xfade` scope) — call out as integration risk.
-
----
-
-## 5. Preview limits (RenderEdit / Tauri)
-
-| Tier | Types | Approach | Difficulty |
-|------|-------|----------|------------|
-| **P0** | Cross dissolve | Two-video opacity blend in program monitor during overlap window | **M** |
-| **P1** | Dips | Fade program to solid color, then show B | **S** |
-| **P2** | Cardinal wipe/slide/push | CSS `clip-path` / transform on A and B with synchronized clocks | **M** per direction set |
-| **P3** | Radial, barn doors, split | SVG/canvas masks | **M–L** |
-| **P4** | Dissolve (dither), checker, whip, film grain | WebGL shaders or accept “export only” badge | **L** |
-| **P5** | Morph cut | N/A in xfade scope | **XL** |
-
-**Policy recommendation:** Ship **export-first** for P3+ with inspector note: “Preview approximate.” FFmpeg remains authoritative (per [`transitions.md`](./transitions.md) §8.3).
+**Scope guard:** V1.14 explicitly **no library store**; first library milestone is **post–V1.20** per BUILDSET — this assessment sizes **engineering**, not V1.14 re-scope.
 
 ---
 
-## 6. UI / schema extension sketch
+## 7. Export & performance
 
-```ts
-// Illustrative — not implemented
-export type TimelineTransition =
-  | { type: "crossDissolve"; … }
-  | { type: "dipToBlack"; … }
-  | { type: "wipe"; direction: WipeDirection; … }
-  | { type: "slide"; direction: SlideDirection; … };
-```
+| Topic | Difficulty | Detail |
+|-------|------------|--------|
+| **Pairwise N-clip chain** | **S** (existing) | Already re-encodes per join; wipes don’t change asymptotic cost. |
+| **Single `filter_complex` chain** | **M** | Optional optimization; debugging harder than pairwise. |
+| **Compact quality (720p)** | **S** | Scale segments **before** `xfade` (same as dissolve). |
+| **Progress UX** | **S** | Reuse phases; message can include transition name. |
+| **Bundled FFmpeg pin** | **S** | CI assert `xfade` supports chosen names (`FFMPEG.md`). |
 
-- Persist in `oseproj` with **`schema` version bump** and migration: unknown types round-trip as `crossDissolve` or blocked load.
-- Rust: `match transition_type.as_str()` → FFmpeg string + audio planner.
-- Optional shared **`transitionParams`** JSON for angle, band width, start angle (checker grid) — only when FFmpeg supports or custom graph reads them.
-
-**Premiere library UX:** Group by **Dissolve / Slide / Wipe** in Transitions tab; drag or “Apply at edit” on selected cut — same adjacency rules as today.
+**Risk:** Long exports on many joins — already true for dissolves; wipes don’t add a faster path.
 
 ---
 
-## 7. FFmpeg approach reference (quick map)
+## 8. Playback preview (S4)
 
-| Premiere-style name | FFmpeg `transition=` | Notes |
-|---------------------|----------------------|--------|
-| Cross dissolve | `fade` | Shipped (hard-coded) |
-| Additive dissolve | `dissolve` | |
-| Dip black / white | `fadeblack` / `fadewhite` | |
-| Film-ish | `fadeslow`, `fadegrays` + noise | Composite |
-| Slide | `slide*` | |
-| Push | `cover*` | |
-| Reveal (inverse push) | `reveal*` | |
-| Split / barn | `vertopen/close`, `horzopen/close` | |
-| Band | `hlslice`, `hrslice`, `vuslice`, `vdslice` | |
-| Wipe | `wipe*`, `wipetl`… | |
-| Radial / iris | `radial`, `circleopen/close` | |
-| Whip (approx) | `*wind`, `hblur` | |
-| Checker / arbitrary | `custom` + `expr` or geql mask | **L** |
+| Approach | D | Fit |
+|----------|---|-----|
+| **Opacity-only dissolve** | **S** | Already partial; good enough for cross dissolve. |
+| **CSS clip-path wipes** | **M** | Time-synced to playhead over overlap window. |
+| **Canvas/WebGL mask** | **L** | Iris, radial, slide fidelity; matches export closer. |
+| **FFmpeg frame server** | **XL** | Offline app shouldn’t depend on per-scrub encode. |
 
-Custom geql path (when presets fail): scale/pad both inputs to sequence size → overlap segment → **`blend`** or **`overlay`** with animated alpha mask generated via **`geq`** on `T` (timeline in transition) — higher CPU, same offset math as `xfade`.
+**Recommendation:** Ship **export-accurate** transitions first; label preview “approximate” for non-dissolve types until Pack 2 preview investment.
 
 ---
 
-## 8. Risks and dependencies
+## 9. Phased rollout
 
-1. **`transition_type` ignored in Rust** — multi-type work is blocked until `merge_pair_with_xfade` reads wire field.
-2. **Pairwise re-encode** — each new type inherits same performance profile as cross dissolve (no concat-copy across edits).
-3. **Geometry** — segments must match sequence WxH/fps before `xfade` (existing `export_segment` path must already conform — verify on wave-3 for compact quality).
-4. **Dip audio semantics** — mistaken `acrossfade` will fail Premiere-trained ear tests.
-5. **Preview divergence** — library size × preview tier = support burden; gate types in UI by preview tier if needed.
-6. **Morph cut** — track as separate research / not in xfade milestone.
+### Pack 0 — Plumbing (prerequisite)
 
----
+- T-01…T-03: enum, Rust `transition_type` map, audio planner for **dip** vs **crossfade** families.
+- Unit tests: Rust golden strings for each mapped `xfade` name.
 
-## 9. Suggested delivery waves (difficulty-only)
+### Pack 1 — High-value types
 
-| Wave | Contents | Aggregate |
-|------|----------|-----------|
-| **W0** | Wire `transition_type` + name map + tests | **M** |
-| **W1** | All **S** video presets (slides, pushes, wipes, dips video, additive) | **M** after W0 |
-| **W2** | Dip audio + inspector library shell | **M** |
-| **W3** | Center split, clock wipe custom, non-additive blend | **M–L** |
-| **W4** | Checker wipe, whip polish, film dissolve look | **L** |
-| **—** | Morph cut | **XL** (out of band) |
+| Deliver | Items |
+|---------|--------|
+| Video | Linear wipe (4 dirs), dip to black, iris round (open) |
+| UI | Inspector type dropdown + static catalog section |
+| Rationale | All use existing overlap model; teaches audio split for dips. |
 
----
+### Pack 2 — Library polish
 
-## 10. Code references
+| Deliver | Items |
+|---------|--------|
+| Video | Slide/push presets, radial/clock wipes, dip to white |
+| UI | Transitions tab library grid, favorites |
+| Preview | Wipe clip-path prototype |
 
-| Concern | Path |
-|---------|------|
-| Pairwise xfade + acrossfade | `clipcraft/src-tauri/src/ffmpeg.rs` — `merge_pair_with_xfade` |
-| Export transition struct | `clipcraft/src-tauri/src/ffmpeg.rs` — `ExportTransition` |
-| Export loop | `clipcraft/src-tauri/src/ffmpeg.rs` — transition merge ~L1648+ |
-| Wire payload | `clipcraft/src/lib/tauri.ts` — `transitionsWire` |
-| Schema wire type | `clipcraft/src/clip-schema.ts` — `ExportTransitionWire` |
-| Timeline model | `clipcraft/src/types.ts` — `CrossDissolveTransition` |
-| Layout / exportable | `clipcraft/src/lib/transitions.ts` |
-| Primary clip build (no transitions) | `clipcraft/src/lib/exportBuild.ts` |
+### Pack 3 — Advanced
+
+| Deliver | Items |
+|---------|--------|
+| V2 transitions, luma/custom, J/L-cut audio-only | **L** items; separate BUILDSET-V2 entries |
 
 ---
 
-## 11. Decision log
+## 10. Risks & dependencies
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| `transition_type` ignored in Rust | User picks wipe, gets dissolve | T-02 gate + export integration test |
+| Dip uses `acrossfade` | Audible bleed / wrong feel | T-03 audio planner; document in FEATURES |
+| A1 detached under transition | Ambiguous mix | Follow-up policy in `transitions.md` §8.1 |
+| Trim/split under transition | Broken edge IDs | Keep edge model on clip pair instances; validate on export |
+| Preview ≠ export | Trust loss | Per-type preview badge |
+| FFmpeg version drift | Missing wipe name | Bundle pin + `-filters` CI |
+
+**Dependencies:** V1.13 sequence settings (shipped), V1.14 transition model (shipped), B-1.20 bundled FFmpeg (shipped on wave3), optional V1.16 V2 for overlay transitions.
+
+---
+
+## 11. FFmpeg `xfade` cheat sheet (planned catalog)
+
+| User name | `transition=` | Pack |
+|-----------|---------------|------|
+| Cross dissolve | `fade` | **Shipped** |
+| Dip to black | `fadeblack` | 1 |
+| Dip to white | `fadewhite` | 2 |
+| Wipe left/right/up/down | `wipeleft` … | 1 |
+| Iris round | `circleopen` / `circleclose` | 1 |
+| Slide left/right | `slideleft` … | 2 |
+| Radial wipe | `radial` | 2 |
+
+Validate on **bundled** binary only ([`FFMPEG.md`](../FFMPEG.md)).
+
+---
+
+## 12. References (repo)
+
+| Resource | Path |
+|----------|------|
+| Transition research | `docs/research/transitions.md` |
+| Export merge | `clipcraft/src-tauri/src/ffmpeg.rs` → `merge_pair_with_xfade`, `export_timeline` |
+| Timeline transitions | `clipcraft/src/lib/transitions.ts` |
+| Inspector | `clipcraft/src/components/inspector/InspectorTransitionsTab.tsx` |
+| Wire types | `clipcraft/src/clip-schema.ts`, `clipcraft/src/lib/tauri.ts` |
+| Combined effects+transitions assessment | `docs/research/EFFECTS_DIFFICULTY_ASSESSMENT.md` |
+
+---
+
+## 13. Decision log
 
 | Date | Decision |
 |------|----------|
-| 2026-12-14 | Cross dissolve treated as **shipped** on integration branch (UI + `xfade=fade` export); Rust does not yet read `transition_type`. |
-| 2026-12-14 | Morph cut classified **XL** — exclude from FFmpeg xfade transition library milestone. |
-| 2026-12-14 | Dips classified **M** primarily for **audio** policy, not video preset availability. |
+| 2026-12-14 | Assessed transition expansion on `wave3-integration` baseline; cross dissolve treated as shipped S-tier. |
+| 2026-12-14 | Pack 1 recommendation: wipes (4-dir), dip to black, iris round after T-01–T-03 foundation. |
+| 2026-12-14 | Dips classified **M** primarily for **audio**, not video `xfade`. |
+| 2026-12-14 | V2 transitions and custom luma remain **L** / post–V2 BUILDSET. |
+
+*Author: research task `cursor/research-transitions-difficulty-8a33` (Sky / coordinator brief).*
