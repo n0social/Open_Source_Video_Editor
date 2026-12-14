@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { effectiveClipVolume } from "../../lib/audioLevels";
+import { withClipVideoDefaults } from "../../clip-schema";
 import { clipColorCssFilter } from "../../lib/clipColorPreview";
+import { clipTransformPreviewStyle } from "../../lib/clipTransformPreview";
+import type { ProgramMonitorFit } from "../../lib/sequenceSettings";
+import { safeMarginPercents } from "../../lib/sequenceSettings";
 import { useStereoPeakMeter } from "../../hooks/useStereoPeakMeter";
 import { mediaSrc } from "../../lib/tauri";
 import type { A1TimelineClip, TimelineClip } from "../../types";
@@ -32,6 +36,10 @@ export type ProgramMonitorProps = {
     clip: A1TimelineClip;
     sourceTime: number;
   } | null;
+  sequenceWidth?: number;
+  sequenceHeight?: number;
+  programFit?: ProgramMonitorFit;
+  showSafeMargins?: boolean;
 };
 
 export function ProgramMonitor({
@@ -50,6 +58,10 @@ export function ProgramMonitor({
   transport,
   a1Solo = false,
   a1Context = null,
+  sequenceWidth = 1920,
+  sequenceHeight = 1080,
+  programFit = "fit",
+  showSafeMargins = false,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const a1AudioRef = useRef<HTMLAudioElement>(null);
@@ -194,7 +206,12 @@ export function ProgramMonitor({
   }, [isPlaying, context, playbackRate]);
 
   const transportDisabled = !context || duration <= 0;
+  const clipVideo = context ? withClipVideoDefaults(context.clip) : null;
   const colorFilter = context ? clipColorCssFilter(context.clip.color) : undefined;
+  const transformStyle = clipVideo
+    ? clipTransformPreviewStyle(clipVideo.transform, clipVideo.video)
+    : undefined;
+  const { title: titleSafe, action: actionSafe } = safeMarginPercents();
 
   return (
     <section
@@ -209,12 +226,34 @@ export function ProgramMonitor({
       <audio ref={a1AudioRef} className="program-monitor__a1-audio" aria-hidden />
       <div className="program-monitor__stage monitor-panel__stage">
         {context ? (
-          <video
-            ref={videoRef}
-            className="program-monitor__video"
-            playsInline
-            style={colorFilter ? { filter: colorFilter } : undefined}
-          />
+          <div
+            className="program-monitor__frame"
+            style={{ aspectRatio: `${sequenceWidth} / ${sequenceHeight}` }}
+          >
+            <div className="program-monitor__composition">
+              <video
+                ref={videoRef}
+                className={`program-monitor__video program-monitor__video--${programFit}`}
+                playsInline
+                style={{
+                  ...transformStyle,
+                  ...(colorFilter ? { filter: colorFilter } : {}),
+                }}
+              />
+            </div>
+            {showSafeMargins ? (
+              <div className="program-monitor__safe-margins" aria-hidden>
+                <span
+                  className="program-monitor__safe program-monitor__safe--title"
+                  style={{ inset: `${(100 - titleSafe) / 2}%` }}
+                />
+                <span
+                  className="program-monitor__safe program-monitor__safe--action"
+                  style={{ inset: `${(100 - actionSafe) / 2}%` }}
+                />
+              </div>
+            ) : null}
+          </div>
         ) : (
           <div className="program-monitor__empty">
             <div className="program-monitor__empty-frame" aria-hidden />

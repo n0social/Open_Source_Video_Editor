@@ -42,6 +42,8 @@ export async function probeMedia(path: string): Promise<{
   duration_secs: number;
   width?: number;
   height?: number;
+  video_fps?: number;
+  rotation_deg?: number;
   has_audio: boolean;
   has_video: boolean;
 }> {
@@ -150,6 +152,7 @@ export async function exportTimeline(
   track: TimelineTrackItem[],
   outputPath: string,
   quality: ExportQuality,
+  sequence: { width: number; height: number; fps: number },
   normalizePeak = false,
 ): Promise<void> {
   const clips = timelineClipsOnly(track);
@@ -163,6 +166,11 @@ export async function exportTimeline(
           : quality === "compact"
             ? "compact"
             : "balanced",
+      sequence: {
+        width: sequence.width,
+        height: sequence.height,
+        fps: sequence.fps,
+      },
       normalize_peak: normalizePeak,
     },
   });

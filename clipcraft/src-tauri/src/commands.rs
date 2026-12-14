@@ -1,6 +1,6 @@
 use crate::ffmpeg::{
   ensure_audio_peaks, ensure_clip_thumbnail, export_timeline, ffmpeg_version, probe_media,
-  ExportClip, ExportProgress, ExportQuality, MediaProbe,
+  ExportClip, ExportProgress, ExportQuality, ExportSequenceSettings, MediaProbe,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -13,6 +13,8 @@ pub struct ExportRequest {
   pub clips: Vec<ExportClip>,
   pub output_path: String,
   pub quality: ExportQuality,
+  #[serde(default)]
+  pub sequence: ExportSequenceSettings,
   #[serde(default)]
   pub normalize_peak: bool,
 }
@@ -92,6 +94,7 @@ pub fn export_project(
     &request.clips,
     &request.output_path,
     request.quality,
+    request.sequence,
     request.normalize_peak,
     move |progress: ExportProgress| {
       let _ = app_handle.emit("export-progress", &progress);

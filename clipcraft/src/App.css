@@ -517,11 +517,111 @@ body {
   min-height: 0;
 }
 
-.program-monitor__video {
-  max-width: 100%;
+.program-monitor__frame {
+  position: relative;
+  width: min(100%, 100%);
   max-height: 100%;
+  max-width: 100%;
+  background: #000;
+  border-radius: 0.35rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.program-monitor__composition {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.program-monitor__video {
+  width: 100%;
+  height: 100%;
   border-radius: 0.35rem;
   background: #000;
+}
+
+.program-monitor__video--fit {
+  object-fit: contain;
+}
+
+.program-monitor__video--full {
+  object-fit: cover;
+}
+
+.program-monitor__safe-margins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.program-monitor__safe {
+  position: absolute;
+  border: 1px dashed rgba(157, 178, 191, 0.55);
+  border-radius: 2px;
+}
+
+.program-monitor__safe--action {
+  border-color: rgba(157, 178, 191, 0.35);
+}
+
+.stub-control__number {
+  width: 4.5rem;
+  font: inherit;
+  background: var(--cc-bg-elevated);
+  color: var(--cc-text-primary);
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.35rem;
+}
+
+.timeline-chrome__menu {
+  position: relative;
+}
+
+.timeline-chrome__menu-list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  margin: 0;
+  padding: 0.35rem 0;
+  list-style: none;
+  background: var(--cc-bg-elevated);
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 0.35rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.timeline-chrome__menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.65rem;
+  background: transparent;
+  border: none;
+  color: var(--cc-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline-chrome__menu-item:hover {
+  background: var(--cc-accent-subtle);
+}
+
+.timeline-chrome__menu-divider {
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--cc-border-subtle);
+  list-style: none;
+}
+
+.timeline-chrome__menu-meta {
+  padding: 0.35rem 0.65rem;
 }
 
 .program-monitor__empty {

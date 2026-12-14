@@ -1,4 +1,4 @@
-import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
+import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
 import type { ClipAudioMix } from "./lib/audioLevels";
 
 export type ActiveMonitor = "source" | "program";
@@ -15,6 +15,10 @@ export interface MediaAsset {
   duration: number;
   width?: number;
   height?: number;
+  /** Container / stream frame rate when probed (B-1.13-04/05). */
+  sourceFps?: number;
+  /** Display rotation from metadata in degrees (B-1.13-05); export rotate is V1.18. */
+  rotationDeg?: number;
   hasAudio: boolean;
   hasVideo: boolean;
 }
@@ -36,6 +40,7 @@ export interface TimelineClip extends ClipAudioMix {
   audioTrimOut?: number;
   transform?: ClipTransform;
   color?: ClipColor;
+  video?: ClipVideo;
   effects?: ClipEffectStub[];
   /** V1.7: linked audio on A1; detached = independent A1 copy; off = no A1 from this clip. */
   audioLink?: ClipAudioLink;

@@ -6,7 +6,7 @@ Foundation for unrealized inspector features **B-1.13-06** (transform), **B-1.13
 
 - Typed fields on `TimelineClip` (TypeScript) and `ExportClip` (Rust export DTO).
 - Export invoke accepts transform, color, and optional `effects` on every clip.
-- FFmpeg segment export applies **color** via `eq` + `colorbalance` (B-1.13-07). Transform filters remain B-1.13-06.
+- FFmpeg segment export applies **transform** (scale/pad/rotate), **opacity**, **color** (`eq` + `colorbalance`), and sequence **fps/size** (B-1.13-01…08).
 
 Edit-tab color sliders, CSS program-monitor preview, and export share the same clip `color` fields (preview is approximate; see `docs/research/color-grading.md`).
 
@@ -22,6 +22,8 @@ Edit-tab color sliders, CSS program-monitor preview, and export share the same c
 | `color.contrast` | number | `100` |
 | `color.saturation` | number | `100` |
 | `color.temperature` | number | `0` |
+| `video.opacityPercent` | number | `100` |
+| `video.blendMode` | `normal` \| … | `normal` |
 | `effects[]` | optional `{ id, kind, enabled? }` | omitted |
 
 Helpers:
