@@ -3,15 +3,32 @@ import {
   withClipVideoDefaults,
   type ClipTransform,
 } from "../../clip-schema";
+import {
+  pipPresetById,
+  pipPresetTransform,
+  PIP_PRESETS,
+  type PipPresetId,
+} from "../../lib/pipPresets";
 import type { TimelineClip } from "../../types";
 
 type Props = {
   clip: TimelineClip;
   disabled?: boolean;
+  /** When true, show PiP corner preset chips (V2 / compositing). */
+  showPipPresets?: boolean;
+  sequenceWidth?: number;
+  sequenceHeight?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
 };
 
-export function ClipTransformSection({ clip, disabled = false, onChange }: Props) {
+export function ClipTransformSection({
+  clip,
+  disabled = false,
+  showPipPresets = false,
+  sequenceWidth = 1920,
+  sequenceHeight = 1080,
+  onChange,
+}: Props) {
   const transform = withClipVideoDefaults(clip).transform;
 
   const patchTransform = (partial: Partial<ClipTransform>) => {
@@ -22,6 +39,13 @@ export function ClipTransformSection({ clip, disabled = false, onChange }: Props
 
   const resetTransform = () => {
     onChange({ transform: { ...NEUTRAL_CLIP_TRANSFORM } });
+  };
+
+  const applyPipPreset = (id: PipPresetId) => {
+    const preset = pipPresetById(id);
+    if (!preset) return;
+    const next = pipPresetTransform(preset, sequenceWidth, sequenceHeight);
+    onChange({ transform: next });
   };
 
   return (
@@ -39,6 +63,25 @@ export function ClipTransformSection({ clip, disabled = false, onChange }: Props
           Reset
         </button>
       </div>
+      {showPipPresets ? (
+        <div className="pip-preset-grid" role="group" aria-label="Picture in picture presets">
+          <span className="stub-control__label">PiP preset</span>
+          <div className="pip-preset-grid__buttons">
+            {PIP_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="btn btn--ghost pip-preset-grid__btn"
+                disabled={disabled}
+                title={`${preset.label} — scale and corner position`}
+                onClick={() => applyPipPreset(preset.id)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <TransformSlider
         label="Scale"
         value={transform.scalePercent}

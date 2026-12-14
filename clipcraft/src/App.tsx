@@ -25,6 +25,7 @@ import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
 import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
 import type { ClipAudioMix } from "./lib/audioLevels";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
+import { findClipTrack } from "./lib/v2Track";
 import { canSplitAtTime, clipDuration } from "./lib/time";
 import {
   exportTimeline,
@@ -97,6 +98,13 @@ export default function App() {
     canUndo,
     canRedo,
   } = useEditor();
+  const selectedClipOnV2 = useMemo(
+    () =>
+      selectedClip
+        ? findClipTrack(selectedClip.id, state.clips, state.v2Clips) === "v2"
+        : false,
+    [selectedClip, state.clips, state.v2Clips],
+  );
   const clipThumbnails = useClipThumbnails(state.assets);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
@@ -1008,6 +1016,9 @@ export default function App() {
             )
           }
           slipToolActive={state.timelineTool === "slip"}
+          sequenceWidth={projectSequence.width}
+          sequenceHeight={projectSequence.height}
+          clipOnV2Track={selectedClipOnV2}
         />
       }
       statusBar={

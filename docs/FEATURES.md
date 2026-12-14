@@ -302,9 +302,10 @@ _Resolve: Place on Top; Premiere: V2._
 
 ## V1.17 — Picture in picture
 
-- [ ] PiP **presets**: corners + center (25% / 33% scale)
-- [ ] Numeric position + scale in inspector
-- [ ] Optional border/shadow (simple)
+- [x] PiP **presets**: corners + center (25% / 33% scale) on V2 clips
+- [x] Numeric position + scale in inspector (transform section)
+- [x] Export: V2 overlay filter chain with transparent PiP padding
+- [ ] Optional border/shadow (simple) — deferred
 
 ---
 

@@ -210,10 +210,19 @@ fn clip_transform_is_neutral(transform: &ClipTransform) -> bool {
     && transform.rotation_deg.abs() < 1e-6
 }
 
+/// PiP-style overlay: scaled or offset from full-frame center (B-1.17-03).
+fn clip_transform_is_pip_style(transform: &ClipTransform) -> bool {
+  (transform.scale_percent - 100.0).abs() >= 1e-6
+    || transform.position_x.abs() >= 1.0
+    || transform.position_y.abs() >= 1.0
+    || transform.rotation_deg.abs() >= 1e-6
+}
+
 fn clip_transform_filter_fragment(
   transform: &ClipTransform,
   seq_w: u32,
   seq_h: u32,
+  pad_color: &str,
 ) -> Option<String> {
   if seq_w == 0 || seq_h == 0 {
     return None;
@@ -245,7 +254,10 @@ fn clip_transform_filter_fragment(
     "(oh-ih)/2+{}",
     filter_float(transform.position_y)
   );
-  parts.push(format!("pad={seq_w}:{seq_h}:{x}:{y}:black"));
+  parts.push(format!("pad={seq_w}:{seq_h}:{x}:{y}:{pad_color}"));
+  if pad_color.contains("@0") {
+    parts.push("format=yuva420p".to_string());
+  }
   Some(parts.join(","))
 }
 
@@ -266,7 +278,8 @@ fn segment_video_filter_chain(
 ) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
 
-  if let Some(xform) = clip_transform_filter_fragment(&clip.transform, sequence.width, sequence.height)
+  if let Some(xform) =
+    clip_transform_filter_fragment(&clip.transform, sequence.width, sequence.height, "black")
   {
     chain.push(xform);
   } else if sequence.width > 0 && sequence.height > 0 {
@@ -305,6 +318,64 @@ fn segment_export_video_filter(
 ) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
   if let Some(vf) = segment_video_filter_chain(clip, sequence) {
+    chain.push(vf);
+  }
+  if let Some(scale) = quality_scale_filter(quality) {
+    chain.push(scale.to_string());
+  }
+  if chain.is_empty() {
+    None
+  } else {
+    Some(chain.join(","))
+  }
+}
+
+fn overlay_segment_video_filter_chain(
+  clip: &ExportClip,
+  sequence: &ExportSequenceSettings,
+) -> Option<String> {
+  let mut chain: Vec<String> = Vec::new();
+  let pip = clip_transform_is_pip_style(&clip.transform);
+  if pip {
+    if let Some(xform) = clip_transform_filter_fragment(
+      &clip.transform,
+      sequence.width,
+      sequence.height,
+      "color=black@0.0",
+    ) {
+      chain.push(xform);
+    }
+  } else if let Some(vf) = segment_video_filter_chain(clip, sequence) {
+    chain.push(vf);
+  } else if sequence.width > 0 && sequence.height > 0 {
+    chain.push(format!(
+      "scale={}:{}:force_original_aspect_ratio=decrease,pad={}:{}:(ow-iw)/2:(oh-ih)/2:black",
+      sequence.width, sequence.height, sequence.width, sequence.height
+    ));
+  }
+
+  if let Some(opacity) = clip_opacity_filter_fragment(clip.opacity_percent) {
+    chain.push(opacity);
+  }
+
+  if let Some(color) = clip_color_filter_fragment(&clip.color) {
+    chain.push(color);
+  }
+
+  if chain.is_empty() {
+    None
+  } else {
+    Some(chain.join(","))
+  }
+}
+
+fn overlay_segment_export_video_filter(
+  clip: &ExportClip,
+  quality: &ExportQuality,
+  sequence: &ExportSequenceSettings,
+) -> Option<String> {
+  let mut chain: Vec<String> = Vec::new();
+  if let Some(vf) = overlay_segment_video_filter_chain(clip, sequence) {
     chain.push(vf);
   }
   if let Some(scale) = quality_scale_filter(quality) {
@@ -848,6 +919,69 @@ fn export_segment(
   run_ffmpeg(&args)
 }
 
+/// V2 video overlay segment (B-1.17-03): transparent letterbox for PiP transforms.
+fn export_overlay_video_segment(
+  clip: &ExportClip,
+  dest: &Path,
+  quality: &ExportQuality,
+  sequence: &ExportSequenceSettings,
+  probe: &MediaProbe,
+) -> Result<(), String> {
+  let trim_in = clip.trim_in_secs;
+  let trim_out = clip.trim_out_secs;
+  let source = clip.source_path.as_str();
+  let duration = (trim_out - trim_in).max(0.05);
+  let pip = clip_transform_is_pip_style(&clip.transform);
+  let video_filter = overlay_segment_export_video_filter(clip, quality, sequence);
+  let pix_fmt = if pip { "yuva420p" } else { "yuv420p" };
+  let out_fps = if sequence.fps > 1e-6 {
+    filter_float(sequence.fps)
+  } else {
+    "30".into()
+  };
+  let dest_s = dest.to_string_lossy().into_owned();
+  let mut tail = quality_args(quality);
+  tail.extend([
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    dest_s,
+  ]);
+
+  if !probe.has_video {
+    return export_segment(clip, dest, quality, sequence, probe);
+  }
+
+  let mut args = vec![
+    "-y".into(),
+    "-ss".into(),
+    format!("{trim_in:.3}"),
+    "-i".into(),
+    source.into(),
+    "-t".into(),
+    format!("{duration:.3}"),
+    "-c:v".into(),
+    "libx264".into(),
+    "-pix_fmt".into(),
+    pix_fmt.into(),
+  ];
+  if let Some(vf) = &video_filter {
+    args.push("-vf".into());
+    args.push(vf.clone());
+  }
+  args.push("-r".into());
+  args.push(out_fps);
+  if let Some(af) = segment_audio_filter(clip) {
+    args.push("-af".into());
+    args.push(af);
+  }
+  args.extend(tail);
+  run_ffmpeg(&args)
+}
+
 fn normalize_export_audio_peak(output_path: &str) -> Result<(), String> {
   let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
   let intermediate = temp_dir.path().join("normalized.mp4");
@@ -1091,7 +1225,7 @@ fn composite_v2_overlays_on_base(
       export_text_overlay_segment(overlay, &seg_path, quality, sequence)?;
     } else {
       let probe = validate_clip_source(index, &overlay.clip)?;
-      export_segment(&overlay.clip, &seg_path, quality, sequence, &probe)?;
+      export_overlay_video_segment(&overlay.clip, &seg_path, quality, sequence, &probe)?;
     }
     let input_idx = index + 1;
     input_paths.push(seg_path.to_string_lossy().into_owned());
@@ -1586,6 +1720,28 @@ mod tests {
     let vf = segment_video_filter_chain(&clip, &ExportSequenceSettings::default()).expect("filter chain");
     assert!(vf.contains("eq="), "{vf}");
     assert!(vf.contains("colorbalance="), "{vf}");
+  }
+
+  #[test]
+  fn overlay_segment_video_filter_chain_pip_uses_transparent_pad() {
+    let clip = ExportClip {
+      transform: ClipTransform {
+        scale_percent: 33.0,
+        position_x: 420.0,
+        position_y: -210.0,
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    let seq = ExportSequenceSettings {
+      width: 1920,
+      height: 1080,
+      fps: 30.0,
+    };
+    let vf = overlay_segment_video_filter_chain(&clip, &seq).expect("vf");
+    assert!(vf.contains("color=black@0.0"), "{vf}");
+    assert!(vf.contains("yuva420p"), "{vf}");
+    assert!(vf.contains("scale=iw*"), "{vf}");
   }
 
   #[test]

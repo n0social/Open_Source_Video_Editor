@@ -840,6 +840,23 @@ body {
   line-height: 1.2;
 }
 
+.pip-preset-grid {
+  margin-bottom: 0.5rem;
+}
+
+.pip-preset-grid__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.pip-preset-grid__btn {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.62rem;
+  line-height: 1.2;
+}
+
 .inspector-section__hint {
   margin: 0 0 0.35rem;
 }

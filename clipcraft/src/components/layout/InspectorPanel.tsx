@@ -48,6 +48,9 @@ export type InspectorPanelProps = {
   onAudioChange?: (patch: Partial<ClipAudioMix>) => void;
   hasLinkedAudio?: boolean;
   slipToolActive?: boolean;
+  sequenceWidth?: number;
+  sequenceHeight?: number;
+  clipOnV2Track?: boolean;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -82,6 +85,9 @@ export function InspectorPanel({
   onAudioChange,
   hasLinkedAudio = false,
   slipToolActive = false,
+  sequenceWidth = 1920,
+  sequenceHeight = 1080,
+  clipOnV2Track = false,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
 
@@ -141,7 +147,14 @@ export function InspectorPanel({
                     Detach audio to A1
                   </button>
                 )}
-                <InspectorStubSections clip={clip} disabled={!canEditClip} onChange={onChange} />
+                <InspectorStubSections
+                  clip={clip}
+                  disabled={!canEditClip}
+                  showPipPresets={clipOnV2Track}
+                  sequenceWidth={sequenceWidth}
+                  sequenceHeight={sequenceHeight}
+                  onChange={onChange}
+                />
               </div>
             )}
 
