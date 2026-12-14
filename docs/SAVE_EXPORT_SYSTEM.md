@@ -1,7 +1,7 @@
 # Save / export system (RenderEdit Studio)
 
 Deep-dive for **Save project** (`.prj` persistence) vs **Export video** (FFmpeg MP4 deliverable).  
-**Wave 1** merged to MVP; **Wave 2** (`cursor/save-export-wave2-8a33`) adds relink, autosave/recovery, and editable title.
+**Wave 1** and **Wave 2** merged to MVP (`cursor/clipcraft-mvp-8a33`): unsaved/recent/export clarity (W1), relink, autosave/recovery, editable title (W2).
 
 **Related:** [`OSEPROJ.md`](./OSEPROJ.md) · [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · [`debug/SAVE_EXPORT_FOLLOWUP.md`](./debug/SAVE_EXPORT_FOLLOWUP.md)
 
@@ -114,8 +114,8 @@ Implementation map:
 | PR | ID | Scope |
 |----|-----|--------|
 | Done | SE-W1 | Unsaved dialog, close event, recent list, Save/Export clarity, reveal in folder, default title, last export folder |
-| **This PR** | SE-W2 | Relink on open (B-1.2-04), autosave + recovery (B-1.2-05), editable title (B-1.2-07) |
-| Later | SE-W3 | Export empty-state hints, estimated duration |
+| Done | SE-W2 | Relink on open (B-1.2-04), autosave + recovery (B-1.2-05), editable title (B-1.2-07) |
+| Later | SE-W3+ | See **Wave 3+ / further improvements** below |
 
 ---
 
@@ -144,4 +144,35 @@ Implementation map:
 
 ---
 
-*Last updated: 2026-12-14 — Wave 2 (`cursor/save-export-wave2-8a33`).*
+## Wave 3+ / further improvements
+
+Actionable backlog after W2 on MVP. **High value** = reduces data loss, wrong deliverables, or blocked workflows; **nice-to-have** = polish or larger bets.
+
+### High value
+
+1. **Save-before-export guard** — `runExport` does not check `projectDirty` today; export uses in-memory state while disk `.prj` may be stale. Before `pickExportPath`, if dirty: inline banner + “Save project first” / “Export anyway” (second choice logs `meta.lastExportFromUnsaved: true` in prefs for support). Wire same copy into export modal when dirty dot is set.
+2. **Stale export range warning** — Modal shows current `effectiveExportRange`, but edits to in/out or markers after opening the modal are not highlighted. Persist `exportDialogOpenedAt` + hash of `exportRange` + duration; if changed before encode, show “In/out changed since you opened this dialog — confirm range” with summary line already in modal.
+3. **Bin relink batch UX** — `RelinkMediaDialog` is one-at-a-time “Choose file”. Add “Relink all from folder…”: user picks a directory; match by filename (case-insensitive) for remaining missing assets; list unmatched for manual pick. Reuse `lib/mediaRelink.ts` + `UPDATE_ASSET`.
+4. **Offline media indicators + bin relink entry** — Skipped relinks stay invisible until next open. In `MediaBinPanel`, badge missing paths; context menu “Relink…” without reopening project. Optionally block export if timeline references offline asset (with override).
+5. **Recovery + export crash** — Autosave runs while dirty but not during export; if app dies mid-encode, recovery may still hold pre-export edits. On welcome recovery offer, note “Last export may be incomplete”; on `export-finished` success, optionally touch recovery only if still dirty. Document in limits.
+6. **Configurable autosave interval** — `AUTOSAVE_INTERVAL_MS` is fixed at 2m in `autosaveRecovery.ts`. Store `prefs.autosaveIntervalMinutes` (0 = off, default 2); respect in `App.tsx` interval effect; surface in Settings with “Recovery snapshot only — not a substitute for Save”.
+
+### Nice-to-have
+
+7. **Export presets** — Save named bundles in `prefs.json`: quality, normalize, chapters, last folder. “Custom…” row in export modal dropdown; “Set as default”.
+8. **Export queue / background progress** — Today export blocks UI (`exporting` disables top bar). Queue 1–3 jobs (path, options, range snapshot); status bar mini progress + cancel; welcome shows in-flight job warning on exit.
+9. **Estimated duration / size in modal** — Rust helper: sum clip durations in range × bitrate heuristic from quality preset; show “~NN MB · ~MM:SS encode” before location picker (reuse probe fps/codec where possible).
+10. **Dirty dot polish** — Top bar already shows `•` when dirty. Add “Saving…” / “Recovered” transient states; tooltip “Autosaved to recovery at HH:MM” from last snapshot write (store timestamp in memory on autosave success).
+11. **Rename `.prj` on disk when title changes** — W2 updates `meta.title` only. Optional Project menu action “Rename project file…”: `rename` on `projectPath`, update recent list paths, confirm if target exists. Do not auto-rename on every title keystroke.
+12. **Project bundles (portable folder)** — “Save bundle…” writes `ProjectName.prj` + `ProjectName_media/` with relative bin paths (schema flag `bundleRoot`). Open bundle rewrites absolutes from bundle root. Enables handoff without broken paths (pairs relink).
+13. **Keyboard Save As verification** — `Mod+Shift+S` is in `shortcuts.ts` and wired via `saveProjectAs`; add e2e/smoke note and shortcut overlay emphasis if QA reports misses.
+14. **Cloud / backup stub (optional)** — No sync in scope. Settings section “Backup (coming soon)” with disabled “Copy project to…” explaining future optional cloud folder; no credentials until product decision.
+
+### Out of SE train (track elsewhere)
+
+- Export format matrix (ProRes, audio-only) — media/export train.
+- Save on main toolbar — intentional menu/shortcut only (W1).
+
+---
+
+*Last updated: 2026-12-14 — Wave 2 merged to MVP; Wave 3+ backlog added.*
