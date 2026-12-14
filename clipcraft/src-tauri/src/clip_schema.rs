@@ -47,13 +47,40 @@ impl Default for ClipColor {
   }
 }
 
-/// Placeholder for future stacked effects (V1.14+).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct ClipEffectParams {
+  pub sigma: Option<f64>,
+  pub strength: Option<f64>,
+  pub block_size: Option<f64>,
+  pub levels: Option<f64>,
+  pub left_percent: Option<f64>,
+  pub right_percent: Option<f64>,
+  pub top_percent: Option<f64>,
+  pub bottom_percent: Option<f64>,
+}
+
+/// Stacked clip effect (Pack 1+); applied after transform/color on export.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct ClipEffectStub {
   pub id: String,
   pub kind: String,
   #[serde(default = "default_effect_enabled")]
   pub enabled: bool,
+  #[serde(default)]
+  pub params: ClipEffectParams,
+}
+
+impl Default for ClipEffectStub {
+  fn default() -> Self {
+    Self {
+      id: String::new(),
+      kind: String::new(),
+      enabled: default_effect_enabled(),
+      params: ClipEffectParams::default(),
+    }
+  }
 }
 
 fn default_effect_enabled() -> bool {
@@ -96,6 +123,7 @@ mod tests {
         id: "fx-1".into(),
         kind: "blur".into(),
         enabled: false,
+        params: ClipEffectParams::default(),
       }],
       ..Default::default()
     };

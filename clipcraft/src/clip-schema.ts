@@ -35,11 +35,23 @@ export interface ClipColor {
   temperature: number;
 }
 
-/** Reserved for V1.14+ stacked effects; not rendered in v1 schema export. */
+/** Stacked clip effects (Pack 1+); export order matches array order after transform/color. */
+export interface ClipEffectParams {
+  sigma?: number;
+  strength?: number;
+  blockSize?: number;
+  levels?: number;
+  leftPercent?: number;
+  rightPercent?: number;
+  topPercent?: number;
+  bottomPercent?: number;
+}
+
 export interface ClipEffectStub {
   id: string;
   kind: string;
   enabled?: boolean;
+  params?: ClipEffectParams;
 }
 
 export const NEUTRAL_CLIP_TRANSFORM: ClipTransform = {
@@ -109,9 +121,43 @@ export interface ExportClipWire {
     id: string;
     kind: string;
     enabled?: boolean;
+    params?: {
+      sigma?: number;
+      strength?: number;
+      block_size?: number;
+      levels?: number;
+      left_percent?: number;
+      right_percent?: number;
+      top_percent?: number;
+      bottom_percent?: number;
+    };
   }>;
   speed_percent?: number;
   maintain_pitch?: boolean;
+}
+
+function effectParamsToExportWire(params: ClipEffectParams | undefined) {
+  if (!params) return undefined;
+  const wire: NonNullable<ExportClipWire["effects"]>[number]["params"] = {};
+  if (params.sigma !== undefined) wire.sigma = params.sigma;
+  if (params.strength !== undefined) wire.strength = params.strength;
+  if (params.blockSize !== undefined) wire.block_size = params.blockSize;
+  if (params.levels !== undefined) wire.levels = params.levels;
+  if (params.leftPercent !== undefined) wire.left_percent = params.leftPercent;
+  if (params.rightPercent !== undefined) wire.right_percent = params.rightPercent;
+  if (params.topPercent !== undefined) wire.top_percent = params.topPercent;
+  if (params.bottomPercent !== undefined) wire.bottom_percent = params.bottomPercent;
+  return Object.keys(wire).length ? wire : undefined;
+}
+
+function effectStubToExportWire(e: ClipEffectStub) {
+  const params = effectParamsToExportWire(e.params);
+  return {
+    id: e.id,
+    kind: e.kind,
+    enabled: e.enabled,
+    ...(params ? { params } : {}),
+  };
 }
 
 export interface ExportTransitionWire {
@@ -171,13 +217,7 @@ export function timelineClipToExportWire(clip: {
     },
     opacity_percent: video.opacityPercent,
     blend_mode: video.blendMode,
-    effects: effects?.length
-      ? effects.map((e) => ({
-          id: e.id,
-          kind: e.kind,
-          enabled: e.enabled,
-        }))
-      : undefined,
+    effects: effects?.length ? effects.map((e) => effectStubToExportWire(e)) : undefined,
     ...(Math.abs(speedPercent - 100) >= 1e-6 ? { speed_percent: speedPercent } : {}),
     ...(!maintainPitch ? { maintain_pitch: false } : {}),
   };

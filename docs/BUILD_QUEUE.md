@@ -63,7 +63,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **V1.15** titles — **Group-Compositing-F** (`cursor/v115-titles-8a33`, stacks on V1.16)
 - [x] **V1.17** PiP — **Agent-Effects** + Rust (`cursor/v117-pip-8a33`, **#55**)
 - [x] **V1.18** speed — **Agent-Effects** + Rust (`cursor/v118-speed-8a33`)
-- [ ] Effects tab / fx badges (post–V1.14) — see [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §1
+- [x] Effects tab / fx badges — **Pack 1** (`cursor/effects-pack1-8a33`) — blur, noise, mosaic, posterize, crop
 
 ### Wave 7 — Train G + parallel
 
@@ -76,7 +76,8 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 Recommended order: **Save/Export UX → Effects** (rationale in roadmap doc).
 
 - [ ] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · [`SAVE_EXPORT_SYSTEM.md`](./SAVE_EXPORT_SYSTEM.md) · Wave 1 (#65) + Wave 2 (#66) merged; **Wave 3 integration PR `cursor/wave3-integration-8a33`** (#71–#73 + branches: save-before-export, stale export range, relink batch, offline media, recovery/export, autosave interval; includes #67 docs, #68 CI, #69 welcome if green)
-- [ ] **Post-MVP-FX** Effects tab / FX badges (real stack UI + export) — §1 · research [`research/effects.md`](./research/effects.md)
+- [x] **Post-MVP-FX** Effects Pack 1 (stack UI + export) — `cursor/effects-pack1-8a33` · §1 · [`research/effects.md`](./research/effects.md)
+- [ ] **Post-MVP-FX+** Preview parity + expanded catalog — §1
 - ~~**Post-MVP-TPL** Templates tab~~ — **cancelled** (out of scope; see roadmap §2)
 
 ---

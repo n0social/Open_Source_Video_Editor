@@ -1,5 +1,6 @@
 /** RenderEdit Studio project JSON — `.prj` (see `docs/OSEPROJ.md`). Legacy `.oseproj` uses the same body with schema `clipcraft.oseproj`. */
 import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
+import { normalizeClipEffects } from "./lib/clipEffects";
 import type { ProgramMonitorFit } from "./lib/sequenceSettings";
 import { withClipVideoDefaults } from "./clip-schema";
 import { isTimelineGap } from "./lib/timelineTrack";
@@ -277,7 +278,7 @@ function mapOseprojClipsToRuntime(
       transform: c.transform,
       color: c.color,
       video: c.video,
-      effects: c.effects,
+      effects: normalizeClipEffects(c.effects),
       speedPercent: c.speedPercent,
       maintainPitch: c.maintainPitch,
     });

@@ -1,4 +1,4 @@
-use crate::clip_schema::{ClipColor, ClipEffectStub, ClipTransform};
+use crate::clip_schema::{ClipColor, ClipEffectParams, ClipEffectStub, ClipTransform};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -392,10 +392,93 @@ fn segment_video_filter_chain(
     chain.push(color);
   }
 
+  if let Some(fx) = clip_effects_filter_fragment(&clip.effects) {
+    chain.push(fx);
+  }
+
   if chain.is_empty() {
     None
   } else {
     Some(chain.join(","))
+  }
+}
+
+fn effect_param_f64(params: &ClipEffectParams, key: &str, default: f64) -> f64 {
+  let v = match key {
+    "sigma" => params.sigma,
+    "strength" => params.strength,
+    "block_size" => params.block_size,
+    "levels" => params.levels,
+    "left_percent" => params.left_percent,
+    "right_percent" => params.right_percent,
+    "top_percent" => params.top_percent,
+    "bottom_percent" => params.bottom_percent,
+    _ => None,
+  };
+  v.unwrap_or(default)
+}
+
+fn single_effect_filter_fragment(effect: &ClipEffectStub) -> Option<String> {
+  if !effect.enabled {
+    return None;
+  }
+  let p = &effect.params;
+  match effect.kind.as_str() {
+    "gblur" => {
+      let sigma = effect_param_f64(p, "sigma", 4.0).clamp(0.5, 32.0);
+      Some(format!("gblur=sigma={}", filter_float(sigma)))
+    }
+    "noise" => {
+      let strength = effect_param_f64(p, "strength", 12.0).clamp(1.0, 80.0);
+      Some(format!(
+        "noise=alls={}:allf=t+u",
+        filter_float(strength.round())
+      ))
+    }
+    "pixelize" => {
+      let block = effect_param_f64(p, "block_size", 16.0).clamp(4.0, 64.0).round();
+      let n = block as i32;
+      Some(format!(
+        "scale=iw/{n}:ih/{n},scale={n}*iw:{n}*ih:flags=neighbor"
+      ))
+    }
+    "posterize" => {
+      let levels = effect_param_f64(p, "levels", 6.0).clamp(2.0, 32.0).round();
+      let q = (256.0 / levels).max(1.0);
+      Some(format!(
+        "geq=r='floor(r(X,Y)/{q})*{q}':g='floor(g(X,Y)/{q})*{q}':b='floor(b(X,Y)/{q})*{q}'",
+        q = filter_float(q)
+      ))
+    }
+    "crop" => {
+      let left = effect_param_f64(p, "left_percent", 0.0).clamp(0.0, 45.0);
+      let right = effect_param_f64(p, "right_percent", 0.0).clamp(0.0, 45.0);
+      let top = effect_param_f64(p, "top_percent", 0.0).clamp(0.0, 45.0);
+      let bottom = effect_param_f64(p, "bottom_percent", 0.0).clamp(0.0, 45.0);
+      if left + right >= 89.5 || top + bottom >= 89.5 {
+        return None;
+      }
+      Some(format!(
+        "crop=iw*(1-{lp}-{rp})/100:ih*(1-{tp}-{bp})/100:iw*{lp}/100:ih*{tp}/100",
+        lp = filter_float(left),
+        rp = filter_float(right),
+        tp = filter_float(top),
+        bp = filter_float(bottom),
+      ))
+    }
+    _ => None,
+  }
+}
+
+fn clip_effects_filter_fragment(effects: &[ClipEffectStub]) -> Option<String> {
+  let parts: Vec<String> = effects
+    .iter()
+    .filter_map(single_effect_filter_fragment)
+    .collect();
+  if parts.is_empty() {
+    None
+  } else {
+    Some(parts.join(","))
   }
 }
 
@@ -460,6 +543,10 @@ fn overlay_segment_video_filter_chain(
 
   if let Some(color) = clip_color_filter_fragment(&clip.color) {
     chain.push(color);
+  }
+
+  if let Some(fx) = clip_effects_filter_fragment(&clip.effects) {
+    chain.push(fx);
   }
 
   if chain.is_empty() {
@@ -2125,6 +2212,60 @@ mod tests {
     assert!(vf.contains("color=black@0.0"), "{vf}");
     assert!(vf.contains("yuva420p"), "{vf}");
     assert!(vf.contains("scale=iw*"), "{vf}");
+  }
+
+  #[test]
+  fn segment_video_filter_chain_includes_gblur_effect() {
+    let clip = ExportClip {
+      effects: vec![ClipEffectStub {
+        id: "fx-1".into(),
+        kind: "gblur".into(),
+        enabled: true,
+        params: ClipEffectParams {
+          sigma: Some(6.0),
+          ..Default::default()
+        },
+      }],
+      ..Default::default()
+    };
+    let vf = segment_video_filter_chain(&clip, &ExportSequenceSettings::default()).expect("vf");
+    assert!(vf.contains("gblur=sigma=6"), "{vf}");
+  }
+
+  #[test]
+  fn clip_effects_skips_disabled_and_unknown() {
+    let clip = ExportClip {
+      effects: vec![
+        ClipEffectStub {
+          id: "a".into(),
+          kind: "gblur".into(),
+          enabled: false,
+          params: ClipEffectParams {
+            sigma: Some(10.0),
+            ..Default::default()
+          },
+        },
+        ClipEffectStub {
+          id: "b".into(),
+          kind: "unknown_fx".into(),
+          enabled: true,
+          ..Default::default()
+        },
+        ClipEffectStub {
+          id: "c".into(),
+          kind: "noise".into(),
+          enabled: true,
+          params: ClipEffectParams {
+            strength: Some(20.0),
+            ..Default::default()
+          },
+        },
+      ],
+      ..Default::default()
+    };
+    let fx = clip_effects_filter_fragment(&clip.effects).expect("fx");
+    assert!(!fx.contains("gblur"), "{fx}");
+    assert!(fx.contains("noise=alls=20"), "{fx}");
   }
 
   #[test]
