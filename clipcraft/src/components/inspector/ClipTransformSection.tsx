@@ -112,6 +112,24 @@ export function ClipTransformSection({
         disabled={disabled}
         onChange={(rotationDeg) => patchTransform({ rotationDeg })}
       />
+      <div className="pip-preset-grid__buttons" role="group" aria-label="Rotate for export">
+        <button
+          type="button"
+          className="btn btn--ghost pip-preset-grid__btn"
+          disabled={disabled}
+          onClick={() => patchTransform({ rotationDeg: 90 })}
+        >
+          90°
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost pip-preset-grid__btn"
+          disabled={disabled}
+          onClick={() => patchTransform({ rotationDeg: 180 })}
+        >
+          180°
+        </button>
+      </div>
     </section>
   );
 }

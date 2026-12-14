@@ -110,6 +110,8 @@ export interface ExportClipWire {
     kind: string;
     enabled?: boolean;
   }>;
+  speed_percent?: number;
+  maintain_pitch?: boolean;
 }
 
 export interface ExportTransitionWire {
@@ -140,8 +142,12 @@ export function timelineClipToExportWire(clip: {
   color?: Partial<ClipColor>;
   video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
+  speedPercent?: number;
+  maintainPitch?: boolean;
 }): ExportClipWire {
   const { transform, color, video, effects } = withClipVideoDefaults(clip);
+  const speedPercent = clip.speedPercent ?? 100;
+  const maintainPitch = clip.maintainPitch !== false;
   return {
     ...(clip.id ? { clip_id: clip.id } : {}),
     source_path: clip.sourcePath,
@@ -172,6 +178,8 @@ export function timelineClipToExportWire(clip: {
           enabled: e.enabled,
         }))
       : undefined,
+    ...(Math.abs(speedPercent - 100) >= 1e-6 ? { speed_percent: speedPercent } : {}),
+    ...(!maintainPitch ? { maintain_pitch: false } : {}),
   };
 }
 

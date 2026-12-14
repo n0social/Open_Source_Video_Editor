@@ -56,6 +56,8 @@ export type OseprojTimelineClip = {
   color?: Partial<ClipColor>;
   video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
+  speedPercent?: number;
+  maintainPitch?: boolean;
   style?: import("./types").TitleClipStyle;
 };
 export type OseprojTransition = {
@@ -182,6 +184,10 @@ function parseOseprojTimelineClip(
     color: raw.color as Partial<ClipColor> | undefined,
     video: raw.video as Partial<ClipVideo> | undefined,
     effects: raw.effects as ClipEffectStub[] | undefined,
+    speedPercent:
+      raw.speedPercent === undefined ? undefined : asNumber(raw.speedPercent, "speedPercent"),
+    maintainPitch:
+      raw.maintainPitch === undefined ? undefined : asBool(raw.maintainPitch, "maintainPitch"),
   };
 }
 
@@ -219,6 +225,8 @@ function mapOseprojClipsToRuntime(
       color: c.color,
       video: c.video,
       effects: c.effects,
+      speedPercent: c.speedPercent,
+      maintainPitch: c.maintainPitch,
     });
   });
 }
@@ -448,6 +456,8 @@ function runtimeClipToOseproj(c: TimelineTrackItem): OseprojTimelineClip {
     ...(audioGainDb !== undefined ? { audioGainDb } : {}),
     ...(audioMuted !== undefined ? { audioMuted } : {}),
     ...(effects?.length ? { effects } : {}),
+    ...(c.speedPercent !== undefined ? { speedPercent: c.speedPercent } : {}),
+    ...(c.maintainPitch !== undefined ? { maintainPitch: c.maintainPitch } : {}),
   };
 }
 

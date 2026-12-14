@@ -10,6 +10,7 @@ export function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}.${f.toString().padStart(2, "0")}`;
 }
 
+import { timelineDurationForClip } from "./clipSpeed";
 import { buildV1TimelineLayout } from "./transitions";
 import { isTimelineClip, trackItemDuration } from "./timelineTrack";
 import type { TimelineClip, TimelineTrackItem, TimelineTransition } from "../types";
@@ -58,6 +59,6 @@ export function canSplitAtTime(
 ): boolean {
   const hit = clipAtTimelineTime(items, time, transitions, sequenceFps);
   if (!hit) return false;
-  const len = clipDuration(hit.clip);
+  const len = timelineDurationForClip(hit.clip);
   return hit.localTime > 0.05 && hit.localTime < len - 0.05;
 }

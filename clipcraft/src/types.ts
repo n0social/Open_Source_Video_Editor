@@ -72,6 +72,10 @@ export interface TimelineClip extends ClipAudioMix {
   color?: ClipColor;
   video?: ClipVideo;
   effects?: ClipEffectStub[];
+  /** V1.18: playback speed on timeline (100 = realtime). */
+  speedPercent?: number;
+  /** V1.18: when true, export uses atempo chain so pitch stays natural. */
+  maintainPitch?: boolean;
   /** V1.7: linked audio on A1; detached = independent A1 copy; off = no A1 from this clip. */
   audioLink?: ClipAudioLink;
 }

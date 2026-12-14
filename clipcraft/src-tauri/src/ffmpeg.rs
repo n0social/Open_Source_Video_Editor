@@ -35,10 +35,22 @@ pub struct ExportClip {
   pub audio_gain_db: f64,
   #[serde(default)]
   pub audio_muted: bool,
+  #[serde(default = "default_speed_percent")]
+  pub speed_percent: f64,
+  #[serde(default = "default_maintain_pitch")]
+  pub maintain_pitch: bool,
 }
 
 fn default_blend_mode() -> String {
   "normal".into()
+}
+
+fn default_speed_percent() -> f64 {
+  100.0
+}
+
+fn default_maintain_pitch() -> bool {
+  true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -87,6 +99,8 @@ impl Default for ExportClip {
       effects: Vec::new(),
       audio_gain_db: 0.0,
       audio_muted: false,
+      speed_percent: default_speed_percent(),
+      maintain_pitch: default_maintain_pitch(),
     }
   }
 }
@@ -118,14 +132,49 @@ impl Default for ExportSequenceSettings {
   }
 }
 
-fn segment_audio_filter(clip: &ExportClip) -> Option<String> {
-  if clip.audio_muted {
-    return Some("volume=0".into());
-  }
-  if clip.audio_gain_db.abs() < 1e-6 {
+fn atempo_chain_audio_filter(speed_percent: f64) -> Option<String> {
+  if (speed_percent - 100.0).abs() < 1e-6 {
     return None;
   }
-  Some(format!("volume={}dB", filter_float(clip.audio_gain_db)))
+  let mut tempo = speed_percent / 100.0;
+  let mut parts: Vec<String> = Vec::new();
+  while tempo > 2.0 + 1e-6 {
+    parts.push("atempo=2".into());
+    tempo /= 2.0;
+  }
+  while tempo < 0.5 - 1e-6 {
+    parts.push("atempo=0.5".into());
+    tempo *= 2.0;
+  }
+  parts.push(format!("atempo={}", filter_float(tempo.clamp(0.5, 2.0))));
+  Some(parts.join(","))
+}
+
+fn clip_speed_video_filter_fragment(speed_percent: f64) -> Option<String> {
+  if (speed_percent - 100.0).abs() < 1e-6 {
+    return None;
+  }
+  let factor = 100.0 / speed_percent.clamp(1.0, 1000.0);
+  Some(format!("setpts={}*PTS", filter_float(factor)))
+}
+
+fn segment_audio_filter(clip: &ExportClip) -> Option<String> {
+  let mut parts: Vec<String> = Vec::new();
+  if clip.audio_muted {
+    parts.push("volume=0".into());
+  } else if clip.audio_gain_db.abs() >= 1e-6 {
+    parts.push(format!("volume={}dB", filter_float(clip.audio_gain_db)));
+  }
+  if clip.maintain_pitch {
+    if let Some(atempo) = atempo_chain_audio_filter(clip.speed_percent) {
+      parts.push(atempo);
+    }
+  }
+  if parts.is_empty() {
+    None
+  } else {
+    Some(parts.join(","))
+  }
 }
 
 const COLOR_NEUTRAL_CONTRAST: f64 = 100.0;
@@ -203,6 +252,27 @@ fn parse_frame_rate(raw: &str) -> Option<f64> {
   raw.parse().ok()
 }
 
+fn clip_rotation_filter_fragment(rotation_deg: f64) -> Option<String> {
+  if rotation_deg.abs() < 1e-6 {
+    return None;
+  }
+  let norm = ((rotation_deg % 360.0) + 360.0) % 360.0;
+  if (norm - 90.0).abs() < 0.51 {
+    return Some("transpose=1".into());
+  }
+  if (norm - 270.0).abs() < 0.51 {
+    return Some("transpose=2".into());
+  }
+  if (norm - 180.0).abs() < 0.51 {
+    return Some("transpose=2,transpose=2".into());
+  }
+  let rad = rotation_deg * std::f64::consts::PI / 180.0;
+  Some(format!(
+    "rotate={}:fillcolor=black@0.0",
+    filter_float(rad)
+  ))
+}
+
 fn clip_transform_is_neutral(transform: &ClipTransform) -> bool {
   (transform.scale_percent - 100.0).abs() < 1e-6
     && transform.position_x.abs() < 1e-6
@@ -229,12 +299,8 @@ fn clip_transform_filter_fragment(
   }
 
   let mut parts: Vec<String> = Vec::new();
-  if transform.rotation_deg.abs() >= 1e-6 {
-    let rad = transform.rotation_deg * std::f64::consts::PI / 180.0;
-    parts.push(format!(
-      "rotate={}:fillcolor=black@0.0",
-      filter_float(rad)
-    ));
+  if let Some(rot) = clip_rotation_filter_fragment(transform.rotation_deg) {
+    parts.push(rot);
   }
 
   let scale = transform.scale_percent / 100.0;
@@ -277,6 +343,10 @@ fn segment_video_filter_chain(
   sequence: &ExportSequenceSettings,
 ) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
+
+  if let Some(speed) = clip_speed_video_filter_fragment(clip.speed_percent) {
+    chain.push(speed);
+  }
 
   if let Some(xform) =
     clip_transform_filter_fragment(&clip.transform, sequence.width, sequence.height, "black")
@@ -335,6 +405,11 @@ fn overlay_segment_video_filter_chain(
   sequence: &ExportSequenceSettings,
 ) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
+
+  if let Some(speed) = clip_speed_video_filter_fragment(clip.speed_percent) {
+    chain.push(speed);
+  }
+
   let pip = clip_transform_is_pip_style(&clip.transform);
   if pip {
     if let Some(xform) = clip_transform_filter_fragment(
@@ -1742,6 +1817,33 @@ mod tests {
     assert!(vf.contains("color=black@0.0"), "{vf}");
     assert!(vf.contains("yuva420p"), "{vf}");
     assert!(vf.contains("scale=iw*"), "{vf}");
+  }
+
+  #[test]
+  fn segment_video_filter_chain_includes_setpts_for_speed() {
+    let clip = ExportClip {
+      speed_percent: 200.0,
+      ..Default::default()
+    };
+    let vf = segment_video_filter_chain(&clip, &ExportSequenceSettings::default()).expect("vf");
+    assert!(vf.contains("setpts=0.5*PTS"), "{vf}");
+  }
+
+  #[test]
+  fn clip_rotation_filter_uses_transpose_for_90() {
+    let rot = clip_rotation_filter_fragment(90.0).expect("rot");
+    assert_eq!(rot, "transpose=1");
+  }
+
+  #[test]
+  fn segment_audio_filter_chains_atempo_when_maintain_pitch() {
+    let clip = ExportClip {
+      speed_percent: 50.0,
+      maintain_pitch: true,
+      ..Default::default()
+    };
+    let af = segment_audio_filter(&clip).expect("af");
+    assert!(af.contains("atempo=0.5"), "{af}");
   }
 
   #[test]

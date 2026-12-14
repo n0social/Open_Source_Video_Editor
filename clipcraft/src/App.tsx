@@ -26,7 +26,8 @@ import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs
 import type { ClipAudioMix } from "./lib/audioLevels";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
-import { canSplitAtTime, clipDuration } from "./lib/time";
+import { timelineDurationForClip } from "./lib/clipSpeed";
+import { canSplitAtTime } from "./lib/time";
 import {
   exportTimeline,
   getFfmpegVersion,
@@ -470,7 +471,7 @@ export default function App() {
     canEditClip &&
     !!playheadContext &&
     playheadContext.localTime > 0.05 &&
-    playheadContext.localTime < clipDuration(playheadContext.clip) - 0.05;
+    playheadContext.localTime < timelineDurationForClip(playheadContext.clip) - 0.05;
 
   const exportDialogRef = useRef<HTMLDivElement>(null);
   const exportCancelRef = useRef<HTMLButtonElement>(null);
@@ -525,7 +526,8 @@ export default function App() {
 
   const handleClipTrimEnd = useCallback(() => {
     if (!playheadContext) return;
-    const clipEnd = playheadContext.timelineOffset + clipDuration(playheadContext.clip);
+    const clipEnd =
+      playheadContext.timelineOffset + timelineDurationForClip(playheadContext.clip);
     if (clipEnd >= duration - 1e-4) {
       dispatch({ type: "SET_PLAYHEAD", time: duration });
       setPlaying(false);
@@ -967,6 +969,7 @@ export default function App() {
           onCloseAllGaps={closeAllGaps}
           deleteButtonLabel={deleteButtonLabel}
           previewAsset={sourceAsset}
+          sourceMarks={state.sourceMarks}
           canEditClip={canEditClip}
           sourceDurationSecs={selectedSourceDuration}
           onChange={(patch) => {

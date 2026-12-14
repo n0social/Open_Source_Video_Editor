@@ -1,5 +1,9 @@
 import { withClipVideoDefaults } from "../clip-schema";
 import { isTimelineClip, isTimelineGap, trackItemDuration } from "./timelineTrack";
+import {
+  normalizeSpeedPercent,
+  timelineDurationForClip,
+} from "./clipSpeed";
 import { clampClipTrim } from "./trim";
 import { canSplitAtTime, clipAtTimelineTime, clipDuration } from "./time";
 import type { MediaAsset, SourceIoMarks, TimelineClip, TimelineTrackItem } from "../types";
@@ -37,7 +41,8 @@ export function timelineClipFromAsset(
 }
 
 function splitClipAtLocalTime(clip: TimelineClip, localTime: number, newId: () => string) {
-  const splitPoint = clip.trimIn + localTime;
+  const speed = normalizeSpeedPercent(clip.speedPercent);
+  const splitPoint = clip.trimIn + localTime * (speed / 100);
   return {
     first: { ...clip, id: newId(), trimOut: splitPoint } as TimelineClip,
     second: { ...clip, id: newId(), trimIn: splitPoint } as TimelineClip,
@@ -47,7 +52,9 @@ function splitClipAtLocalTime(clip: TimelineClip, localTime: number, newId: () =
 function splitClipsAtTime(items: TimelineTrackItem[], time: number, newId: () => string): TimelineTrackItem[] {
   if (!canSplitAtTime(items, time)) return items;
   const hit = clipAtTimelineTime(items, time);
-  if (!hit || hit.localTime <= EPS || hit.localTime >= clipDuration(hit.clip) - EPS) return items;
+  if (!hit || hit.localTime <= EPS || hit.localTime >= timelineDurationForClip(hit.clip) - EPS) {
+    return items;
+  }
   const { first, second } = splitClipAtLocalTime(hit.clip, hit.localTime, newId);
   return items.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
 }

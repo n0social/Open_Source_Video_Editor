@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
-import { InspectorDeferredStackTab } from "../inspector/InspectorDeferredStackTab";
+import { InspectorEffectsTab } from "../inspector/InspectorEffectsTab";
 import { InspectorTransitionsTab } from "../inspector/InspectorTransitionsTab";
 import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
 import { InspectorSplitAvSection } from "../inspector/InspectorSplitAvSection";
@@ -9,6 +9,7 @@ import type { ClipAudioMix } from "../../lib/audioLevels";
 import { TitleClipSection } from "../inspector/TitleClipSection";
 import type {
   MediaAsset,
+  SourceIoMarks,
   TextTimelineClip,
   TimelineClip,
   TimelineGap,
@@ -31,6 +32,7 @@ export type InspectorPanelProps = {
     patch: Partial<import("../../types").TitleClipStyle> & { trimOut?: number },
   ) => void;
   previewAsset?: MediaAsset | null;
+  sourceMarks?: SourceIoMarks;
   canEditClip: boolean;
   sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
@@ -68,6 +70,7 @@ export function InspectorPanel({
   textClip = null,
   onTextChange,
   previewAsset = null,
+  sourceMarks,
   canEditClip,
   sourceDurationSecs,
   onChange,
@@ -112,7 +115,7 @@ export function InspectorPanel({
           aria-selected={tab === "effects"}
           aria-controls="inspector-tabpanel-effects"
           className={`tab-strip__tab ${tab === "effects" ? "tab-strip__tab--active" : ""}`}
-          title="Effects stack — V1.14+"
+          title="Speed & effects"
           onClick={() => setTab("effects")}
         >
           Effects
@@ -232,7 +235,13 @@ export function InspectorPanel({
             id="inspector-tabpanel-effects"
             aria-labelledby="inspector-tab-effects"
           >
-            <InspectorDeferredStackTab kind="effects" clip={clip} canEditClip={canEditClip} />
+            <InspectorEffectsTab
+              clip={clip}
+              canEditClip={canEditClip}
+              sourceAsset={previewAsset}
+              sourceMarks={sourceMarks}
+              onChange={onChange}
+            />
           </div>
         )}
         {tab === "transitions" && (

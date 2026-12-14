@@ -32,6 +32,7 @@ import {
   timelineClipFromAsset,
 } from "../lib/sourceTimelineEdit";
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
+import { timelineDurationForClip } from "../lib/clipSpeed";
 import { clipAtTimelineTime, clipDuration, totalTimelineDuration } from "../lib/time";
 import {
   clipAtV2TimelineTime,
@@ -359,7 +360,13 @@ function splitAtTimelineTime(state: State, time: number): State {
   if (onV2) {
     if (state.videoTrackFlags.v2Locked) return state;
     const hit = clipAtV2TimelineTime(state.v2Clips, time);
-    if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
+    if (
+      !hit ||
+      hit.localTime <= 0.05 ||
+      hit.localTime >= timelineDurationForClip(hit.clip) - 0.05
+    ) {
+      return state;
+    }
     const splitPoint = hit.clip.trimIn + hit.localTime;
     let first: TimelineTrackItem;
     let second: TimelineTrackItem;
@@ -381,7 +388,13 @@ function splitAtTimelineTime(state: State, time: number): State {
     });
   }
   const hit = clipAtTimelineTime(state.clips, time, state.transitions, state.sequenceFps);
-  if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
+  if (
+    !hit ||
+    hit.localTime <= 0.05 ||
+    hit.localTime >= timelineDurationForClip(hit.clip) - 0.05
+  ) {
+    return state;
+  }
   const splitPoint = hit.clip.trimIn + hit.localTime;
   const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
   const second: TimelineClip = { ...hit.clip, id: newId(), trimIn: splitPoint };

@@ -1,5 +1,5 @@
-import { clipDuration } from "./time";
-import { isTimelineClip, isTimelineGap } from "./timelineTrack";
+import { timelineDurationForClip } from "./clipSpeed";
+import { isTimelineClip, trackItemDuration } from "./timelineTrack";
 import type { TimelineClip, TimelineTrackItem, TimelineTransition } from "../types";
 
 export const DEFAULT_CROSS_DISSOLVE_FRAMES = 12;
@@ -37,7 +37,7 @@ export function adjacentClipPairAt(
 }
 
 export function maxTransitionDurationSecs(leading: TimelineClip, trailing: TimelineClip): number {
-  const max = Math.min(clipDuration(leading), clipDuration(trailing));
+  const max = Math.min(timelineDurationForClip(leading), timelineDurationForClip(trailing));
   return Math.max(0.05, max - 0.05);
 }
 
@@ -94,7 +94,7 @@ export function buildV1TimelineLayout(
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const len = isTimelineGap(item) ? Math.max(0, item.duration) : clipDuration(item);
+    const len = trackItemDuration(item);
     blocks.push({ item, timelineOffset: cursor, len });
     cursor += len;
 
