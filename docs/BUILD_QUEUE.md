@@ -177,7 +177,7 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.17 | B-1.17-01…03 | `cursor/v117-pip-8a33` | done (branch pushed; suggested PR → mvp) |
+| V1.17 | B-1.17-01…03 | `cursor/v117-pip-8a33` | done (**#55** → mvp `4d28b9d`) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
