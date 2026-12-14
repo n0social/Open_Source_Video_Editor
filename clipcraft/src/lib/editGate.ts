@@ -15,3 +15,12 @@ export function canEditTimelineSelection(
 ): boolean {
   return activeMonitor === "program" && selectedItemId != null;
 }
+
+/** Transition add/resize requires program monitor focus (V1.14). */
+export function canEditTransitions(
+  activeMonitor: ActiveMonitor,
+  selectedClipId: string | null,
+  selectedTransitionId: string | null,
+): boolean {
+  return activeMonitor === "program" && (selectedClipId != null || selectedTransitionId != null);
+}

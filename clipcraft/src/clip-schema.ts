@@ -83,6 +83,7 @@ export function withClipVideoDefaults<T extends ClipVideoFields & object>(
 
 /** Payload fragment for `export_project` (snake_case wire format). */
 export interface ExportClipWire {
+  clip_id?: string;
   source_path: string;
   trim_in_secs: number;
   trim_out_secs: number;
@@ -111,7 +112,15 @@ export interface ExportClipWire {
   }>;
 }
 
+export interface ExportTransitionWire {
+  leading_clip_id: string;
+  trailing_clip_id: string;
+  duration_secs: number;
+  transition_type: "crossDissolve";
+}
+
 export function timelineClipToExportWire(clip: {
+  id?: string;
   sourcePath: string;
   trimIn: number;
   trimOut: number;
@@ -124,6 +133,7 @@ export function timelineClipToExportWire(clip: {
 }): ExportClipWire {
   const { transform, color, video, effects } = withClipVideoDefaults(clip);
   return {
+    ...(clip.id ? { clip_id: clip.id } : {}),
     source_path: clip.sourcePath,
     trim_in_secs: clip.trimIn,
     trim_out_secs: clip.trimOut,

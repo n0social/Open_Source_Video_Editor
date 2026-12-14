@@ -271,9 +271,9 @@ _Premiere Slide `U`._
 
 _Premiere: dissolve in Effects; Resolve: transition library._
 
-- [ ] **Cross dissolve** between adjacent clips (default 12 frames, adjustable)
-- [ ] **Audio crossfade** matched to video dissolve
-- [ ] Transition resize by dragging boundary
+- [x] **Cross dissolve** between adjacent clips (default 12 frames, adjustable)
+- [x] **Audio crossfade** matched to video dissolve
+- [x] Transition resize by dragging boundary
 - [ ] No transition library store in V1.14 — crossfade only
 
 ---

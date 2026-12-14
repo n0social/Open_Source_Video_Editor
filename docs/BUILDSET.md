@@ -257,10 +257,10 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps |
 |----|------|------|-------------|------|
-| B-1.14-01 | FE | Cross dissolve object between clips | dissolve | S9 |
-| B-1.14-02 | RS | FFmpeg xfade + audio acrossfade on export | export | B-1.14-01 |
-| B-1.14-03 | UI | Transitions tab: add crossfade | tab | B-1.14-01 |
-| B-1.14-04 | FE | Resize transition duration on timeline | resize | B-1.14-01 |
+| B-1.14-01 | FE | Cross dissolve object between clips | dissolve | S9 | done |
+| B-1.14-02 | RS | FFmpeg xfade + audio acrossfade on export | export | B-1.14-01 | done |
+| B-1.14-03 | UI | Transitions tab: add crossfade | tab | B-1.14-01 | done |
+| B-1.14-04 | FE | Resize transition duration on timeline | resize | B-1.14-01 | done |
 
 ---
 

@@ -18,6 +18,8 @@ pub struct MediaProbe {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct ExportClip {
+  #[serde(default)]
+  pub clip_id: String,
   pub source_path: String,
   pub trim_in_secs: f64,
   pub trim_out_secs: f64,
@@ -42,6 +44,7 @@ fn default_blend_mode() -> String {
 impl Default for ExportClip {
   fn default() -> Self {
     Self {
+      clip_id: String::new(),
       source_path: String::new(),
       trim_in_secs: 0.0,
       trim_out_secs: 0.0,
@@ -62,6 +65,15 @@ pub struct ExportSequenceSettings {
   pub width: u32,
   pub height: u32,
   pub fps: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ExportTransition {
+  pub leading_clip_id: String,
+  pub trailing_clip_id: String,
+  pub duration_secs: f64,
+  #[serde(default)]
+  pub transition_type: String,
 }
 
 impl Default for ExportSequenceSettings {
@@ -829,8 +841,114 @@ fn normalize_export_audio_peak(output_path: &str) -> Result<(), String> {
   Ok(())
 }
 
+fn find_export_transition<'a>(
+  transitions: &'a [ExportTransition],
+  leading_id: &str,
+  trailing_id: &str,
+) -> Option<&'a ExportTransition> {
+  transitions.iter().find(|t| {
+    t.leading_clip_id == leading_id && t.trailing_clip_id == trailing_id
+  })
+}
+
+fn hard_concat_two(
+  left: &Path,
+  right: &Path,
+  out: &Path,
+  quality: &ExportQuality,
+) -> Result<(), String> {
+  let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
+  let list_path = temp_dir.path().join("concat.txt");
+  write_concat_list(&[left.to_path_buf(), right.to_path_buf()], &list_path)?;
+  merge_segments_via_concat(&list_path, &out.to_string_lossy(), quality, false)
+}
+
+fn merge_pair_with_xfade(
+  left: &Path,
+  right: &Path,
+  out: &Path,
+  transition_secs: f64,
+  quality: &ExportQuality,
+) -> Result<(), String> {
+  if transition_secs <= 0.05 {
+    return hard_concat_two(left, right, out, quality);
+  }
+  let left_probe = probe_media(left.to_str().ok_or("Left path UTF-8")?)?;
+  let right_probe = probe_media(right.to_str().ok_or("Right path UTF-8")?)?;
+  let offset = (left_probe.duration_secs - transition_secs).max(0.0);
+  if offset < 0.01 {
+    return Err("Transition is longer than the leading clip segment.".into());
+  }
+  let dur_s = filter_float(transition_secs);
+  let offset_s = filter_float(offset);
+  let left_s = left.to_string_lossy().into_owned();
+  let right_s = right.to_string_lossy().into_owned();
+  let out_s = out.to_string_lossy().into_owned();
+
+  let mut filter = format!(
+    "[0:v][1:v]xfade=transition=fade:duration={dur_s}:offset={offset_s}[vout];"
+  );
+  if left_probe.has_audio && right_probe.has_audio {
+    filter.push_str(&format!(
+      "[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];\
+       [1:a]aformat=sample_rates=48000:channel_layouts=stereo[a1];\
+       [a0][a1]acrossfade=d={dur_s}:c1=tri:c2=tri[aout]"
+    ));
+  } else if left_probe.has_audio {
+    filter.push_str(&format!(
+      "[0:a]aformat=sample_rates=48000:channel_layouts=stereo,apad[a0];\
+       anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{dur_s},asetpts=N/SR/TB[a1];\
+       [a0][a1]acrossfade=d={dur_s}:c1=tri:c2=tri[aout]"
+    ));
+  } else if right_probe.has_audio {
+    filter.push_str(&format!(
+      "anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{dur_s},asetpts=N/SR/TB[a0];\
+       [1:a]aformat=sample_rates=48000:channel_layouts=stereo,apad[a1];\
+       [a0][a1]acrossfade=d={dur_s}:c1=tri:c2=tri[aout]"
+    ));
+  } else {
+    filter.push_str(&format!(
+      "anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{},asetpts=N/SR/TB[a0];\
+       anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{},asetpts=N/SR/TB[a1];\
+       [a0][a1]acrossfade=d={dur_s}:c1=tri:c2=tri[aout]",
+      filter_float(left_probe.duration_secs),
+      filter_float(right_probe.duration_secs)
+    ));
+  }
+
+  let mut args = vec![
+    "-y".into(),
+    "-i".into(),
+    left_s,
+    "-i".into(),
+    right_s,
+    "-filter_complex".into(),
+    filter,
+    "-map".into(),
+    "[vout]".into(),
+    "-map".into(),
+    "[aout]".into(),
+    "-c:v".into(),
+    "libx264".into(),
+    "-pix_fmt".into(),
+    "yuv420p".into(),
+  ];
+  args.extend(quality_args(quality));
+  args.extend([
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    out_s,
+  ]);
+  run_ffmpeg(&args)
+}
+
 pub fn export_timeline<F>(
   clips: &[ExportClip],
+  transitions: &[ExportTransition],
   output_path: &str,
   quality: ExportQuality,
   sequence: ExportSequenceSettings,
@@ -857,7 +975,7 @@ where
 
   let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
   let total = clips.len() as u32;
-  let mut segment_paths: Vec<PathBuf> = Vec::with_capacity(clips.len());
+  let use_transitions = !transitions.is_empty();
 
   on_progress(ExportProgress {
     phase: "starting".into(),
@@ -866,29 +984,73 @@ where
     message: "Preparing export…".into(),
   });
 
-  for (index, clip) in clips.iter().enumerate() {
+  if !use_transitions {
+    let mut segment_paths: Vec<PathBuf> = Vec::with_capacity(clips.len());
+    for (index, clip) in clips.iter().enumerate() {
+      on_progress(ExportProgress {
+        phase: "segments".into(),
+        current: index as u32 + 1,
+        total,
+        message: format!("Rendering segment {} of {}", index + 1, total),
+      });
+
+      let seg_path = temp_dir.path().join(format!("seg_{index:04}.mp4"));
+      export_segment(clip, &seg_path, &quality, &sequence, &clip_probes[index])?;
+      segment_paths.push(seg_path);
+    }
+
     on_progress(ExportProgress {
-      phase: "segments".into(),
-      current: index as u32 + 1,
-      total,
-      message: format!("Rendering segment {} of {}", index + 1, total),
+      phase: "concat".into(),
+      current: 1,
+      total: 1,
+      message: "Merging clips…".into(),
     });
 
-    let seg_path = temp_dir.path().join(format!("seg_{index:04}.mp4"));
-    export_segment(clip, &seg_path, &quality, &sequence, &clip_probes[index])?;
-    segment_paths.push(seg_path);
+    let list_path = temp_dir.path().join("concat.txt");
+    write_concat_list(&segment_paths, &list_path)?;
+    merge_segments_via_concat(&list_path, output_path, &quality, false)?;
+  } else {
+    let mut merged: Option<PathBuf> = None;
+    for (index, clip) in clips.iter().enumerate() {
+      on_progress(ExportProgress {
+        phase: "segments".into(),
+        current: index as u32 + 1,
+        total,
+        message: format!("Rendering segment {} of {}", index + 1, total),
+      });
+      let seg_path = temp_dir.path().join(format!("seg_{index:04}.mp4"));
+      export_segment(clip, &seg_path, &quality, &sequence, &clip_probes[index])?;
+
+      if index == 0 {
+        merged = Some(seg_path);
+        continue;
+      }
+
+      let prev_clip = &clips[index - 1];
+      let trans = find_export_transition(
+        transitions,
+        &prev_clip.clip_id,
+        &clip.clip_id,
+      );
+      let next_out = temp_dir.path().join(format!("merged_{index:04}.mp4"));
+      on_progress(ExportProgress {
+        phase: "transitions".into(),
+        current: index as u32,
+        total: total.saturating_sub(1).max(1),
+        message: format!("Blending transition {} of {}", index, total.saturating_sub(1)),
+      });
+      let left = merged.take().expect("merged path");
+      if let Some(t) = trans {
+        merge_pair_with_xfade(&left, &seg_path, &next_out, t.duration_secs, &quality)?;
+      } else {
+        hard_concat_two(&left, &seg_path, &next_out, &quality)?;
+      }
+      merged = Some(next_out);
+    }
+    let final_path = merged.ok_or_else(|| "Export produced no output.".to_string())?;
+    std::fs::copy(&final_path, Path::new(output_path))
+      .map_err(|e| format!("Write export output: {e}"))?;
   }
-
-  on_progress(ExportProgress {
-    phase: "concat".into(),
-    current: 1,
-    total: 1,
-    message: "Merging clips…".into(),
-  });
-
-  let list_path = temp_dir.path().join("concat.txt");
-  write_concat_list(&segment_paths, &list_path)?;
-  merge_segments_via_concat(&list_path, output_path, &quality, false)?;
 
   if normalize_peak {
     on_progress(ExportProgress {
@@ -1075,6 +1237,7 @@ mod tests {
         trim_out_secs: 0.5,
         ..Default::default()
       }],
+      &[],
       out.to_str().expect("out"),
       ExportQuality::Balanced,
       ExportSequenceSettings::default(),

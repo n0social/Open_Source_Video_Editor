@@ -5,7 +5,15 @@ import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
 import { isA1Clip } from "../../lib/a1Track";
 import { isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
-import type { A1TrackItem, DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
+import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
+import type {
+  A1TrackItem,
+  DeleteMode,
+  MediaAsset,
+  TimelineClip,
+  TimelineTrackItem,
+  TimelineTransition,
+} from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 import { WaveformStrip } from "./WaveformStrip";
 import type { OseprojSequence } from "../../oseproj";
@@ -30,6 +38,11 @@ const TRACK_ROW_AUDIO_EXPANDED = 88;
 
 export type TimelineChromeProps = {
   clips: TimelineTrackItem[];
+  transitions?: TimelineTransition[];
+  selectedTransitionId?: string | null;
+  onSelectTransition?: (id: string) => void;
+  onBeginTransitionResize?: () => void;
+  onResizeTransition?: (id: string, durationFrames: number, skipHistory?: boolean) => void;
   a1Clips: A1TrackItem[];
   a1Expanded: boolean;
   onA1ExpandedChange: (expanded: boolean) => void;
@@ -105,6 +118,11 @@ export type TimelineChromeProps = {
 
 export function TimelineChrome({
   clips,
+  transitions = [],
+  selectedTransitionId = null,
+  onSelectTransition,
+  onBeginTransitionResize,
+  onResizeTransition,
   a1Clips,
   a1Expanded,
   onA1ExpandedChange,
@@ -200,6 +218,13 @@ export function TimelineChrome({
     initialLeftTrimOut: number;
     initialRightTrimIn: number;
   } | null>(null);
+  const transitionResizeRef = useRef<{
+    id: string;
+    edge: "start" | "end";
+    startX: number;
+    initialDurationSecs: number;
+  } | null>(null);
+
   const slipRef = useRef<{
     clipId: string;
     startX: number;
@@ -284,6 +309,20 @@ export function TimelineChrome({
         );
         return;
       }
+      const trResize = transitionResizeRef.current;
+      if (trResize && onResizeTransition && scrollEl) {
+        const delta = (ev.clientX - trResize.startX) / pxPerSec;
+        const newSecs =
+          trResize.initialDurationSecs + (trResize.edge === "end" ? delta : -delta);
+        if (newSecs > 1 / Math.max(sequenceFps, 1)) {
+          onResizeTransition(
+            trResize.id,
+            framesFromSecs(newSecs, sequenceFps),
+            true,
+          );
+        }
+        return;
+      }
       const rolling = rollingRef.current;
       if (rolling && onRollingEdit && scrollEl) {
         let t = timeFromClientX(ev.clientX, scrollEl);
@@ -326,6 +365,7 @@ export function TimelineChrome({
       rollingRef.current = null;
       slipRef.current = null;
       slideRef.current = null;
+      transitionResizeRef.current = null;
     };
 
     window.addEventListener("pointermove", onMove);
@@ -336,7 +376,17 @@ export function TimelineChrome({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [maybeSnap, onRollingEdit, onSlideEdit, onSlipEdit, onTrimClip, pxPerSec, timeFromClientX]);
+  }, [
+    maybeSnap,
+    onResizeTransition,
+    onRollingEdit,
+    onSlideEdit,
+    onSlipEdit,
+    onTrimClip,
+    pxPerSec,
+    sequenceFps,
+    timeFromClientX,
+  ]);
 
   const startPan = (clientX: number) => {
     const scroll = scrollRef.current;
@@ -351,15 +401,22 @@ export function TimelineChrome({
     }
   };
 
-  let offset = 0;
-  const v1Blocks = clips.map((item) => {
-    const len = trackItemDuration(item);
-    const left = offset * pxPerSec;
-    const w = Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24);
-    const timelineOffset = offset;
-    offset += len;
-    return { item, left, w, timelineOffset, len };
-  });
+  const { blocks: layoutBlocks, transitionViews } = useMemo(
+    () => buildV1TimelineLayout(clips, transitions, sequenceFps),
+    [clips, transitions, sequenceFps],
+  );
+  const v1Blocks = layoutBlocks.map(({ item, timelineOffset, len }) => ({
+    item,
+    timelineOffset,
+    len,
+    left: timelineOffset * pxPerSec,
+    w: Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24),
+  }));
+  const transitionBlocks = transitionViews.map((tv) => ({
+    ...tv,
+    left: (tv.centerTime - tv.durationSecs / 2) * pxPerSec,
+    w: Math.max(tv.durationSecs * pxPerSec, 20),
+  }));
 
   let a1Offset = 0;
   const a1Blocks = a1Clips.map((item) => {
@@ -686,6 +743,60 @@ export function TimelineChrome({
                           }}
                         />
                       )}
+                  </div>
+                );
+              })}
+              {transitionBlocks.map(({ transition, left, w, durationSecs }) => {
+                const selected = selectedTransitionId === transition.id;
+                return (
+                  <div
+                    key={transition.id}
+                    className={`transition-block-wrap ${selected ? "transition-block-wrap--selected" : ""}`}
+                    style={{ left, width: w, top: 6 }}
+                  >
+                    <button
+                      type="button"
+                      className={`transition-block ${selected ? "selected" : ""}`}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onSelectTransition?.(transition.id);
+                      }}
+                      title={`Cross dissolve ${durationSecs.toFixed(2)}s`}
+                    >
+                      Fade
+                    </button>
+                    {selected && canTrim && onResizeTransition && (
+                      <>
+                        <span
+                          className="transition-handle transition-handle--in"
+                          onPointerDown={(ev) => {
+                            ev.stopPropagation();
+                            ev.preventDefault();
+                            onBeginTransitionResize?.();
+                            transitionResizeRef.current = {
+                              id: transition.id,
+                              edge: "start",
+                              startX: ev.clientX,
+                              initialDurationSecs: durationSecs,
+                            };
+                          }}
+                        />
+                        <span
+                          className="transition-handle transition-handle--out"
+                          onPointerDown={(ev) => {
+                            ev.stopPropagation();
+                            ev.preventDefault();
+                            onBeginTransitionResize?.();
+                            transitionResizeRef.current = {
+                              id: transition.id,
+                              edge: "end",
+                              startX: ev.clientX,
+                              initialDurationSecs: durationSecs,
+                            };
+                          }}
+                        />
+                      </>
+                    )}
                   </div>
                 );
               })}

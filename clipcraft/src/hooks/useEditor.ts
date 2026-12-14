@@ -8,7 +8,19 @@ import {
   undoHistory,
   type CommandHistory,
 } from "../lib/commandStack";
-import { canEditClip as computeCanEditClip, canEditTimelineSelection } from "../lib/editGate";
+import {
+  canEditClip as computeCanEditClip,
+  canEditTimelineSelection,
+  canEditTransitions as computeCanEditTransitions,
+} from "../lib/editGate";
+import {
+  adjacentClipPairAt,
+  clampTransitionFrames,
+  DEFAULT_CROSS_DISSOLVE_FRAMES,
+  findTransitionBetween,
+  pruneTransitionsToTimeline,
+  stripTransitionsForClip,
+} from "../lib/transitions";
 import { liftDeleteAt, rippleCloseAllGaps, rippleDeleteAt } from "../lib/timelineDelete";
 import { isTimelineClip, isTimelineGap, trackItemDuration } from "../lib/timelineTrack";
 import {
@@ -44,6 +56,7 @@ import type {
   SourceIoMarks,
   TimelineClip,
   TimelineTrackItem,
+  TimelineTransition,
 } from "../types";
 
 export type TimelineTool = "select" | "razor" | "hand" | "ripple" | "rolling" | "slip" | "slide";
@@ -56,9 +69,11 @@ type State = {
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
+  transitions: TimelineTransition[];
   a1TrackExpanded: boolean;
   a1Solo: boolean;
   selectedClipId: string | null;
+  selectedTransitionId: string | null;
   sourceAssetId: string | null;
   activeMonitor: ActiveMonitor;
   playhead: number;
@@ -72,12 +87,24 @@ type State = {
   timelineZoomPercent: number;
   snapEnabled: boolean;
   timelineTool: TimelineTool;
+  sequenceFps: number;
 };
+
+function mainTimelineDuration(state: State): number {
+  return Math.max(
+    totalTimelineDuration(state.clips, state.transitions, state.sequenceFps),
+    totalA1Duration(state.a1Clips),
+  );
+}
 
 type Action =
   | { type: "ADD_ASSET"; asset: MediaAsset }
   | { type: "ADD_CLIP"; clip: TimelineClip }
   | { type: "SELECT_CLIP"; id: string | null }
+  | { type: "SELECT_TRANSITION"; id: string | null }
+  | { type: "ADD_CROSS_DISSOLVE"; leadingClipId: string }
+  | { type: "UPDATE_TRANSITION"; id: string; durationFrames: number; skipHistory?: boolean }
+  | { type: "REMOVE_TRANSITION"; id: string }
   | { type: "SET_PLAYHEAD"; time: number }
   | { type: "SET_PLAYING"; playing: boolean; rate?: number }
   | {
@@ -112,6 +139,8 @@ type Action =
       clips: TimelineTrackItem[];
       a1Clips?: A1TrackItem[];
       a1Solo?: boolean;
+      transitions?: TimelineTransition[];
+      sequenceFps?: number;
     }
   | { type: "SET_A1_TRACK_EXPANDED"; expanded: boolean }
   | { type: "SET_A1_SOLO"; solo: boolean }
@@ -120,6 +149,7 @@ type Action =
   | { type: "SET_SNAP_ENABLED"; enabled: boolean }
   | { type: "TOGGLE_SNAP" }
   | { type: "SET_TIMELINE_TOOL"; tool: TimelineTool }
+  | { type: "SET_SEQUENCE_FPS"; fps: number }
   | {
       type: "ROLLING_EDIT";
       leftId: string;
@@ -153,7 +183,9 @@ type Action =
       type: "RESTORE_UNDO_SNAPSHOT";
       clips: TimelineTrackItem[];
       a1Clips: A1TrackItem[];
+      transitions: TimelineTransition[];
       selectedClipId: string | null;
+      selectedTransitionId: string | null;
     };
 
 function newId(): string {
@@ -179,6 +211,7 @@ function focusSource(state: State, assetId: string): State {
     sourceIsPlaying: false,
     sourceMarks: { markIn: null, markOut: null },
     selectedClipId: null,
+    selectedTransitionId: null,
     activeMonitor: "source",
     isPlaying: false,
   };
@@ -225,7 +258,7 @@ function placeClipOnTimeline(
       clips: nextClips,
       a1Clips,
       selectedClipId: clip.id,
-      playhead: totalTimelineDuration(state.clips),
+      playhead: totalTimelineDuration(state.clips, state.transitions, state.sequenceFps),
     });
   }
   const at = state.playhead;
@@ -264,7 +297,7 @@ function syncA1(state: State, nextClips: TimelineTrackItem[]): A1TrackItem[] {
 
 function splitAtTimelineTime(state: State, time: number): State {
   if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
-  const hit = clipAtTimelineTime(state.clips, time);
+  const hit = clipAtTimelineTime(state.clips, time, state.transitions, state.sequenceFps);
   if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
   const splitPoint = hit.clip.trimIn + hit.localTime;
   const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
@@ -276,11 +309,14 @@ function splitAtTimelineTime(state: State, time: number): State {
   }
   const rebuilt = state.clips.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
   const a1Clips = syncA1(state, rebuilt);
+  const transitions = stripTransitionsForClip(state.transitions, hit.clip.id);
   return focusProgram({
     ...state,
     clips: rebuilt,
     a1Clips,
+    transitions,
     selectedClipId: second.id,
+    selectedTransitionId: null,
     playhead: time,
   });
 }
@@ -301,12 +337,75 @@ function reducer(state: State, action: Action): State {
       });
     }
     case "SELECT_CLIP":
-      return focusProgram(state, { selectedClipId: action.id });
-    case "SET_PLAYHEAD": {
-      const timelineDuration = Math.max(
-        totalTimelineDuration(state.clips),
-        totalA1Duration(state.a1Clips),
+      return focusProgram(state, { selectedClipId: action.id, selectedTransitionId: null });
+    case "SELECT_TRANSITION":
+      return focusProgram(state, { selectedTransitionId: action.id, selectedClipId: null });
+    case "SET_SEQUENCE_FPS":
+      return state.sequenceFps === action.fps ? state : { ...state, sequenceFps: action.fps };
+    case "ADD_CROSS_DISSOLVE": {
+      if (!computeCanEditTransitions(state.activeMonitor, state.selectedClipId, state.selectedTransitionId)) {
+        return state;
+      }
+      const pair = adjacentClipPairAt(state.clips, action.leadingClipId);
+      if (!pair) return state;
+      if (findTransitionBetween(state.transitions, pair.leading.id, pair.trailing.id)) return state;
+      const durationFrames = clampTransitionFrames(
+        DEFAULT_CROSS_DISSOLVE_FRAMES,
+        pair.leading,
+        pair.trailing,
+        state.sequenceFps,
       );
+      const transition: TimelineTransition = {
+        id: newId(),
+        type: "crossDissolve",
+        leadingClipId: pair.leading.id,
+        trailingClipId: pair.trailing.id,
+        durationFrames,
+      };
+      return focusProgram({
+        ...state,
+        transitions: [...state.transitions, transition],
+        selectedTransitionId: transition.id,
+        selectedClipId: null,
+      });
+    }
+    case "UPDATE_TRANSITION": {
+      const existing = state.transitions.find((t) => t.id === action.id);
+      if (!existing) return state;
+      if (
+        !computeCanEditTransitions(state.activeMonitor, state.selectedClipId, state.selectedTransitionId)
+      ) {
+        return state;
+      }
+      const leading = state.clips.find((c) => c.id === existing.leadingClipId);
+      const trailing = state.clips.find((c) => c.id === existing.trailingClipId);
+      if (!leading || !trailing || !isTimelineClip(leading) || !isTimelineClip(trailing)) {
+        return state;
+      }
+      const durationFrames = clampTransitionFrames(
+        action.durationFrames,
+        leading,
+        trailing,
+        state.sequenceFps,
+      );
+      const transitions = state.transitions.map((t) =>
+        t.id === action.id ? { ...t, durationFrames } : t,
+      );
+      return { ...state, transitions };
+    }
+    case "REMOVE_TRANSITION": {
+      if (!computeCanEditTransitions(state.activeMonitor, state.selectedClipId, state.selectedTransitionId)) {
+        return state;
+      }
+      return {
+        ...state,
+        transitions: state.transitions.filter((t) => t.id !== action.id),
+        selectedTransitionId:
+          state.selectedTransitionId === action.id ? null : state.selectedTransitionId,
+      };
+    }
+    case "SET_PLAYHEAD": {
+      const timelineDuration = mainTimelineDuration(state);
       return { ...state, playhead: Math.max(0, Math.min(action.time, timelineDuration)) };
     }
     case "SET_PLAYING":
@@ -463,12 +562,10 @@ function reducer(state: State, action: Action): State {
         });
       }
       const mergedA1 = syncA1({ ...state, clips }, clips);
-      const timelineDuration = Math.max(totalTimelineDuration(clips), totalA1Duration(mergedA1));
+      const nextState = { ...state, clips, a1Clips: mergedA1 };
       return {
-        ...state,
-        clips,
-        a1Clips: mergedA1,
-        playhead: Math.min(state.playhead, timelineDuration),
+        ...nextState,
+        playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
       };
     }
     case "DELETE_CLIP": {
@@ -483,7 +580,7 @@ function reducer(state: State, action: Action): State {
           selectedClipId: null,
           playhead: Math.min(
             state.playhead,
-            Math.max(totalTimelineDuration(state.clips), totalA1Duration(a1Clips)),
+            mainTimelineDuration({ ...state, a1Clips }),
           ),
         };
       }
@@ -496,14 +593,12 @@ function reducer(state: State, action: Action): State {
       } else {
         clips = rippleDeleteAt(state.clips, action.id);
       }
+      const transitions = pruneTransitionsToTimeline(clips, stripTransitionsForClip(state.transitions, action.id));
       const a1Clips = syncA1({ ...state, clips }, clips);
-      const timelineDuration = Math.max(totalTimelineDuration(clips), totalA1Duration(a1Clips));
+      const nextState = { ...state, clips, a1Clips, transitions, selectedClipId: null };
       return {
-        ...state,
-        clips,
-        a1Clips,
-        selectedClipId: null,
-        playhead: Math.min(state.playhead, timelineDuration),
+        ...nextState,
+        playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
       };
     }
     case "CLOSE_ALL_GAPS": {
@@ -511,16 +606,12 @@ function reducer(state: State, action: Action): State {
       const selected = state.clips.find((c) => c.id === state.selectedClipId);
       if (!selected || !isTimelineGap(selected)) return state;
       const clips = rippleCloseAllGaps(state.clips);
+      const transitions = pruneTransitionsToTimeline(clips, state.transitions);
       const a1Clips = syncA1({ ...state, clips }, clips);
+      const nextState = { ...state, clips, a1Clips, transitions, selectedClipId: null };
       return {
-        ...state,
-        clips,
-        a1Clips,
-        selectedClipId: null,
-        playhead: Math.min(
-          state.playhead,
-          Math.max(totalTimelineDuration(clips), totalA1Duration(a1Clips)),
-        ),
+        ...nextState,
+        playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
       };
     }
     case "MOVE_CLIP": {
@@ -545,9 +636,11 @@ function reducer(state: State, action: Action): State {
         a1Clips[idx] = a1Clips[swapWith];
         a1Clips[swapWith] = aTmp;
       } else {
-        return { ...state, clips, a1Clips: syncA1({ ...state, clips }, clips) };
+        const transitions = pruneTransitionsToTimeline(clips, state.transitions);
+        return { ...state, clips, a1Clips: syncA1({ ...state, clips }, clips), transitions };
       }
-      return { ...state, clips, a1Clips };
+      const transitions = pruneTransitionsToTimeline(clips, state.transitions);
+      return { ...state, clips, a1Clips, transitions };
     }
     case "SPLIT_AT_PLAYHEAD":
       return splitAtTimelineTime(state, state.playhead);
@@ -563,9 +656,12 @@ function reducer(state: State, action: Action): State {
         assets: action.assets,
         clips: action.clips,
         a1Clips,
+        transitions: action.transitions?.length ? [...action.transitions] : [],
         a1Solo: action.a1Solo ?? false,
         a1TrackExpanded: false,
         selectedClipId: null,
+        selectedTransitionId: null,
+        sequenceFps: action.sequenceFps ?? state.sequenceFps,
         sourceAssetId: null,
         activeMonitor: "program",
         playhead: 0,
@@ -618,12 +714,10 @@ function reducer(state: State, action: Action): State {
       const srcDur = state.assets.find((a) => a.id === item.assetId)?.duration;
       const clips = extendClipToPlayhead(state.clips, clipId, state.playhead, srcDur);
       const a1Clips = syncA1({ ...state, clips }, clips);
-      const timelineDuration = Math.max(totalTimelineDuration(clips), totalA1Duration(a1Clips));
+      const nextState = { ...state, clips, a1Clips };
       return {
-        ...state,
-        clips,
-        a1Clips,
-        playhead: Math.min(state.playhead, timelineDuration),
+        ...nextState,
+        playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
       };
     }
     case "SLIP_EDIT": {
@@ -680,10 +774,15 @@ function reducer(state: State, action: Action): State {
         ...state,
         clips: action.clips,
         a1Clips: action.a1Clips,
+        transitions: action.transitions,
         selectedClipId: action.selectedClipId,
+        selectedTransitionId: action.selectedTransitionId,
         playhead: Math.min(
           state.playhead,
-          Math.max(totalTimelineDuration(action.clips), totalA1Duration(action.a1Clips)),
+          Math.max(
+            totalTimelineDuration(action.clips, action.transitions, state.sequenceFps),
+            totalA1Duration(action.a1Clips),
+          ),
         ),
       };
     default:
@@ -706,7 +805,9 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
     const current = snapshotEditorState(
       state.editor.clips,
       state.editor.a1Clips,
+      state.editor.transitions,
       state.editor.selectedClipId,
+      state.editor.selectedTransitionId,
     );
     const { history, snapshot } = undoHistory(state.history, current);
     if (!snapshot) return state;
@@ -714,7 +815,9 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       type: "RESTORE_UNDO_SNAPSHOT",
       clips: snapshot.clips,
       a1Clips: snapshot.a1Clips,
+      transitions: snapshot.transitions,
       selectedClipId: snapshot.selectedClipId,
+      selectedTransitionId: snapshot.selectedTransitionId,
     });
     return { editor, history };
   }
@@ -722,7 +825,9 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
     const current = snapshotEditorState(
       state.editor.clips,
       state.editor.a1Clips,
+      state.editor.transitions,
       state.editor.selectedClipId,
+      state.editor.selectedTransitionId,
     );
     const { history, snapshot } = redoHistory(state.history, current);
     if (!snapshot) return state;
@@ -730,7 +835,9 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       type: "RESTORE_UNDO_SNAPSHOT",
       clips: snapshot.clips,
       a1Clips: snapshot.a1Clips,
+      transitions: snapshot.transitions,
       selectedClipId: snapshot.selectedClipId,
+      selectedTransitionId: snapshot.selectedTransitionId,
     });
     return { editor, history };
   }
@@ -748,13 +855,16 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
     const before = snapshotEditorState(
       state.editor.clips,
       state.editor.a1Clips,
+      state.editor.transitions,
       state.editor.selectedClipId,
+      state.editor.selectedTransitionId,
     );
     return { editor: state.editor, history: pushUndoSnapshot(history, before) };
   }
   if (isUndoableEditorAction(action.type)) {
     const skip =
       (action.type === "UPDATE_CLIP" && action.skipHistory === true) ||
+      (action.type === "UPDATE_TRANSITION" && action.skipHistory === true) ||
       (action.type === "ROLLING_EDIT" && action.skipHistory === true) ||
       (action.type === "SLIP_EDIT" && action.skipHistory === true) ||
       (action.type === "SLIDE_EDIT" && action.skipHistory === true);
@@ -762,7 +872,9 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
       const before = snapshotEditorState(
         state.editor.clips,
         state.editor.a1Clips,
+        state.editor.transitions,
         state.editor.selectedClipId,
+        state.editor.selectedTransitionId,
       );
       history = pushUndoSnapshot(history, before);
     }
@@ -778,9 +890,12 @@ const INITIAL_EDITOR: State = {
   assets: [],
   clips: [],
   a1Clips: [],
+  transitions: [],
   a1TrackExpanded: false,
   a1Solo: false,
   selectedClipId: null,
+  selectedTransitionId: null,
+  sequenceFps: 30,
   sourceAssetId: null,
   activeMonitor: "program",
   playhead: 0,
@@ -822,8 +937,8 @@ export function useEditor() {
   const programClipActiveRef = useRef(false);
 
   const duration = useMemo(
-    () => Math.max(totalTimelineDuration(state.clips), totalA1Duration(state.a1Clips)),
-    [state.clips, state.a1Clips],
+    () => mainTimelineDuration(state),
+    [state.clips, state.a1Clips, state.transitions, state.sequenceFps],
   );
   const sourceAsset = useMemo(
     () => state.assets.find((a) => a.id === state.sourceAssetId) ?? null,
@@ -883,23 +998,26 @@ export function useEditor() {
     state.activeMonitor,
     state.selectedClipId,
   );
+  const selectedTransition = useMemo(
+    () => state.transitions.find((t) => t.id === state.selectedTransitionId) ?? null,
+    [state.transitions, state.selectedTransitionId],
+  );
+  const canEditTransitions = computeCanEditTransitions(
+    state.activeMonitor,
+    state.selectedClipId,
+    state.selectedTransitionId,
+  );
 
   const playheadContext = useMemo(() => {
-    let offset = 0;
-    for (const item of state.clips) {
-      const len = trackItemDuration(item);
-      if (isTimelineClip(item) && state.playhead >= offset && state.playhead <= offset + len + 1e-6) {
-        return {
-          clip: item,
-          timelineOffset: offset,
-          localTime: state.playhead - offset,
-          sourceTime: item.trimIn + (state.playhead - offset),
-        };
-      }
-      offset += len;
-    }
-    return null;
-  }, [state.clips, state.playhead]);
+    const hit = clipAtTimelineTime(state.clips, state.playhead, state.transitions, state.sequenceFps);
+    if (!hit) return null;
+    return {
+      clip: hit.clip,
+      timelineOffset: hit.timelineOffset,
+      localTime: hit.localTime,
+      sourceTime: hit.clip.trimIn + hit.localTime,
+    };
+  }, [state.clips, state.playhead, state.transitions, state.sequenceFps]);
 
   useEffect(() => {
     programClipActiveRef.current = playheadContext != null;
@@ -1123,6 +1241,9 @@ export function useEditor() {
     selectedGap,
     canEditClip,
     canEditTimelineSelection: canEditTimelineSelectionFlag,
+    transitions: state.transitions,
+    selectedTransition,
+    canEditTransitions,
     playheadContext,
     a1PlayheadContext,
     setPlaying,

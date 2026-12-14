@@ -2,9 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { timelineClipToExportWire } from "../clip-schema";
+import { timelineClipToExportWire, type ExportTransitionWire } from "../clip-schema";
+import { exportableTransitions, transitionDurationSecs } from "./transitions";
 import { timelineClipsOnly } from "./timelineTrack";
-import type { TimelineTrackItem } from "../types";
+import type { TimelineTrackItem, TimelineTransition } from "../types";
 import type {
   ExportFinishedPayload,
   ExportProgress,
@@ -154,11 +155,21 @@ export async function exportTimeline(
   quality: ExportQuality,
   sequence: { width: number; height: number; fps: number },
   normalizePeak = false,
+  transitions: TimelineTransition[] = [],
 ): Promise<void> {
   const clips = timelineClipsOnly(track);
+  const transitionsWire: ExportTransitionWire[] = exportableTransitions(track, transitions).map(
+    (t) => ({
+      leading_clip_id: t.leadingClipId,
+      trailing_clip_id: t.trailingClipId,
+      duration_secs: transitionDurationSecs(t, sequence.fps),
+      transition_type: "crossDissolve",
+    }),
+  );
   await invoke("export_project", {
     request: {
       clips: clips.map((c) => timelineClipToExportWire(c)),
+      transitions: transitionsWire,
       output_path: outputPath,
       quality:
         quality === "high"
