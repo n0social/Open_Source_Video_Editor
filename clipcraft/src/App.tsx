@@ -10,7 +10,8 @@ import { TopBar } from "./components/layout/TopBar";
 import { SourceMonitor } from "./components/layout/SourceMonitor";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
-import { shouldBlockGlobalShortcuts } from "./lib/keyboard";
+import { ShortcutOverlay } from "./components/ShortcutOverlay";
+import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
   openProjectFromDialog,
   saveProject,
@@ -66,6 +67,10 @@ export default function App() {
     playheadContext,
     setPlaying,
     setSourcePlaying,
+    shuttleProgram,
+    shuttleSource,
+    stepPlayheadFrames,
+    stepSourceFrames,
   } = useEditor();
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -82,6 +87,7 @@ export default function App() {
     () => defaultProjectSnapshot().sequence,
   );
   const [projectDirty, setProjectDirty] = useState(false);
+  const [shortcutOverlayOpen, setShortcutOverlayOpen] = useState(false);
   const projectHydratingRef = useRef(false);
 
   const projectIoContext: ProjectIoContext = useMemo(
@@ -325,7 +331,7 @@ export default function App() {
   const importCancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!exportDialogOpen && !importDialogOpen) return;
+    if (!exportDialogOpen && !importDialogOpen && !shortcutOverlayOpen) return;
     const dialogEl = exportDialogOpen ? exportDialogRef.current : importDialogRef.current;
     const focusEl = exportDialogOpen ? exportCancelRef.current : importCancelRef.current;
     focusEl?.focus();
@@ -335,8 +341,10 @@ export default function App() {
         if (exportDialogOpen) {
           setExportDialogOpen(false);
           requestAnimationFrame(() => exportButtonRef.current?.focus());
-        } else {
+        } else if (importDialogOpen) {
           setImportDialogOpen(false);
+        } else {
+          setShortcutOverlayOpen(false);
         }
         return;
       }
@@ -358,7 +366,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exportDialogOpen, importDialogOpen]);
+  }, [exportDialogOpen, importDialogOpen, shortcutOverlayOpen]);
 
   const advancePlayhead = useCallback(
     (time: number) => {
@@ -378,83 +386,108 @@ export default function App() {
     dispatch({ type: "SET_PLAYHEAD", time: clipEnd + 0.001 });
   }, [dispatch, duration, playheadContext, setPlaying]);
 
+  const sequenceFps = projectSequence.fps;
+
+  const scrubTo = useCallback(
+    (t: number) => {
+      setPlaying(false);
+      dispatch({ type: "SET_PLAYHEAD", time: t });
+    },
+    [dispatch, setPlaying],
+  );
+
+  const shortcutActions = useMemo<EditorShortcutActions>(
+    () => ({
+      toggleProgramPlay: () => {
+        if (duration <= 0) return;
+        setPlaying(!state.isPlaying);
+      },
+      toggleSourcePlay: () => {
+        if (!sourceAsset) return;
+        setSourcePlaying(!state.sourceIsPlaying);
+      },
+      shuttleProgram,
+      shuttleSource,
+      stepProgramFrames: (delta) => stepPlayheadFrames(delta, sequenceFps),
+      stepSourceFrames: (delta) => stepSourceFrames(delta, sequenceFps),
+      goProgramStart: () => scrubTo(0),
+      goProgramEnd: () => scrubTo(duration),
+      goSourceStart: () => {
+        setSourcePlaying(false);
+        dispatch({ type: "SET_SOURCE_PLAYHEAD", time: 0 });
+      },
+      goSourceEnd: () => {
+        setSourcePlaying(false);
+        dispatch({ type: "SET_SOURCE_PLAYHEAD", time: sourceDuration });
+      },
+      splitAtPlayhead,
+      canSplit,
+      setSourceMarkIn: () => dispatch({ type: "SET_SOURCE_MARK_IN" }),
+      setSourceMarkOut: () => dispatch({ type: "SET_SOURCE_MARK_OUT" }),
+      insertSource: () => dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" }),
+      overwriteSource: () => dispatch({ type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }),
+      openImportTimeline: () => openImportDialog("timeline"),
+      openImportBin: () => openImportDialog("bin"),
+      openProject: () => void runOpenProject(),
+      saveProject: () => void runSaveProject(),
+      saveProjectAs: () => void runSaveProjectAs(),
+      toggleShortcutOverlay: () => setShortcutOverlayOpen((open) => !open),
+    }),
+    [
+      canSplit,
+      dispatch,
+      duration,
+      openImportDialog,
+      runOpenProject,
+      runSaveProject,
+      runSaveProjectAs,
+      sequenceFps,
+      setPlaying,
+      setSourcePlaying,
+      shuttleProgram,
+      shuttleSource,
+      sourceAsset,
+      sourceDuration,
+      splitAtPlayhead,
+      state.isPlaying,
+      state.sourceIsPlaying,
+      stepPlayheadFrames,
+      stepSourceFrames,
+      scrubTo,
+    ],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (exportDialogOpen || importDialogOpen) return;
-      if (shouldBlockGlobalShortcuts(e.target)) return;
-      if (!e.metaKey && !e.ctrlKey && (e.key === "s" || e.key === "S")) {
-        if (canSplit) {
-          e.preventDefault();
-          splitAtPlayhead();
-        }
-      }
-      if (e.key === " " && state.activeMonitor === "program") {
+      if (shortcutOverlayOpen && e.key === "Escape") {
         e.preventDefault();
-        if (duration > 0) setPlaying(!state.isPlaying);
+        setShortcutOverlayOpen(false);
+        return;
       }
-      if (e.key === " " && state.activeMonitor === "source" && sourceAsset) {
-        e.preventDefault();
-        setSourcePlaying(!state.sourceIsPlaying);
-      }
-      if (
-        sourceAsset &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        (state.activeMonitor === "source" || state.activeMonitor === "program")
-      ) {
-        if (state.activeMonitor === "source") {
-          if (e.key === "i" || e.key === "I") {
-            e.preventDefault();
-            dispatch({ type: "SET_SOURCE_MARK_IN" });
-          }
-          if (e.key === "o" || e.key === "O") {
-            e.preventDefault();
-            dispatch({ type: "SET_SOURCE_MARK_OUT" });
-          }
-        }
-        if (e.key === ",") {
-          e.preventDefault();
-          dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" });
-        }
-        if (e.key === ".") {
-          e.preventDefault();
-          dispatch({ type: "OVERWRITE_SOURCE_AT_PLAYHEAD" });
-        }
-      }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "I")) {
-        e.preventDefault();
-        openImportDialog("timeline");
-      }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "o" || e.key === "O")) {
-        e.preventDefault();
-        void runOpenProject();
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
-        e.preventDefault();
-        if (e.shiftKey) void runSaveProjectAs();
-        else void runSaveProject();
-      }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "m" || e.key === "M")) {
-        e.preventDefault();
-        openImportDialog("bin");
-      }
+      handleEditorShortcutKey(
+        e,
+        {
+          activeMonitor: state.activeMonitor,
+          programDuration: duration,
+          sourceDuration,
+          hasSourceAsset: !!sourceAsset,
+          programIsPlaying: state.isPlaying,
+          sourceIsPlaying: state.sourceIsPlaying,
+          blockForModal: exportDialogOpen || importDialogOpen || shortcutOverlayOpen,
+        },
+        shortcutActions,
+      );
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [
-    canSplit,
     duration,
     exportDialogOpen,
     importDialogOpen,
-    openImportDialog,
-    runOpenProject,
-    runSaveProject,
-    runSaveProjectAs,
-    setPlaying,
-    setSourcePlaying,
+    shortcutActions,
+    shortcutOverlayOpen,
     sourceAsset,
-    splitAtPlayhead,
+    sourceDuration,
     state.activeMonitor,
     state.isPlaying,
     state.sourceIsPlaying,
@@ -471,11 +504,6 @@ export default function App() {
     },
     [dispatch, state.playhead],
   );
-
-  const scrubTo = (t: number) => {
-    dispatch({ type: "SET_PLAYING", playing: false });
-    dispatch({ type: "SET_PLAYHEAD", time: t });
-  };
 
   const selectedSourceDuration = selectedClip
     ? state.assets.find((a) => a.id === selectedClip.assetId)?.duration
@@ -536,6 +564,7 @@ export default function App() {
           playhead={state.sourcePlayhead}
           duration={sourceDuration}
           isPlaying={state.sourceIsPlaying}
+          playbackRate={state.sourcePlaybackRate}
           marks={state.sourceMarks}
           isActive={state.activeMonitor === "source"}
           onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "source" })}
@@ -554,6 +583,7 @@ export default function App() {
           onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" })}
           context={playheadContext}
           isPlaying={state.isPlaying}
+          playbackRate={state.programPlaybackRate}
           playhead={state.playhead}
           duration={duration}
           onTogglePlay={() => setPlaying(!state.isPlaying)}
@@ -729,6 +759,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <ShortcutOverlay open={shortcutOverlayOpen} onClose={() => setShortcutOverlayOpen(false)} />
     </>
   );
 }

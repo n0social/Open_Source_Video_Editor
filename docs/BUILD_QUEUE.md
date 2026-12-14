@@ -31,7 +31,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **V1.1** Source monitor scaffold (B-1.1-01) — **Agent-Editor-Core** (`cursor/v11-source-io-8a33`, **#35** re-land; base was `afa49a3` without monitor)
 - [x] **V1.1** Three-point editing (insert/overwrite, subclip, bin drag B-1.1-05–08) — **#32** `cursor/v11-io-insert-overwrite-8a33`
 - [x] **V1.2** Projects `.oseproj` (B-1.2-01) — **Agent-Schema** **#34** `cursor/v12-projects-8a33`
-- [ ] **V1.3** Shortcuts & JKL — **Agent-Playback** (`cursor/v13-shortcuts-8a33`)
+- [x] **V1.3** Shortcuts & JKL — **Agent-Playback** (`cursor/v13-shortcuts-8a33`)
 
 ### Wave 3 — Train C
 
