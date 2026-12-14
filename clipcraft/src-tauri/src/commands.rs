@@ -229,6 +229,18 @@ pub fn path_modified_time_ms(path: String) -> Option<u64> {
 }
 
 #[tauri::command]
+pub fn get_app_data_dir(app: AppHandle) -> Result<String, String> {
+  let dir = app
+    .path()
+    .app_data_dir()
+    .map_err(|e| format!("App data dir: {e}"))?;
+  std::fs::create_dir_all(&dir).map_err(|e| format!("Create app data dir: {e}"))?;
+  dir.into_os_string()
+    .into_string()
+    .map_err(|_| "App data path is not UTF-8".to_string())
+}
+
+#[tauri::command]
 pub fn read_app_data_file(app: AppHandle, name: String) -> Result<String, String> {
   let path = app_data_file_path(&app, &name)?;
   if !path.is_file() {
