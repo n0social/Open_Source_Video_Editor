@@ -49,6 +49,18 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
     keysWin: ["B"],
   },
   {
+    id: "rolling-trim-tool",
+    category: "Editing",
+    label: "Rolling edit tool",
+    keysWin: ["N"],
+  },
+  {
+    id: "extend-to-playhead",
+    category: "Editing",
+    label: "Extend clip edge to playhead",
+    keysWin: ["E"],
+  },
+  {
     id: "lift-delete",
     category: "Editing",
     label: "Lift delete (default)",
@@ -162,7 +174,9 @@ export type EditorShortcutActions = {
   splitAtPlayhead: () => void;
   canSplit: boolean;
   toggleSnap: () => void;
-  setTimelineTool: (tool: "select" | "hand" | "razor" | "ripple") => void;
+  setTimelineTool: (tool: "select" | "hand" | "razor" | "ripple" | "rolling") => void;
+  extendClipToPlayhead: () => void;
+  canExtendClip: boolean;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -263,6 +277,21 @@ export function handleEditorShortcutKey(
     e.preventDefault();
     actions.setTimelineTool("ripple");
     return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "n") {
+    e.preventDefault();
+    actions.setTimelineTool("rolling");
+    return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "e") {
+    if (actions.canExtendClip && ctx.activeMonitor === "program") {
+      e.preventDefault();
+      actions.extendClipToPlayhead();
+      return true;
+    }
+    return false;
   }
 
   if (!isMod(e) && !e.altKey && lower === "v") {

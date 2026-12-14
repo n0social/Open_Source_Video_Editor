@@ -214,9 +214,9 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps |
 |----|------|------|-------------|------|
-| B-1.10-01 | FE | Rolling edit at cut `N` | rolling | B-1.6 |
-| B-1.10-02 | FE | Extend edit to playhead `E` | extend | B-1.6 |
-| B-1.10-03 | FE | Split A/V in-out on clip (L/J prep) | split edit | B-1.7 |
+| B-1.10-01 | FE | Rolling edit at cut `N` | rolling | B-1.6 | done |
+| B-1.10-02 | FE | Extend edit to playhead `E` | extend | B-1.6 | done |
+| B-1.10-03 | FE | Split A/V in-out on clip (L/J prep) | split edit | B-1.7 | done |
 
 ---
 

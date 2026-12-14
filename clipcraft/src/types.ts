@@ -31,6 +31,9 @@ export interface TimelineClip extends ClipAudioMix {
   trimIn: number;
   /** Seconds into the source file */
   trimOut: number;
+  /** When set, linked A1 uses these instead of video trim (L/J / split edit prep). */
+  audioTrimIn?: number;
+  audioTrimOut?: number;
   transform?: ClipTransform;
   color?: ClipColor;
   effects?: ClipEffectStub[];

@@ -3,7 +3,7 @@ import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
 import { isA1Clip } from "../../lib/a1Track";
-import { isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
+import { isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import type { A1TrackItem, DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 import { WaveformStrip } from "./WaveformStrip";
@@ -16,6 +16,7 @@ const TOOL_BUTTONS: ToolButton[] = [
   { id: "razor", label: "Razor", icon: "✂" },
   { id: "crop", label: "Crop", icon: "▭" },
   { id: "ripple", label: "Ripple edit", icon: "⇄" },
+  { id: "rolling", label: "Rolling edit", icon: "⫽" },
   { id: "text", label: "Text", icon: "T" },
   { id: "link", label: "Link", icon: "🔗" },
 ];
@@ -62,6 +63,15 @@ export type TimelineChromeProps = {
   onDefaultDeleteModeChange?: (mode: DeleteMode) => void;
   canReplaceFromSource?: boolean;
   onReplaceClipFromSource?: (clipId: string) => void;
+  canRollingEdit?: boolean;
+  onBeginRollingGesture?: () => void;
+  onRollingEdit?: (
+    leftId: string,
+    rightId: string,
+    leftTrimOut: number,
+    rightTrimIn: number,
+    skipHistory?: boolean,
+  ) => void;
 };
 
 export function TimelineChrome({
@@ -98,6 +108,9 @@ export function TimelineChrome({
   onDefaultDeleteModeChange,
   canReplaceFromSource = false,
   onReplaceClipFromSource,
+  canRollingEdit = false,
+  onBeginRollingGesture,
+  onRollingEdit,
 }: TimelineChromeProps) {
   const clipMenuId = useId();
   const [clipMenu, setClipMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
@@ -123,6 +136,7 @@ export function TimelineChrome({
   const a1RowH = a1Expanded ? TRACK_ROW_AUDIO_EXPANDED : TRACK_ROW_COMPACT;
   const razorMode = activeTool === "razor";
   const handMode = activeTool === "hand";
+  const rollingMode = activeTool === "rolling";
   const scrollRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ active: boolean; startX: number; startScroll: number } | null>(null);
   const trimRef = useRef<{
@@ -135,6 +149,13 @@ export function TimelineChrome({
     len: number;
     rippleTrim: boolean;
     timelineOutFixed: number;
+  } | null>(null);
+  const rollingRef = useRef<{
+    leftId: string;
+    rightId: string;
+    cutTimeline: number;
+    initialLeftTrimOut: number;
+    initialRightTrimIn: number;
   } | null>(null);
 
   const assetById = useCallback(
@@ -172,6 +193,20 @@ export function TimelineChrome({
         scrollEl.scrollLeft = pan.startScroll - dx;
         return;
       }
+      const rolling = rollingRef.current;
+      if (rolling && onRollingEdit && scrollEl) {
+        let t = timeFromClientX(ev.clientX, scrollEl);
+        t = maybeSnap(t);
+        const delta = t - rolling.cutTimeline;
+        onRollingEdit(
+          rolling.leftId,
+          rolling.rightId,
+          rolling.initialLeftTrimOut + delta,
+          rolling.initialRightTrimIn + delta,
+          true,
+        );
+        return;
+      }
       const trim = trimRef.current;
       if (!trim || !onTrimClip || !scrollEl) return;
       let t = timeFromClientX(ev.clientX, scrollEl);
@@ -197,6 +232,7 @@ export function TimelineChrome({
     const onUp = () => {
       if (panRef.current) panRef.current = null;
       if (trimRef.current) trimRef.current = null;
+      rollingRef.current = null;
     };
 
     window.addEventListener("pointermove", onMove);
@@ -207,7 +243,7 @@ export function TimelineChrome({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [maybeSnap, onTrimClip, timeFromClientX]);
+  }, [maybeSnap, onRollingEdit, onTrimClip, timeFromClientX]);
 
   const startPan = (clientX: number) => {
     const scroll = scrollRef.current;
@@ -249,7 +285,11 @@ export function TimelineChrome({
           {TOOL_BUTTONS.map((tool) => {
             const id = tool.id;
             const isCoreTool =
-              id === "select" || id === "razor" || id === "hand" || id === "ripple";
+              id === "select" ||
+              id === "razor" ||
+              id === "hand" ||
+              id === "ripple" ||
+              id === "rolling";
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -265,7 +305,9 @@ export function TimelineChrome({
                         ? `${tool.label} — drag trim handles on selected clip`
                         : id === "ripple"
                           ? `${tool.label} — ripple trim handles (fixed out on head trim)`
-                          : `${tool.label} (coming soon)`
+                          : id === "rolling"
+                            ? `${tool.label} — drag a cut between two clips`
+                            : `${tool.label} (coming soon)`
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
@@ -352,7 +394,7 @@ export function TimelineChrome({
                 onDropBinAsset(assetId, t);
               }}
             >
-              {v1Blocks.map(({ item, left, w, timelineOffset, len }) => {
+              {v1Blocks.map(({ item, left, w, timelineOffset, len }, blockIndex) => {
                 const selected = selectedId === item.id;
                 if (isTimelineGap(item)) {
                   return (
@@ -376,6 +418,9 @@ export function TimelineChrome({
                   );
                 }
                 const clip = item;
+                const nextItem = v1Blocks[blockIndex + 1]?.item;
+                const nextClip =
+                  nextItem && isTimelineClip(nextItem) ? nextItem : null;
                 const thumbKey = clip.assetId;
                 const thumbSrc = clipThumbnails?.[thumbKey] ?? null;
                 const asset = assetById(clip.assetId);
@@ -472,6 +517,28 @@ export function TimelineChrome({
                         />
                       </>
                     )}
+                    {rollingMode &&
+                      canRollingEdit &&
+                      onRollingEdit &&
+                      nextClip && (
+                        <span
+                          className="clip-rolling-handle"
+                          role="separator"
+                          aria-label="Rolling edit between clips"
+                          onPointerDown={(ev) => {
+                            ev.stopPropagation();
+                            ev.preventDefault();
+                            onBeginRollingGesture?.();
+                            rollingRef.current = {
+                              leftId: clip.id,
+                              rightId: nextClip.id,
+                              cutTimeline: timelineOffset + len,
+                              initialLeftTrimOut: clip.trimOut,
+                              initialRightTrimIn: nextClip.trimIn,
+                            };
+                          }}
+                        />
+                      )}
                   </div>
                 );
               })}

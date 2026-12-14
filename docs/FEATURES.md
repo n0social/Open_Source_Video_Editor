@@ -232,9 +232,9 @@ _Resolve: replace shot / ripple overwrite._
 
 ## V1.10 — Rolling trim & split edits
 
-- [ ] **Rolling edit** at cut (`N` in Premiere) — adjust cut point between two clips, fixed total length
-- [ ] **Extend edit** to playhead (Resolve `E` style) for selected edge
-- [ ] **Split edit prep**: separate audio in/out vs video in/out on same clip (basic L/J cut)
+- [x] **Rolling edit** at cut (`N` in Premiere) — adjust cut point between two clips, fixed total length
+- [x] **Extend edit** to playhead (Resolve `E` style) for selected edge
+- [x] **Split edit prep**: separate audio in/out vs video in/out on same clip (basic L/J cut)
 
 ---
 

@@ -1252,6 +1252,19 @@ body {
   right: -4px;
 }
 
+.clip-rolling-handle {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: -5px;
+  width: 10px;
+  cursor: col-resize;
+  z-index: 5;
+  border-radius: 2px;
+  background: var(--cc-accent, #6ea8fe);
+  opacity: 0.9;
+}
+
 .clip-audio-badge {
   position: absolute;
   right: 4px;

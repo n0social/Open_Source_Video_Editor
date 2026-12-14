@@ -1,4 +1,5 @@
 import { createTimelineGap, isTimelineClip, isTimelineGap, trackItemDuration } from "./timelineTrack";
+import { effectiveAudioTrim } from "./splitAvTrim";
 import { clipDuration } from "./time";
 import type {
   A1TimelineClip,
@@ -50,13 +51,14 @@ function mirrorClipOnA1(
       : link === "linked"
         ? linkedA1ClipId(video.id)
         : newId();
+  const audioTrim = effectiveAudioTrim(video);
   return {
     id,
     assetId: video.assetId,
     sourcePath: video.sourcePath,
     label: video.label,
-    trimIn: video.trimIn,
-    trimOut: video.trimOut,
+    trimIn: audioTrim.trimIn,
+    trimOut: audioTrim.trimOut,
     linkedVideoClipId: video.id,
     linkState: link === "detached" ? "detached" : "linked",
     audioGainDb: video.audioGainDb,
@@ -109,11 +111,13 @@ export function syncLinkedA1Trim(
   if (!isTimelineClip(vItem) || vItem.audioLink === "detached") return a1;
   const aItem = a1[vIndex];
   if (!aItem || !isA1Clip(aItem) || aItem.linkState !== "linked") return a1;
+  const mergedVideo = { ...vItem, ...patch };
+  const audioTrim = effectiveAudioTrim(mergedVideo);
   const next = [...a1];
   next[vIndex] = {
     ...aItem,
-    trimIn: patch.trimIn ?? aItem.trimIn,
-    trimOut: patch.trimOut ?? aItem.trimOut,
+    trimIn: audioTrim.trimIn,
+    trimOut: audioTrim.trimOut,
     audioGainDb: patch.audioGainDb ?? aItem.audioGainDb,
     audioMuted: patch.audioMuted ?? aItem.audioMuted,
   };

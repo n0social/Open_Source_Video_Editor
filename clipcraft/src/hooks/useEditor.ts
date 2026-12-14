@@ -29,6 +29,8 @@ import {
   detachAudioForClip,
 } from "../lib/a1Track";
 import { applyRippleTrimIn, applyRippleTrimOut } from "../lib/rippleTrim";
+import { extendClipToPlayhead } from "../lib/extendEdit";
+import { clampAudioTrimPatch, effectiveAudioTrim, hasSplitAvTrim } from "../lib/splitAvTrim";
 import { sourceTrimFromMarks } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
 import type {
@@ -42,7 +44,7 @@ import type {
   TimelineTrackItem,
 } from "../types";
 
-export type TimelineTool = "select" | "razor" | "hand" | "ripple";
+export type TimelineTool = "select" | "razor" | "hand" | "ripple" | "rolling";
 
 type ShuttleTap = { direction: -1 | 1; stepIndex: number };
 
@@ -116,6 +118,15 @@ type Action =
   | { type: "SET_SNAP_ENABLED"; enabled: boolean }
   | { type: "TOGGLE_SNAP" }
   | { type: "SET_TIMELINE_TOOL"; tool: TimelineTool }
+  | {
+      type: "ROLLING_EDIT";
+      leftId: string;
+      rightId: string;
+      leftTrimOut: number;
+      rightTrimIn: number;
+      skipHistory?: boolean;
+    }
+  | { type: "EXTEND_CLIP_TO_PLAYHEAD"; clipId?: string }
   | {
       type: "RESTORE_UNDO_SNAPSHOT";
       clips: TimelineTrackItem[];
@@ -236,6 +247,11 @@ function splitAtTimelineTime(state: State, time: number): State {
   const splitPoint = hit.clip.trimIn + hit.localTime;
   const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
   const second: TimelineClip = { ...hit.clip, id: newId(), trimIn: splitPoint };
+  if (hasSplitAvTrim(hit.clip) || hit.clip.audioTrimIn != null || hit.clip.audioTrimOut != null) {
+    const audioSplit = effectiveAudioTrim(hit.clip).trimIn + hit.localTime;
+    first.audioTrimOut = audioSplit;
+    second.audioTrimIn = audioSplit;
+  }
   const rebuilt = state.clips.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
   const a1Clips = syncA1(state, rebuilt);
   return focusProgram({
@@ -401,6 +417,8 @@ function reducer(state: State, action: Action): State {
           : undefined;
       const srcDur = asset?.duration;
       let clips: TimelineTrackItem[];
+      const hasAudioTrimPatch =
+        action.patch.audioTrimIn !== undefined || action.patch.audioTrimOut !== undefined;
       if (action.rippleTrim && action.patch.trimIn !== undefined) {
         clips = applyRippleTrimIn(state.clips, action.id, action.patch.trimIn, srcDur, newId);
       } else if (action.rippleTrim) {
@@ -408,7 +426,18 @@ function reducer(state: State, action: Action): State {
       } else {
         clips = state.clips.map((c) => {
           if (c.id !== action.id || !isTimelineClip(c)) return c;
-          return clampClipTrim(c, action.patch, srcDur);
+          let next = c;
+          if (hasAudioTrimPatch) {
+            const audioPatch = clampAudioTrimPatch(c, action.patch, srcDur);
+            next = { ...c, ...audioPatch };
+          }
+          const videoPatch = { ...action.patch };
+          delete videoPatch.audioTrimIn;
+          delete videoPatch.audioTrimOut;
+          if (Object.keys(videoPatch).length > 0) {
+            next = clampClipTrim(next, videoPatch, srcDur);
+          }
+          return next;
         });
       }
       const mergedA1 = syncA1({ ...state, clips }, clips);
@@ -539,6 +568,42 @@ function reducer(state: State, action: Action): State {
       return { ...state, snapEnabled: !state.snapEnabled };
     case "SET_TIMELINE_TOOL":
       return { ...state, timelineTool: action.tool };
+    case "ROLLING_EDIT": {
+      if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      const leftIdx = state.clips.findIndex((c) => c.id === action.leftId);
+      const rightIdx = state.clips.findIndex((c) => c.id === action.rightId);
+      if (leftIdx < 0 || rightIdx < 0 || rightIdx !== leftIdx + 1) return state;
+      const leftClip = state.clips[leftIdx];
+      const rightClip = state.clips[rightIdx];
+      if (!isTimelineClip(leftClip) || !isTimelineClip(rightClip)) return state;
+      const srcL = state.assets.find((a) => a.id === leftClip.assetId)?.duration;
+      const srcR = state.assets.find((a) => a.id === rightClip.assetId)?.duration;
+      let clips = [...state.clips];
+      clips[leftIdx] = clampClipTrim(leftClip, { trimOut: action.leftTrimOut }, srcL);
+      clips[rightIdx] = clampClipTrim(rightClip, { trimIn: action.rightTrimIn }, srcR);
+      const leftDur = clipDuration(clips[leftIdx] as TimelineClip);
+      const rightDur = clipDuration(clips[rightIdx] as TimelineClip);
+      if (leftDur < 0.1 || rightDur < 0.1) return state;
+      const a1Clips = syncA1({ ...state, clips }, clips);
+      return { ...state, clips, a1Clips };
+    }
+    case "EXTEND_CLIP_TO_PLAYHEAD": {
+      if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      const clipId = action.clipId ?? state.selectedClipId;
+      if (!clipId) return state;
+      const item = state.clips.find((c) => c.id === clipId);
+      if (!item || !isTimelineClip(item)) return state;
+      const srcDur = state.assets.find((a) => a.id === item.assetId)?.duration;
+      const clips = extendClipToPlayhead(state.clips, clipId, state.playhead, srcDur);
+      const a1Clips = syncA1({ ...state, clips }, clips);
+      const timelineDuration = Math.max(totalTimelineDuration(clips), totalA1Duration(a1Clips));
+      return {
+        ...state,
+        clips,
+        a1Clips,
+        playhead: Math.min(state.playhead, timelineDuration),
+      };
+    }
     case "RESTORE_UNDO_SNAPSHOT":
       return {
         ...state,
@@ -618,7 +683,8 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
   }
   if (isUndoableEditorAction(action.type)) {
     const skip =
-      action.type === "UPDATE_CLIP" && action.skipHistory === true;
+      (action.type === "UPDATE_CLIP" && action.skipHistory === true) ||
+      (action.type === "ROLLING_EDIT" && action.skipHistory === true);
     if (!skip) {
       const before = snapshotEditorState(
         state.editor.clips,

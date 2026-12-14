@@ -518,6 +518,8 @@ export default function App() {
       canSplit,
       toggleSnap: () => dispatch({ type: "TOGGLE_SNAP" }),
       setTimelineTool: (tool) => dispatch({ type: "SET_TIMELINE_TOOL", tool }),
+      extendClipToPlayhead: () => dispatch({ type: "EXTEND_CLIP_TO_PLAYHEAD" }),
+      canExtendClip: canEditClip && !!selectedClip,
       undo,
       redo,
       canUndo,
@@ -784,6 +786,18 @@ export default function App() {
             if (!sourceAsset?.hasVideo) return;
             dispatch({ type: "REPLACE_SOURCE_IN_SELECTED_CLIP", clipId });
           }}
+          canRollingEdit={canEditClip}
+          onBeginRollingGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
+          onRollingEdit={(leftId, rightId, leftTrimOut, rightTrimIn, skipHistory) =>
+            dispatch({
+              type: "ROLLING_EDIT",
+              leftId,
+              rightId,
+              leftTrimOut,
+              rightTrimIn,
+              skipHistory,
+            })
+          }
         />
       }
       inspector={
@@ -832,6 +846,14 @@ export default function App() {
           audioMix={inspectorAudio?.mix ?? null}
           canEditAudio={inspectorAudio?.canEdit ?? false}
           onAudioChange={inspectorAudio?.onChange}
+          hasLinkedAudio={
+            !!(
+              selectedClip &&
+              state.assets.find((a) => a.id === selectedClip.assetId)?.hasAudio &&
+              selectedClip.audioLink !== "detached" &&
+              selectedClip.audioLink !== "off"
+            )
+          }
         />
       }
       statusBar={
