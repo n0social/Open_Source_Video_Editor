@@ -47,10 +47,20 @@ body {
 }
 
 .welcome-screen__title {
-  margin: 0 0 0.75rem;
-  font-size: 1.75rem;
+  margin: 0 0 0.5rem;
+  font-family: "Envato", "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1.85rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--cc-border-strong);
+}
+
+.welcome-screen__logo {
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin: 0.35rem auto 1rem;
 }
 
 .welcome-screen__lead {
