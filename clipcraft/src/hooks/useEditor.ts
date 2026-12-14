@@ -18,6 +18,7 @@ import {
 } from "../lib/sourceTimelineEdit";
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
 import { clipAtTimelineTime, clipDuration, totalTimelineDuration } from "../lib/time";
+import { applyRippleTrimIn, applyRippleTrimOut } from "../lib/rippleTrim";
 import { clampClipTrim } from "../lib/trim";
 import type {
   ActiveMonitor,
@@ -28,7 +29,7 @@ import type {
   TimelineTrackItem,
 } from "../types";
 
-export type TimelineTool = "select" | "razor" | "hand";
+export type TimelineTool = "select" | "razor" | "hand" | "ripple";
 
 type ShuttleTap = { direction: -1 | 1; stepIndex: number };
 
@@ -59,7 +60,13 @@ type Action =
   | { type: "SELECT_CLIP"; id: string | null }
   | { type: "SET_PLAYHEAD"; time: number }
   | { type: "SET_PLAYING"; playing: boolean; rate?: number }
-  | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip>; skipHistory?: boolean }
+  | {
+      type: "UPDATE_CLIP";
+      id: string;
+      patch: Partial<TimelineClip>;
+      skipHistory?: boolean;
+      rippleTrim?: boolean;
+    }
   | { type: "CAPTURE_UNDO_CHECKPOINT" }
   | { type: "DELETE_CLIP"; id: string; mode: DeleteMode }
   | { type: "CLOSE_ALL_GAPS" }
@@ -214,11 +221,23 @@ function reducer(state: State, action: Action): State {
     }
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
-      const clips = state.clips.map((c) => {
-        if (c.id !== action.id || !isTimelineClip(c)) return c;
-        const asset = state.assets.find((a) => a.id === c.assetId);
-        return clampClipTrim(c, action.patch, asset?.duration);
-      });
+      const item = state.clips.find((c) => c.id === action.id);
+      const asset =
+        item && isTimelineClip(item)
+          ? state.assets.find((a) => a.id === item.assetId)
+          : undefined;
+      const srcDur = asset?.duration;
+      let clips: TimelineTrackItem[];
+      if (action.rippleTrim && action.patch.trimIn !== undefined) {
+        clips = applyRippleTrimIn(state.clips, action.id, action.patch.trimIn, srcDur, newId);
+      } else if (action.rippleTrim) {
+        clips = applyRippleTrimOut(state.clips, action.id, action.patch, srcDur);
+      } else {
+        clips = state.clips.map((c) => {
+          if (c.id !== action.id || !isTimelineClip(c)) return c;
+          return clampClipTrim(c, action.patch, srcDur);
+        });
+      }
       return { ...state, clips, playhead: Math.min(state.playhead, totalTimelineDuration(clips)) };
     }
     case "DELETE_CLIP": {

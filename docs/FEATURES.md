@@ -194,9 +194,9 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.6 — Ripple trim
 
-- [ ] Drag clip **in-point** with ripple: earlier clips unchanged, tail ripples
-- [ ] Drag clip **out-point** with ripple: following clips move
-- [ ] Trim tool mode indicator (Premiere Ripple Edit `B` equivalent)
+- [x] Drag clip **in-point** with ripple: earlier clips unchanged, tail ripples
+- [x] Drag clip **out-point** with ripple: following clips move
+- [x] Trim tool mode indicator (Premiere Ripple Edit `B` equivalent)
 
 ---
 
