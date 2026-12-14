@@ -1239,8 +1239,11 @@ body {
   );
 }
 
-.waveform-strip__fill {
-  fill: rgba(120, 220, 170, 0.85);
+.waveform-strip__trace {
+  fill: none;
+  stroke: rgba(120, 220, 170, 0.92);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .timeline-chrome__scroll--hand {

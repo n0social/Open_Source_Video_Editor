@@ -21,6 +21,7 @@ export function useAudioPeaks(sourcePath: string | undefined): Float32Array | nu
       setPeaks(hit);
       return;
     }
+    /* Browser-only dev: peaks need local file decode via Tauri/FFmpeg; show placeholder strip. */
     if (!isTauri()) {
       setPeaks(null);
       return;
