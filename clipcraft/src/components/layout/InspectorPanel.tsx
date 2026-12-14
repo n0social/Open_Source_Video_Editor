@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Inspector } from "../Inspector";
 import { InspectorDeferredStackTab } from "../inspector/InspectorDeferredStackTab";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
-import type { MediaAsset, TimelineClip } from "../../types";
+import type { MediaAsset, TimelineClip, TimelineGap } from "../../types";
 
 export type InspectorPanelProps = {
   clip: TimelineClip | null;
@@ -11,6 +11,9 @@ export type InspectorPanelProps = {
   sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
+  deleteButtonLabel?: string;
+  selectedGap?: TimelineGap | null;
+  onCloseAllGaps?: () => void;
   onMove: (dir: -1 | 1) => void;
   onSplit: () => void;
   canSplit: boolean;
@@ -25,6 +28,9 @@ export function InspectorPanel({
   sourceDurationSecs,
   onChange,
   onDelete,
+  deleteButtonLabel,
+  selectedGap = null,
+  onCloseAllGaps,
   onMove,
   onSplit,
   canSplit,
@@ -86,7 +92,19 @@ export function InspectorPanel({
               </div>
             )}
 
-            {previewAsset && !canEditClip && (
+            {selectedGap && onCloseAllGaps && (
+              <div className="inspector-chrome inspector-chrome--gap">
+                <p className="inspector-chrome__meta">
+                  <strong>Timeline gap</strong>
+                </p>
+                <p className="muted small">{selectedGap.duration.toFixed(2)} s empty span</p>
+                <button type="button" className="btn danger" onClick={onCloseAllGaps}>
+                  Close all gaps (ripple)
+                </button>
+              </div>
+            )}
+
+            {previewAsset && !canEditClip && !selectedGap && (
               <div className="inspector-chrome inspector-chrome--preview">
                 <p className="inspector-chrome__meta">
                   <strong>{previewAsset.name}</strong>
@@ -103,6 +121,7 @@ export function InspectorPanel({
                 sourceDurationSecs={sourceDurationSecs}
                 onChange={onChange}
                 onDelete={onDelete}
+                deleteButtonLabel={deleteButtonLabel}
                 onMove={onMove}
                 onSplit={onSplit}
                 canSplit={canSplit}

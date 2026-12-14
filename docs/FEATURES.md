@@ -106,7 +106,7 @@ _Goal: someone can finish a simple YouTube-style cut today._
 - [x] Select clip
 - [x] **Trim in / out** (inspector, seconds)
 - [x] **Slice** at playhead (toolbar + `C`; snap uses `S` from V1.4)
-- [x] Delete clip (lift only — gap remains until V1.5)
+- [x] Delete clip (lift / ripple modes — V1.5)
 - [x] Move clip earlier / later
 - [x] Playhead scrub (timeline + transport)
 - [x] **Snap off** by default (toggle `S` from V1.4)
@@ -185,10 +185,10 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.5 — Delete modes
 
-- [ ] **Lift delete** — remove clip, leave gap (current behavior, named)
-- [ ] **Ripple delete** — remove clip, close gap (`Shift+Delete` Resolve-style)
-- [ ] Preference: default delete mode
-- [ ] Clear all gaps on track (select gaps → ripple close)
+- [x] **Lift delete** — remove clip, leave gap (timeline gap blocks)
+- [x] **Ripple delete** — remove clip, close gap (`Shift+Delete` Resolve-style)
+- [x] Preference: default delete mode (timeline footer + localStorage)
+- [x] Clear all gaps on track (select gap → Delete or inspector)
 
 ---
 

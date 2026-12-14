@@ -1,13 +1,16 @@
-import type { TimelineClip } from "../types";
+import type { TimelineTrackItem } from "../types";
 
 export const MAX_UNDO_DEPTH = 50;
 
 export type UndoableEditorSnapshot = {
-  clips: TimelineClip[];
+  clips: TimelineTrackItem[];
   selectedClipId: string | null;
 };
 
-export function snapshotEditorState(clips: TimelineClip[], selectedClipId: string | null): UndoableEditorSnapshot {
+export function snapshotEditorState(
+  clips: TimelineTrackItem[],
+  selectedClipId: string | null,
+): UndoableEditorSnapshot {
   return {
     clips: clips.map((c) => ({ ...c })),
     selectedClipId,
@@ -59,6 +62,7 @@ export type EditorActionType =
   | "ADD_CLIP"
   | "UPDATE_CLIP"
   | "DELETE_CLIP"
+  | "CLOSE_ALL_GAPS"
   | "MOVE_CLIP"
   | "SPLIT_AT_PLAYHEAD"
   | "SPLIT_AT_TIME"
@@ -70,6 +74,7 @@ const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "ADD_CLIP",
   "UPDATE_CLIP",
   "DELETE_CLIP",
+  "CLOSE_ALL_GAPS",
   "MOVE_CLIP",
   "SPLIT_AT_PLAYHEAD",
   "SPLIT_AT_TIME",

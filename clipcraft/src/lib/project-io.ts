@@ -6,7 +6,7 @@ import {
   type EditorProjectSnapshot,
   type OseprojSequence,
 } from "../oseproj";
-import type { MediaAsset, TimelineClip } from "../types";
+import type { MediaAsset, TimelineTrackItem } from "../types";
 import {
   isTauri,
   pickOpenOseprojPath,
@@ -22,7 +22,7 @@ export type ProjectIoContext = {
   title: string;
   sequence: OseprojSequence;
   assets: MediaAsset[];
-  clips: TimelineClip[];
+  clips: TimelineTrackItem[];
   projectPath: string | null;
 };
 

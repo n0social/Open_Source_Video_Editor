@@ -1039,6 +1039,54 @@ body {
   z-index: 3;
 }
 
+.gap-block-wrap {
+  position: absolute;
+  height: 36px;
+}
+
+.gap-block-wrap--selected {
+  z-index: 3;
+}
+
+.gap-block {
+  position: absolute;
+  inset: 0;
+  height: 36px;
+  border: 1px dashed var(--cc-border-subtle);
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    rgba(255, 255, 255, 0.04) 6px,
+    rgba(255, 255, 255, 0.04) 12px
+  );
+  border-radius: 0.3rem;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+}
+
+.gap-block.selected {
+  border-color: var(--cc-accent);
+  box-shadow: 0 0 0 1px var(--cc-accent);
+}
+
+.gap-block__label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cc-text-muted);
+}
+
+.timeline-footer-select {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--cc-border-subtle);
+  background: var(--cc-surface-2);
+  color: inherit;
+  max-width: 9.5rem;
+}
+
 .clip-block {
   position: absolute;
   inset: 0;

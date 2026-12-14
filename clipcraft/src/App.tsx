@@ -20,6 +20,8 @@ import {
   type ProjectIoContext,
 } from "./lib/project-io";
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
+import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
+import { timelineClipsOnly } from "./lib/timelineTrack";
 import { canSplitAtTime, clipDuration } from "./lib/time";
 import {
   exportTimeline,
@@ -33,7 +35,14 @@ import {
   probeMedia,
 } from "./lib/tauri";
 import { withClipVideoDefaults } from "./clip-schema";
-import type { ExportProgress, ExportQuality, MediaAsset, TimelineClip } from "./types";
+import type {
+  DeleteMode,
+  ExportProgress,
+  ExportQuality,
+  MediaAsset,
+  TimelineClip,
+  TimelineTrackItem,
+} from "./types";
 
 const HELP_DOCS_URL = "https://clipcraft.dev/docs";
 
@@ -64,7 +73,9 @@ export default function App() {
     sourceAsset,
     sourceDuration,
     selectedClip,
+    selectedGap,
     canEditClip,
+    canEditTimelineSelection,
     playheadContext,
     setPlaying,
     setSourcePlaying,
@@ -88,6 +99,7 @@ export default function App() {
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
+  const [defaultDeleteMode, setDefaultDeleteMode] = useState<DeleteMode>(() => readDefaultDeleteMode());
   const [projectTitle, setProjectTitle] = useState(() => defaultProjectSnapshot().title);
   const [projectSequence, setProjectSequence] = useState<OseprojSequence>(
     () => defaultProjectSnapshot().sequence,
@@ -249,7 +261,7 @@ export default function App() {
       title: string;
       sequence: OseprojSequence;
       assets: MediaAsset[];
-      clips: TimelineClip[];
+      clips: TimelineTrackItem[];
       projectPath: string;
     }) => {
       projectHydratingRef.current = true;
@@ -402,6 +414,21 @@ export default function App() {
     [dispatch, setPlaying],
   );
 
+  const deleteButtonLabel =
+    defaultDeleteMode === "lift" ? "Lift delete" : "Ripple delete";
+
+  const deleteSelection = useCallback(
+    (mode: DeleteMode) => {
+      if (!state.selectedClipId || !canEditTimelineSelection) return;
+      dispatch({ type: "DELETE_CLIP", id: state.selectedClipId, mode });
+    },
+    [canEditTimelineSelection, dispatch, state.selectedClipId],
+  );
+
+  const closeAllGaps = useCallback(() => {
+    dispatch({ type: "CLOSE_ALL_GAPS" });
+  }, [dispatch]);
+
   const shortcutActions = useMemo<EditorShortcutActions>(
     () => ({
       toggleProgramPlay: () => {
@@ -434,6 +461,9 @@ export default function App() {
       redo,
       canUndo,
       canRedo,
+      deleteSelection,
+      canDeleteSelection: canEditTimelineSelection,
+      defaultDeleteMode,
       setSourceMarkIn: () => dispatch({ type: "SET_SOURCE_MARK_IN" }),
       setSourceMarkOut: () => dispatch({ type: "SET_SOURCE_MARK_OUT" }),
       insertSource: () => dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" }),
@@ -470,6 +500,10 @@ export default function App() {
       redo,
       canUndo,
       canRedo,
+      canEditTimelineSelection,
+      defaultDeleteMode,
+      deleteSelection,
+      state.selectedClipId,
     ],
   );
 
@@ -642,11 +676,19 @@ export default function App() {
             dispatch({ type: "UPDATE_CLIP", id, patch, skipHistory })
           }
           clipThumbnails={clipThumbnails}
+          defaultDeleteMode={defaultDeleteMode}
+          onDefaultDeleteModeChange={(mode) => {
+            setDefaultDeleteMode(mode);
+            writeDefaultDeleteMode(mode);
+          }}
         />
       }
       inspector={
         <InspectorPanel
           clip={selectedClip}
+          selectedGap={selectedGap}
+          onCloseAllGaps={closeAllGaps}
+          deleteButtonLabel={deleteButtonLabel}
           previewAsset={sourceAsset}
           canEditClip={canEditClip}
           sourceDurationSecs={selectedSourceDuration}
@@ -657,7 +699,11 @@ export default function App() {
           }}
           onDelete={() => {
             if (selectedClip && canEditClip) {
-              dispatch({ type: "DELETE_CLIP", id: selectedClip.id });
+              dispatch({
+                type: "DELETE_CLIP",
+                id: selectedClip.id,
+                mode: defaultDeleteMode,
+              });
             }
           }}
           onMove={(dir) => {
@@ -692,7 +738,8 @@ export default function App() {
               Export video
             </h2>
             <p id="export-dialog-desc" className="muted small">
-              {state.clips.length} clip{state.clips.length === 1 ? "" : "s"} ·{" "}
+              {timelineClipsOnly(state.clips).length} clip
+              {timelineClipsOnly(state.clips).length === 1 ? "" : "s"} ·{" "}
               {duration.toFixed(1)}s total. Choose quality, then pick a save location.
             </p>
             <label className="modal-field">

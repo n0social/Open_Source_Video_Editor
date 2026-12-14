@@ -1,11 +1,11 @@
-import { clipDuration } from "./time";
-import type { TimelineClip } from "../types";
+import { trackItemDuration } from "./timelineTrack";
+import type { TimelineTrackItem } from "../types";
 
 const DEFAULT_SNAP_THRESHOLD_PX = 8;
 
 /** Timeline edge times (seconds) for clip in/out and playhead. */
 export function collectSnapTargets(
-  clips: TimelineClip[],
+  items: TimelineTrackItem[],
   playhead: number,
   _fps: number,
   options?: { excludeClipId?: string; includePlayhead?: boolean },
@@ -15,9 +15,9 @@ export function collectSnapTargets(
     targets.add(playhead);
   }
   let offset = 0;
-  for (const clip of clips) {
-    const len = clipDuration(clip);
-    if (clip.id !== options?.excludeClipId) {
+  for (const item of items) {
+    const len = trackItemDuration(item);
+    if (item.id !== options?.excludeClipId) {
       targets.add(offset);
       targets.add(offset + len);
     }

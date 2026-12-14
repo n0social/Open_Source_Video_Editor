@@ -32,6 +32,17 @@ export interface TimelineClip {
   effects?: ClipEffectStub[];
 }
 
+/** Empty span after lift delete (Premiere-style). */
+export type TimelineGap = {
+  id: string;
+  kind: "gap";
+  duration: number;
+};
+
+export type TimelineTrackItem = TimelineClip | TimelineGap;
+
+export type DeleteMode = "lift" | "ripple";
+
 export type ExportQuality = "high" | "balanced" | "compact";
 
 export interface ExportProgress {
