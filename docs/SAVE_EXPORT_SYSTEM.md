@@ -115,7 +115,8 @@ Implementation map:
 |----|-----|--------|
 | Done | SE-W1 | Unsaved dialog, close event, recent list, Save/Export clarity, reveal in folder, default title, last export folder |
 | Done | SE-W2 | Relink on open (B-1.2-04), autosave + recovery (B-1.2-05), editable title (B-1.2-07) |
-| Later | SE-W3+ | See **Wave 3+ / further improvements** below |
+| Done | SE-W3 | Save-before-export, stale export range, relink batch, offline bin/export guard, recovery vs export, autosave interval (`cursor/wave3-integration-8a33`) |
+| Later | SE-W3+ | Nice-to-have items in **Wave 3+ / further improvements** below |
 
 ---
 
@@ -138,7 +139,7 @@ Implementation map:
 ### Wave 2 limits (documented)
 
 - One recovery snapshot per install (overwritten on each autosave while dirty).
-- Autosave interval: 2 minutes; only while the editor is open and `projectDirty`; **skipped while export encode is in progress**.
+- Autosave interval: configurable in About (`prefs.json` → `autosaveIntervalMinutes`, default 2; `0` = off); only while the editor is open and `projectDirty`; **skipped while export encode is in progress**.
 - If the app exits before export finishes, `prefs.json` keeps `exportInProgress` until the next welcome; recovery dialog notes that the last export may be incomplete.
 - Recovery is cleared on successful **Save project**; discard clears the snapshot.
 - Relink updates bin `path` + probe metadata; skipped items stay offline until relinked.

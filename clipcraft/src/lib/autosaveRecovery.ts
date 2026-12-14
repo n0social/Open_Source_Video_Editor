@@ -13,9 +13,6 @@ import { consumeExportInterruptedFlag } from "./exportPrefs";
 import { readLastProjectSaveAt } from "./projectSavePrefs";
 import { isTauri } from "./tauri";
 
-/** Interval for background recovery snapshots (editor session). */
-export const AUTOSAVE_INTERVAL_MS = 120_000;
-
 const RECOVERY_FILE = "recovery-snapshot.json";
 
 export type RecoverySnapshotFile = {

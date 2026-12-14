@@ -39,7 +39,6 @@ import {
 import { APP_VERSION_LABEL } from "./lib/appVersion";
 import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
-  AUTOSAVE_INTERVAL_MS,
   clearRecoverySnapshot,
   loadRecoveryOffer,
   loadRecoveryProject,
@@ -47,7 +46,12 @@ import {
   type RecoveryOffer,
 } from "./lib/autosaveRecovery";
 import { relinkAssetToPath } from "./lib/mediaRelink";
-import { recordProjectDiskSave } from "./lib/projectSavePrefs";
+import {
+  autosaveIntervalMsFromMinutes,
+  readAutosaveIntervalMinutes,
+  recordProjectDiskSave,
+  type AutosaveIntervalMinutes,
+} from "./lib/projectSavePrefs";
 import {
   findMissingAssets,
   openProjectFromDialog,
@@ -187,6 +191,8 @@ export default function App() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [lastExportSummary, setLastExportSummary] = useState<string | null>(null);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
+  const [autosaveIntervalMinutes, setAutosaveIntervalMinutes] =
+    useState<AutosaveIntervalMinutes>(2);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
@@ -306,6 +312,11 @@ export default function App() {
   }, [appPhase, refreshRecentProjects]);
 
   useEffect(() => {
+    if (!isTauri()) return;
+    void readAutosaveIntervalMinutes().then(setAutosaveIntervalMinutes);
+  }, []);
+
+  useEffect(() => {
     if (appPhase !== "welcome" || !isTauri()) return;
     void loadRecoveryOffer().then((offer) => {
       if (offer) {
@@ -317,13 +328,15 @@ export default function App() {
 
   useEffect(() => {
     if (!isTauri() || appPhase !== "editor") return;
+    const intervalMs = autosaveIntervalMsFromMinutes(autosaveIntervalMinutes);
+    if (intervalMs == null) return;
     const id = window.setInterval(() => {
       if (exportingRef.current) return;
       if (!projectDirtyRef.current || !projectIoContextRef.current) return;
       void writeRecoverySnapshot(projectIoContextRef.current);
-    }, AUTOSAVE_INTERVAL_MS);
+    }, intervalMs);
     return () => window.clearInterval(id);
-  }, [appPhase]);
+  }, [appPhase, autosaveIntervalMinutes]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -1695,7 +1708,11 @@ export default function App() {
       }
     />
       {aboutDialogOpen && (
-        <AboutDialog ffmpegLabel={ffmpegLabel} onClose={() => setAboutDialogOpen(false)} />
+        <AboutDialog
+          ffmpegLabel={ffmpegLabel}
+          onClose={() => setAboutDialogOpen(false)}
+          onAutosaveIntervalChange={setAutosaveIntervalMinutes}
+        />
       )}
       {exportDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={closeExportDialog}>
