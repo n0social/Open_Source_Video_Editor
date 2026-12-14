@@ -80,7 +80,9 @@ For implementers of B-1.13-06/07/08 and V1.14+:
 decode → crop (future) → transform → opacity/blend (B-1.13-08) → color (B-1.13-07) → composite
 ```
 
-`effects[]` will eventually mirror user-reorderable stack entries; v1 only reserves the array shape.
+`effects[]` mirrors the reorderable Effects tab stack. Each entry includes `params` for Pack 1 kinds:
+`gblur`, `noise`, `pixelize` (mosaic), `posterize`, `crop`. Export runs effects in array order **after**
+transform and color (`segment_video_filter_chain` in `ffmpeg.rs`).
 
 ## FFmpeg mapping (deferred)
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ClipSpeedSection } from "./ClipSpeedSection";
+import { InspectorEffectsStack } from "./InspectorEffectsStack";
 import type { MediaAsset, SourceIoMarks, TimelineClip } from "../../types";
 
 export function InspectorEffectsTab({
@@ -48,8 +49,9 @@ export function InspectorEffectsTab({
         sourceMarks={sourceMarks}
         onChange={onChange}
       />
+      <InspectorEffectsStack clip={clip} onChange={onChange} />
       <p className="muted small inspector-chrome__hint">
-        Stacked filters and clip FX badges remain on the roadmap; speed exports in this train.
+        Program preview is approximate for filters; export uses FFmpeg on the clip graph.
       </p>
     </Panel>
   );

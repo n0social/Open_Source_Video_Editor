@@ -365,6 +365,19 @@ We update checkboxes as each version ships. Versions are **sequential**; patch r
 
 ---
 
+## Post-MVP — Effects Pack 1
+
+_Inspector Effects tab stack + timeline FX badge; FFmpeg export (`cursor/effects-pack1-8a33`)._
+
+- [x] Reorderable **effects stack** on Effects tab (add / remove / enable / per-effect params)
+- [x] **FX badge** on timeline clips when the stack is non-empty (or non-100% speed)
+- [x] **Gaussian blur** (`gblur`), **noise**, **mosaic** (`pixelize`), **posterize**, **crop** export on clip segments
+- [x] `effects[]` with `params` round-trip in `.prj` save/open
+- [ ] Program preview parity for full filter stack (export is authoritative)
+- [ ] Additional catalog effects (sharpen, vignette, etc.)
+
+---
+
 ## After V1.20
 
 V2.0 opens **optional** pro-adjacent features (LUTs, more transitions, multicam, stabilization) only if we keep the “simple offline editor” promise. See `CLIPCRAFT_PRODUCT_SPEC.md` for early V2 notes.

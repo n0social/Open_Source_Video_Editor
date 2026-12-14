@@ -4,6 +4,7 @@ import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
 import { isA1Clip } from "../../lib/a1Track";
+import { clipHasFxBadge, enabledEffectCount } from "../../lib/clipEffects";
 import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
 import { buildV2TimelineLayout } from "../../lib/v2Track";
@@ -775,6 +776,17 @@ export function TimelineChrome({
                             <span className="clip-thumb clip-thumb--placeholder" aria-hidden />
                           )}
                           <span className="clip-label">{clip.label}</span>
+                          {clipHasFxBadge(clip) ? (
+                            <span
+                              className="clip-fx-badge"
+                              aria-label={`${enabledEffectCount(clip.effects)} effects on clip`}
+                            >
+                              FX
+                              {enabledEffectCount(clip.effects) > 0
+                                ? ` ${enabledEffectCount(clip.effects)}`
+                                : ""}
+                            </span>
+                          ) : null}
                         </button>
                       </div>
                     );
@@ -923,6 +935,17 @@ export function TimelineChrome({
                         <span className="clip-thumb clip-thumb--placeholder" aria-hidden />
                       )}
                       <span className="clip-label">{clip.label}</span>
+                      {clipHasFxBadge(clip) ? (
+                        <span
+                          className="clip-fx-badge"
+                          aria-label={`${enabledEffectCount(clip.effects)} effects on clip`}
+                        >
+                          FX
+                          {enabledEffectCount(clip.effects) > 0
+                            ? ` ${enabledEffectCount(clip.effects)}`
+                            : ""}
+                        </span>
+                      ) : null}
                       {asset && !asset.hasVideo && (
                         <span className="clip-audio-badge" aria-hidden>
                           ♪
