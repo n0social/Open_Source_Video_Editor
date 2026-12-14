@@ -1,10 +1,10 @@
 use crate::ffmpeg::{
-  export_timeline, ffmpeg_version, probe_media, ExportClip, ExportProgress, ExportQuality,
-  MediaProbe,
+  ensure_clip_thumbnail, export_timeline, ffmpeg_version, probe_media, ExportClip, ExportProgress,
+  ExportQuality, MediaProbe,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct ExportGuard(pub Mutex<()>);
 
@@ -46,6 +46,23 @@ pub fn ffmpeg_probe(path: String) -> Result<MediaProbe, String> {
 #[tauri::command]
 pub fn ffmpeg_version_info() -> String {
   ffmpeg_version()
+}
+
+#[tauri::command]
+pub fn ffmpeg_clip_thumbnail(
+  app: AppHandle,
+  path: String,
+  at_secs: Option<f64>,
+) -> Result<String, String> {
+  let cache_root = app
+    .path()
+    .app_cache_dir()
+    .map_err(|e| format!("App cache dir: {e}"))?;
+  let out = ensure_clip_thumbnail(&path, at_secs.unwrap_or(0.1), &cache_root.join("thumbnails"))?;
+  out
+    .to_str()
+    .map(|s| s.to_string())
+    .ok_or_else(|| "Thumbnail path is not UTF-8".to_string())
 }
 
 #[tauri::command]

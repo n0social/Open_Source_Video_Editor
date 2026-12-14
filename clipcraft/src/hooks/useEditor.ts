@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import {
+  createCommandHistory,
+  isUndoableEditorAction,
+  pushUndoSnapshot,
+  redoHistory,
+  snapshotEditorState,
+  undoHistory,
+  type CommandHistory,
+} from "../lib/commandStack";
 import { canEditClip as computeCanEditClip } from "../lib/editGate";
 import {
   insertClipAtPlayhead,
   overwriteClipAtPlayhead,
   timelineClipFromAsset,
 } from "../lib/sourceTimelineEdit";
-import { clampClipTrim } from "../lib/trim";
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
 import { clipDuration, totalTimelineDuration } from "../lib/time";
+import { clampClipTrim } from "../lib/trim";
 import type { ActiveMonitor, MediaAsset, SourceIoMarks, TimelineClip } from "../types";
+
+export type TimelineTool = "select" | "razor" | "hand";
 
 type ShuttleTap = { direction: -1 | 1; stepIndex: number };
 
@@ -28,6 +39,9 @@ type State = {
   programPlaybackRate: number;
   sourcePlaybackRate: number;
   sourceMarks: SourceIoMarks;
+  timelineZoomPercent: number;
+  snapEnabled: boolean;
+  timelineTool: TimelineTool;
 };
 
 type Action =
@@ -36,7 +50,8 @@ type Action =
   | { type: "SELECT_CLIP"; id: string | null }
   | { type: "SET_PLAYHEAD"; time: number }
   | { type: "SET_PLAYING"; playing: boolean; rate?: number }
-  | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip> }
+  | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip>; skipHistory?: boolean }
+  | { type: "CAPTURE_UNDO_CHECKPOINT" }
   | { type: "DELETE_CLIP"; id: string }
   | { type: "MOVE_CLIP"; id: string; direction: -1 | 1 }
   | { type: "SPLIT_AT_PLAYHEAD" }
@@ -50,7 +65,12 @@ type Action =
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
   | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
   | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
-  | { type: "REPLACE_PROJECT"; assets: MediaAsset[]; clips: TimelineClip[] };
+  | { type: "REPLACE_PROJECT"; assets: MediaAsset[]; clips: TimelineClip[] }
+  | { type: "SET_TIMELINE_ZOOM"; percent: number }
+  | { type: "SET_SNAP_ENABLED"; enabled: boolean }
+  | { type: "TOGGLE_SNAP" }
+  | { type: "SET_TIMELINE_TOOL"; tool: TimelineTool }
+  | { type: "RESTORE_UNDO_SNAPSHOT"; clips: TimelineClip[]; selectedClipId: string | null };
 
 function newId(): string {
   return crypto.randomUUID();
@@ -224,7 +244,7 @@ function reducer(state: State, action: Action): State {
       return splitAtTimelineTime(state, state.playhead);
     case "SPLIT_AT_TIME":
       return splitAtTimelineTime(state, action.time);
-        case "REPLACE_PROJECT":
+    case "REPLACE_PROJECT":
       return {
         ...state,
         assets: action.assets,
@@ -240,26 +260,119 @@ function reducer(state: State, action: Action): State {
         sourcePlaybackRate: 1,
         sourceMarks: { markIn: null, markOut: null },
       };
+    case "SET_TIMELINE_ZOOM":
+      return {
+        ...state,
+        timelineZoomPercent: Math.min(300, Math.max(25, action.percent)),
+      };
+    case "SET_SNAP_ENABLED":
+      return { ...state, snapEnabled: action.enabled };
+    case "TOGGLE_SNAP":
+      return { ...state, snapEnabled: !state.snapEnabled };
+    case "SET_TIMELINE_TOOL":
+      return { ...state, timelineTool: action.tool };
+    case "RESTORE_UNDO_SNAPSHOT":
+      return {
+        ...state,
+        clips: action.clips,
+        selectedClipId: action.selectedClipId,
+        playhead: Math.min(state.playhead, totalTimelineDuration(action.clips)),
+      };
     default:
       return state;
   }
 }
 
+type RootState = {
+  editor: State;
+  history: CommandHistory;
+};
+
+type RootAction =
+  | { type: "EDITOR"; action: Action }
+  | { type: "UNDO" }
+  | { type: "REDO" };
+
+function rootReducer(state: RootState, rootAction: RootAction): RootState {
+  if (rootAction.type === "UNDO") {
+    const current = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+    const { history, snapshot } = undoHistory(state.history, current);
+    if (!snapshot) return state;
+    const editor = reducer(state.editor, {
+      type: "RESTORE_UNDO_SNAPSHOT",
+      clips: snapshot.clips,
+      selectedClipId: snapshot.selectedClipId,
+    });
+    return { editor, history };
+  }
+  if (rootAction.type === "REDO") {
+    const current = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+    const { history, snapshot } = redoHistory(state.history, current);
+    if (!snapshot) return state;
+    const editor = reducer(state.editor, {
+      type: "RESTORE_UNDO_SNAPSHOT",
+      clips: snapshot.clips,
+      selectedClipId: snapshot.selectedClipId,
+    });
+    return { editor, history };
+  }
+
+  const action = rootAction.action;
+  if (action.type === "REPLACE_PROJECT") {
+    return {
+      editor: reducer(state.editor, action),
+      history: createCommandHistory(),
+    };
+  }
+
+  let history = state.history;
+  if (action.type === "CAPTURE_UNDO_CHECKPOINT") {
+    const before = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+    return { editor: state.editor, history: pushUndoSnapshot(history, before) };
+  }
+  if (isUndoableEditorAction(action.type)) {
+    const skip =
+      action.type === "UPDATE_CLIP" && action.skipHistory === true;
+    if (!skip) {
+      const before = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+      history = pushUndoSnapshot(history, before);
+    }
+  }
+
+  return {
+    editor: reducer(state.editor, action),
+    history,
+  };
+}
+
+const INITIAL_EDITOR: State = {
+  assets: [],
+  clips: [],
+  selectedClipId: null,
+  sourceAssetId: null,
+  activeMonitor: "program",
+  playhead: 0,
+  sourcePlayhead: 0,
+  isPlaying: false,
+  sourceIsPlaying: false,
+  programPlaybackRate: 1,
+  sourcePlaybackRate: 1,
+  sourceMarks: { markIn: null, markOut: null },
+  timelineZoomPercent: 100,
+  snapEnabled: false,
+  timelineTool: "select",
+};
+
 export function useEditor() {
-  const [state, dispatch] = useReducer(reducer, {
-    assets: [],
-    clips: [],
-    selectedClipId: null,
-    sourceAssetId: null,
-    activeMonitor: "program",
-    playhead: 0,
-    sourcePlayhead: 0,
-    isPlaying: false,
-    sourceIsPlaying: false,
-    programPlaybackRate: 1,
-    sourcePlaybackRate: 1,
-    sourceMarks: { markIn: null, markOut: null },
+  const [root, dispatchRoot] = useReducer(rootReducer, {
+    editor: INITIAL_EDITOR,
+    history: createCommandHistory(),
   });
+  const state = root.editor;
+
+  const dispatch = useCallback((action: Action) => {
+    dispatchRoot({ type: "EDITOR", action });
+  }, []);
 
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number | null>(null);
@@ -520,9 +633,24 @@ export function useEditor() {
     [syncTransportRaf],
   );
 
+  const undo = useCallback(() => {
+    dispatchRoot({ type: "UNDO" });
+  }, []);
+
+  const redo = useCallback(() => {
+    dispatchRoot({ type: "REDO" });
+  }, []);
+
+  const canUndo = root.history.past.length > 0;
+  const canRedo = root.history.future.length > 0;
+
   return {
     state,
     dispatch,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
     duration,
     sourceAsset,
     sourceDuration,

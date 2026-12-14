@@ -38,7 +38,17 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
   },
   { id: "seq-start", category: "Transport", label: "Go to sequence / clip start", keysWin: ["Home"] },
   { id: "seq-end", category: "Transport", label: "Go to sequence / clip end", keysWin: ["End"] },
-  { id: "slice", category: "Editing", label: "Slice at playhead", keysWin: ["S"] },
+  { id: "slice", category: "Editing", label: "Slice at playhead", keysWin: ["C"] },
+  { id: "toggle-snap", category: "Editing", label: "Toggle timeline snap", keysWin: ["S"] },
+  { id: "hand-tool", category: "Editing", label: "Hand tool (pan)", keysWin: ["H"] },
+  { id: "undo", category: "Editing", label: "Undo", keysWin: [mod, "Z"], keysMac: ["⌘", "Z"] },
+  {
+    id: "redo",
+    category: "Editing",
+    label: "Redo",
+    keysWin: [mod, "Shift", "Z"],
+    keysMac: ["⌘", "Shift", "Z"],
+  },
   { id: "mark-in", category: "Source", label: "Mark in (source monitor)", keysWin: ["I"] },
   { id: "mark-out", category: "Source", label: "Mark out (source monitor)", keysWin: ["O"] },
   { id: "insert", category: "Source", label: "Insert source at playhead", keysWin: [","] },
@@ -118,6 +128,12 @@ export type EditorShortcutActions = {
   goSourceEnd: () => void;
   splitAtPlayhead: () => void;
   canSplit: boolean;
+  toggleSnap: () => void;
+  setTimelineTool: (tool: "select" | "hand" | "razor") => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   setSourceMarkIn: () => void;
   setSourceMarkOut: () => void;
   insertSource: () => void;
@@ -182,7 +198,29 @@ export function handleEditorShortcutKey(
     return true;
   }
 
+  if (isMod(e) && lower === "z") {
+    e.preventDefault();
+    if (e.shiftKey) {
+      if (actions.canRedo) actions.redo();
+    } else if (actions.canUndo) {
+      actions.undo();
+    }
+    return true;
+  }
+
   if (!isMod(e) && !e.altKey && lower === "s") {
+    e.preventDefault();
+    actions.toggleSnap();
+    return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "h") {
+    e.preventDefault();
+    actions.setTimelineTool("hand");
+    return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "c") {
     if (actions.canSplit) {
       e.preventDefault();
       actions.splitAtPlayhead();

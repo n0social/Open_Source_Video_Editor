@@ -92,12 +92,17 @@ Future: `onAssetDragStart`, drag-to-timeline, template import.
 | `duration` | `number` | Total length |
 | `onSelect` | `(id: string) => void` | Clip click |
 | `onScrub` | `(t: number) => void` | Click empty lane to scrub |
-| `onSlice?` | `() => void` | Split at playhead (shortcut S) |
+| `onSlice?` | `() => void` | Split at playhead (shortcut `C`) |
 | `canSlice?` | `boolean` | Enable split-at-playhead |
 | `onSliceAtTime?` | `(time: number) => void` | Razor: split at timeline time on clip click |
 | `canSliceAtTime?` | `(time: number) => boolean` | Validate razor click split |
+| `zoomPercent`, `onZoomChange` | number, callback | Horizontal timeline zoom (B-1.4-01) |
+| `snapEnabled`, `onSnapChange` | boolean, callback | Snap toggle (shortcut `S`) |
+| `activeTool`, `onActiveToolChange` | `select \| razor \| hand` | Timeline tools |
+| `onBeginTrimGesture?`, `onTrimClip?` | callbacks | Drag trim handles (single undo per gesture) |
+| `clipThumbnails?` | map assetId → URL | First-frame thumbs when Tauri/ffmpeg available |
 
-Future: zoom %, snapping, multi-track placement, drag-from-bin.
+Future: multi-track placement polish.
 
 ## `MediaBinPanel` (selection)
 

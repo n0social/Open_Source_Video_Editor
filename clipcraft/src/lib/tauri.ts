@@ -47,6 +47,22 @@ export async function probeMedia(path: string): Promise<{
   return invoke("ffmpeg_probe", { path });
 }
 
+export async function extractClipThumbnail(
+  sourcePath: string,
+  atSecs = 0.1,
+): Promise<string | null> {
+  if (!isTauri() || !sourcePath) return null;
+  try {
+    const path = await invoke<string>("ffmpeg_clip_thumbnail", {
+      path: sourcePath,
+      atSecs,
+    });
+    return mediaSrc(path);
+  } catch {
+    return null;
+  }
+}
+
 export async function getFfmpegVersion(): Promise<string> {
   try {
     return await invoke<string>("ffmpeg_version_info");

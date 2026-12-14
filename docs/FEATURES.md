@@ -105,11 +105,11 @@ _Goal: someone can finish a simple YouTube-style cut today._
 - [x] **Append** new imports to end of sequence
 - [x] Select clip
 - [x] **Trim in / out** (inspector, seconds)
-- [x] **Slice** at playhead (toolbar + `S`)
+- [x] **Slice** at playhead (toolbar + `C`; snap uses `S` from V1.4)
 - [x] Delete clip (lift only — gap remains until V1.5)
 - [x] Move clip earlier / later
 - [x] Playhead scrub (timeline + transport)
-- [ ] **Snap off** by default (snap arrives V1.4)
+- [x] **Snap off** by default (toggle `S` from V1.4)
 
 ### Preview
 
@@ -173,12 +173,13 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.4 — Timeline ergonomics
 
-- [ ] **Horizontal zoom** (slider + `Ctrl/Cmd` scroll)
-- [ ] **Snap** toggle (`S`) — playhead and edges
-- [ ] **Drag trim handles** on clip ends in timeline
-- [ ] **Hand tool** / scroll pan (middle-mouse or `H`)
-- [ ] Clip thumbnails on timeline blocks (first frame)
-- [ ] Track header label (V1)
+- [x] **Horizontal zoom** (slider + `Ctrl/Cmd` scroll)
+- [x] **Snap** toggle (`S`) — playhead and edges
+- [x] **Drag trim handles** on clip ends in timeline
+- [x] **Hand tool** / scroll pan (middle-mouse or `H`)
+- [x] Clip thumbnails on timeline blocks (first frame; Tauri/ffmpeg cache)
+- [x] Track header label (V1 active row)
+- [x] **Undo / redo** command stack (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`)
 
 ---
 

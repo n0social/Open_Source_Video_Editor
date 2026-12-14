@@ -258,6 +258,56 @@ pub fn resolve_ffprobe() -> Result<PathBuf, String> {
   resolve_tool("ffprobe")
 }
 
+/// Extract a single preview frame to `cache_dir` (reuses cached file when present).
+pub fn ensure_clip_thumbnail(
+  source_path: &str,
+  at_secs: f64,
+  cache_dir: &Path,
+) -> Result<PathBuf, String> {
+  use std::collections::hash_map::DefaultHasher;
+  use std::hash::{Hash, Hasher};
+
+  let mut hasher = DefaultHasher::new();
+  source_path.hash(&mut hasher);
+  ((at_secs * 1000.0).round() as i64).hash(&mut hasher);
+  let file_name = format!("thumb_{:016x}.jpg", hasher.finish());
+  let out = cache_dir.join(file_name);
+  if out.exists() {
+    return Ok(out);
+  }
+
+  std::fs::create_dir_all(cache_dir).map_err(|e| format!("Create thumbnail cache: {e}"))?;
+  let ffmpeg = resolve_ffmpeg()?;
+  let ss = format!("{at_secs:.3}");
+  let out_str = out
+    .to_str()
+    .ok_or_else(|| "Invalid thumbnail path".to_string())?;
+
+  let status = Command::new(ffmpeg)
+    .args([
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-ss",
+      &ss,
+      "-i",
+      source_path,
+      "-frames:v",
+      "1",
+      "-q:v",
+      "5",
+      "-y",
+      out_str,
+    ])
+    .status()
+    .map_err(|e| format!("Failed to run ffmpeg thumbnail: {e}"))?;
+
+  if !status.success() {
+    return Err("ffmpeg thumbnail extraction failed".to_string());
+  }
+  Ok(out)
+}
+
 pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
   let ffprobe = resolve_ffprobe()?;
   let output = Command::new(ffprobe)
