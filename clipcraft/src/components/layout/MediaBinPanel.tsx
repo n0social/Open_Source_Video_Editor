@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { MediaAsset } from "../../types";
+import { TemplatesTabPanel } from "./TemplatesTabPanel";
 
 const PLACEHOLDER_ITEMS = [
   { id: "placeholder-beach", name: "Beach_01.mp4", kind: "video" as const },
@@ -75,9 +76,8 @@ export function MediaBinPanel({
           type="button"
           role="tab"
           aria-selected={tab === "templates"}
-          className={`tab-strip__tab tab-strip__tab--disabled`}
-          disabled
-          title="Coming soon"
+          className={`tab-strip__tab ${tab === "templates" ? "tab-strip__tab--active" : ""}`}
+          title="Starter templates — preview after V1.2"
           onClick={() => setTab("templates")}
         >
           Templates
@@ -173,7 +173,7 @@ export function MediaBinPanel({
           </div>
         </>
       ) : (
-        <p className="media-bin__coming-soon muted">Templates — coming soon</p>
+        <TemplatesTabPanel />
       )}
     </aside>
   );
