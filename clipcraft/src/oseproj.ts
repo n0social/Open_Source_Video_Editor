@@ -38,6 +38,8 @@ export type OseprojTimelineClip = {
   label?: string;
   trimIn?: number;
   trimOut?: number;
+  audioTrimIn?: number;
+  audioTrimOut?: number;
   duration?: number;
   audioLink?: ClipAudioLink;
   audioGainDb?: number;
@@ -157,6 +159,10 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
           label: asString(c.label, "label"),
           trimIn: asNumber(c.trimIn, "trimIn"),
           trimOut: asNumber(c.trimOut, "trimOut"),
+          audioTrimIn:
+            c.audioTrimIn === undefined ? undefined : asNumber(c.audioTrimIn, "audioTrimIn"),
+          audioTrimOut:
+            c.audioTrimOut === undefined ? undefined : asNumber(c.audioTrimOut, "audioTrimOut"),
           audioLink:
             c.audioLink === undefined
               ? undefined
@@ -227,6 +233,8 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
       label: c.label ?? "",
       trimIn: c.trimIn ?? 0,
       trimOut: c.trimOut ?? 0,
+      audioTrimIn: c.audioTrimIn,
+      audioTrimOut: c.audioTrimOut,
       audioLink: c.audioLink,
       audioGainDb: c.audioGainDb,
       audioMuted: c.audioMuted,
@@ -276,7 +284,7 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
         if (isTimelineGap(c)) {
           return { id: c.id, kind: "gap" as const, duration: c.duration };
         }
-        const { transform, color, effects, audioLink, audioGainDb, audioMuted } =
+        const { transform, color, effects, audioLink, audioGainDb, audioMuted, audioTrimIn, audioTrimOut } =
           withClipVideoDefaults(c);
         return {
           id: c.id,
@@ -286,6 +294,8 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
           trimOut: c.trimOut,
           transform,
           color,
+          ...(audioTrimIn !== undefined ? { audioTrimIn } : {}),
+          ...(audioTrimOut !== undefined ? { audioTrimOut } : {}),
           ...(audioLink ? { audioLink } : {}),
           ...(audioGainDb !== undefined ? { audioGainDb } : {}),
           ...(audioMuted !== undefined ? { audioMuted } : {}),

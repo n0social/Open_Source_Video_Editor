@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Inspector } from "../Inspector";
 import { InspectorDeferredStackTab } from "../inspector/InspectorDeferredStackTab";
 import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
+import { InspectorSplitAvSection } from "../inspector/InspectorSplitAvSection";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import type { ClipAudioMix } from "../../lib/audioLevels";
 import type { MediaAsset, TimelineClip, TimelineGap } from "../../types";
@@ -24,6 +25,7 @@ export type InspectorPanelProps = {
   audioMix?: ClipAudioMix | null;
   canEditAudio?: boolean;
   onAudioChange?: (patch: Partial<ClipAudioMix>) => void;
+  hasLinkedAudio?: boolean;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -46,6 +48,7 @@ export function InspectorPanel({
   audioMix = null,
   canEditAudio = false,
   onAudioChange,
+  hasLinkedAudio = false,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
 
@@ -123,6 +126,16 @@ export function InspectorPanel({
                 mix={audioMix}
                 disabled={!canEditAudio}
                 onChange={onAudioChange}
+              />
+            )}
+
+            {clip && canEditClip && (
+              <InspectorSplitAvSection
+                clip={clip}
+                sourceDurationSecs={sourceDurationSecs}
+                disabled={!canEditClip}
+                hasLinkedAudio={hasLinkedAudio}
+                onChange={onChange}
               />
             )}
 
