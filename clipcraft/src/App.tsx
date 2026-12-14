@@ -20,7 +20,12 @@ import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { SaveBeforeExportDialog } from "./components/SaveBeforeExportDialog";
 import { RelinkMediaDialog } from "./components/RelinkMediaDialog";
 import { RecoveryRestoreDialog } from "./components/RecoveryRestoreDialog";
-import { defaultExportSavePath, rememberLastExportPath } from "./lib/exportPrefs";
+import {
+  defaultExportSavePath,
+  markExportSessionEnded,
+  markExportSessionStarted,
+  rememberLastExportPath,
+} from "./lib/exportPrefs";
 import {
   loadRecentProjects,
   openRecentProjectFile,
@@ -204,6 +209,7 @@ export default function App() {
   const projectDirtyRef = useRef(projectDirty);
   const projectHydratingRef = useRef(false);
   const projectIoContextRef = useRef<ProjectIoContext | null>(null);
+  const exportingRef = useRef(false);
   const [relinkMissing, setRelinkMissing] = useState<MediaAsset[]>([]);
   const [relinkDialogOpen, setRelinkDialogOpen] = useState(false);
   const [relinkBusyId, setRelinkBusyId] = useState<string | null>(null);
@@ -213,6 +219,7 @@ export default function App() {
   const [recoveryRestoring, setRecoveryRestoring] = useState(false);
   appPhaseRef.current = appPhase;
   projectDirtyRef.current = projectDirty;
+  exportingRef.current = exporting;
 
   const projectIoContext: ProjectIoContext = useMemo(
     () => ({
@@ -311,6 +318,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri() || appPhase !== "editor") return;
     const id = window.setInterval(() => {
+      if (exportingRef.current) return;
       if (!projectDirtyRef.current || !projectIoContextRef.current) return;
       void writeRecoverySnapshot(projectIoContextRef.current);
     }, AUTOSAVE_INTERVAL_MS);
@@ -448,6 +456,7 @@ export default function App() {
     setExportRangeStaleAck(false);
     setExporting(true);
     setExportStatus("Starting export…");
+    await markExportSessionStarted();
 
     let sawExportFinished = false;
     const [unlistenProgress, unlistenStarted, unlistenFinished] = await Promise.all([
@@ -510,6 +519,7 @@ export default function App() {
       showBanner(formatExportError(err), "error");
     } finally {
       await Promise.all([unlistenProgress(), unlistenStarted(), unlistenFinished()]);
+      await markExportSessionEnded();
       setExporting(false);
       setExportStatus(null);
     }
