@@ -1,7 +1,7 @@
 use crate::ffmpeg::{
   ensure_audio_peaks, ensure_clip_thumbnail, export_timeline, ffmpeg_version, probe_media,
-  ExportClip, ExportOverlayClip, ExportProgress, ExportQuality, ExportSequenceSettings,
-  ExportTransition, MediaProbe,
+  ExportA1MixClip, ExportClip, ExportOverlayClip, ExportProgress, ExportQuality,
+  ExportSequenceSettings, ExportTransition, MediaProbe,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -12,6 +12,8 @@ pub struct ExportGuard(pub Mutex<()>);
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportRequest {
   pub clips: Vec<ExportClip>,
+  #[serde(default)]
+  pub a1_mix: Vec<ExportA1MixClip>,
   #[serde(default)]
   pub v2_overlays: Vec<ExportOverlayClip>,
   #[serde(default)]
@@ -97,6 +99,7 @@ pub fn export_project(
   let app_handle = app.clone();
   let result = export_timeline(
     &request.clips,
+    &request.a1_mix,
     &request.v2_overlays,
     &request.transitions,
     &request.output_path,

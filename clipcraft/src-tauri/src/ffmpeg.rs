@@ -122,6 +122,31 @@ pub struct ExportTransition {
   pub transition_type: String,
 }
 
+/// Standalone / detached A1 audio mixed onto the V1 export (A1-export-mix).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ExportA1MixClip {
+  pub timeline_start_secs: f64,
+  pub source_path: String,
+  pub trim_in_secs: f64,
+  pub trim_out_secs: f64,
+  pub audio_gain_db: f64,
+  pub audio_muted: bool,
+}
+
+impl Default for ExportA1MixClip {
+  fn default() -> Self {
+    Self {
+      timeline_start_secs: 0.0,
+      source_path: String::new(),
+      trim_in_secs: 0.0,
+      trim_out_secs: 0.0,
+      audio_gain_db: 0.0,
+      audio_muted: false,
+    }
+  }
+}
+
 impl Default for ExportSequenceSettings {
   fn default() -> Self {
     Self {
@@ -1076,6 +1101,145 @@ fn export_overlay_video_segment(
   run_ffmpeg(&args)
 }
 
+fn a1_mix_audio_filter_chain(clip: &ExportA1MixClip, input_label: &str, out_label: &str) -> String {
+  let duration = (clip.trim_out_secs - clip.trim_in_secs).max(0.05);
+  let delay_ms = (clip.timeline_start_secs.max(0.0) * 1000.0).round() as i64;
+  let mut chain = format!(
+    "{input_label}atrim=0:{},asetpts=N/SR/TB,aformat=sample_rates=48000:channel_layouts=stereo",
+    filter_float(duration)
+  );
+  if clip.audio_muted {
+    chain.push_str(&format!(",volume=0,adelay={delay_ms}|{delay_ms}[{out_label}]"));
+    return chain;
+  }
+  if clip.audio_gain_db.abs() >= 1e-6 {
+    chain.push_str(&format!(",volume={}dB", filter_float(clip.audio_gain_db)));
+  }
+  chain.push_str(&format!(",adelay={delay_ms}|{delay_ms}[{out_label}]"));
+  chain
+}
+
+/// Mix detached / standalone A1 clips onto the rendered export (extends duration when needed).
+fn mix_a1_clips_on_export(
+  output_path: &str,
+  a1_mix: &[ExportA1MixClip],
+  quality: &ExportQuality,
+) -> Result<(), String> {
+  let active: Vec<&ExportA1MixClip> = a1_mix
+    .iter()
+    .filter(|c| {
+      !c.audio_muted
+        && !c.source_path.is_empty()
+        && c.trim_out_secs > c.trim_in_secs
+    })
+    .collect();
+  if active.is_empty() {
+    return Ok(());
+  }
+
+  let base_probe = probe_media(output_path)?;
+  let base_duration = base_probe.duration_secs.max(0.0);
+  let mut target_duration = base_duration;
+  for clip in &active {
+    let end = clip.timeline_start_secs.max(0.0) + (clip.trim_out_secs - clip.trim_in_secs);
+    if end > target_duration {
+      target_duration = end;
+    }
+  }
+  let pad_video_secs = (target_duration - base_duration).max(0.0);
+  let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
+  let mixed_path = temp_dir.path().join("a1_mixed.mp4");
+  let mixed_s = mixed_path.to_string_lossy().into_owned();
+
+  let mut args = vec!["-y".into(), "-i".into(), output_path.into()];
+  for clip in &active {
+    args.push("-ss".into());
+    args.push(format!("{:.3}", clip.trim_in_secs.max(0.0)));
+    args.push("-i".into());
+    args.push(clip.source_path.clone());
+  }
+
+  let mut filter_parts: Vec<String> = Vec::new();
+  let mut mix_inputs: Vec<String> = Vec::new();
+
+  if pad_video_secs > 0.01 {
+    filter_parts.push(format!(
+      "[0:v]tpad=stop_mode=clone:stop_duration={}[vpad]",
+      filter_float(pad_video_secs)
+    ));
+  }
+
+  if base_probe.has_audio {
+    filter_parts.push("[0:a]aformat=sample_rates=48000:channel_layouts=stereo[basea]".into());
+    mix_inputs.push("basea".into());
+  } else {
+    filter_parts.push(format!(
+      "anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{},asetpts=N/SR/TB[basea]",
+      filter_float(target_duration.max(0.05))
+    ));
+    mix_inputs.push("basea".into());
+  }
+
+  for (idx, clip) in active.iter().enumerate() {
+    let in_idx = idx + 1;
+    let out_label = format!("a1_{idx}");
+    filter_parts.push(a1_mix_audio_filter_chain(
+      clip,
+      &format!("[{in_idx}:a]"),
+      &out_label,
+    ));
+    if !clip.audio_muted {
+      mix_inputs.push(out_label);
+    }
+  }
+
+  let amix_in = mix_inputs
+    .iter()
+    .map(|l| format!("[{l}]"))
+    .collect::<String>();
+  filter_parts.push(format!(
+    "{amix_in}amix=inputs={}:duration=longest:dropout_transition=0[aout]",
+    mix_inputs.len()
+  ));
+
+  let video_map = if pad_video_secs > 0.01 {
+    "[vpad]"
+  } else {
+    "[0:v]"
+  };
+  let filter_complex = filter_parts.join(";");
+
+  args.push("-filter_complex".into());
+  args.push(filter_complex);
+  args.push("-map".into());
+  args.push(video_map.into());
+  args.push("-map".into());
+  args.push("[aout]".into());
+  if pad_video_secs > 0.01 {
+    args.push("-c:v".into());
+    args.push("libx264".into());
+    args.push("-pix_fmt".into());
+    args.push("yuv420p".into());
+    args.extend(quality_args(quality));
+  } else {
+    args.push("-c:v".into());
+    args.push("copy".into());
+  }
+  args.extend([
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    mixed_s.clone(),
+  ]);
+  run_ffmpeg(&args)?;
+  std::fs::copy(&mixed_path, Path::new(output_path))
+    .map_err(|e| format!("Write A1 mix export: {e}"))?;
+  Ok(())
+}
+
 fn normalize_export_audio_peak(output_path: &str) -> Result<(), String> {
   let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
   let intermediate = temp_dir.path().join("normalized.mp4");
@@ -1376,6 +1540,7 @@ fn composite_v2_overlays_on_base(
 
 pub fn export_timeline<F>(
   clips: &[ExportClip],
+  a1_mix: &[ExportA1MixClip],
   v2_overlays: &[ExportOverlayClip],
   transitions: &[ExportTransition],
   output_path: &str,
@@ -1519,6 +1684,16 @@ where
         &sequence,
       )?;
     }
+  }
+
+  if !a1_mix.is_empty() {
+    on_progress(ExportProgress {
+      phase: "a1_mix".into(),
+      current: 1,
+      total: a1_mix.len() as u32,
+      message: "Mixing A1 audio…".into(),
+    });
+    mix_a1_clips_on_export(output_path, a1_mix, &quality)?;
   }
 
   if normalize_peak {
@@ -1757,6 +1932,7 @@ mod tests {
       }],
       &[],
       &[],
+      &[],
       out.to_str().expect("out"),
       ExportQuality::Balanced,
       ExportSequenceSettings::default(),
@@ -1800,6 +1976,21 @@ mod tests {
     let probe = probe_media(merged.to_str().expect("merged")).expect("probe merged");
     assert!(probe.has_video);
     assert!(probe.duration_secs > 0.5);
+  }
+
+  #[test]
+  fn export_request_a1_mix_roundtrip() {
+    let clip = ExportA1MixClip {
+      timeline_start_secs: 2.5,
+      source_path: "/tmp/voice.wav".into(),
+      trim_in_secs: 0.0,
+      trim_out_secs: 1.25,
+      audio_gain_db: -3.0,
+      audio_muted: false,
+    };
+    let json = serde_json::to_string(&clip).expect("serialize");
+    let back: ExportA1MixClip = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(clip, back);
   }
 
   #[test]

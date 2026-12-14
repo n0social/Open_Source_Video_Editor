@@ -728,7 +728,7 @@ function reducer(state: State, action: Action): State {
       if (!canEditTimelineSelection(state.activeMonitor, state.selectedClipId)) return state;
       if (state.selectedClipId !== action.id) return state;
       const a1Only = state.a1Clips.find((c) => c.id === action.id);
-      if (a1Only && isTimelineClip(a1Only)) {
+      if (a1Only && isA1Clip(a1Only)) {
         const a1Clips = state.a1Clips.filter((c) => c.id !== action.id);
         return {
           ...state,

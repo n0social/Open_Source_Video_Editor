@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Inspector } from "../Inspector";
 import { InspectorEffectsTab } from "../inspector/InspectorEffectsTab";
 import { InspectorTransitionsTab } from "../inspector/InspectorTransitionsTab";
+import { InspectorA1ClipSection } from "../inspector/InspectorA1ClipSection";
 import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
 import { InspectorSplitAvSection } from "../inspector/InspectorSplitAvSection";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import type { ClipAudioMix } from "../../lib/audioLevels";
 import { TitleClipSection } from "../inspector/TitleClipSection";
 import type {
+  A1TimelineClip,
   MediaAsset,
   SourceIoMarks,
   TextTimelineClip,
@@ -53,6 +55,11 @@ export type InspectorPanelProps = {
   sequenceWidth?: number;
   sequenceHeight?: number;
   clipOnV2Track?: boolean;
+  a1Clip?: A1TimelineClip | null;
+  canEditA1Clip?: boolean;
+  a1SourceDurationSecs?: number;
+  onA1Change?: (patch: Partial<A1TimelineClip>) => void;
+  onA1Delete?: () => void;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -91,8 +98,17 @@ export function InspectorPanel({
   sequenceWidth = 1920,
   sequenceHeight = 1080,
   clipOnV2Track = false,
+  a1Clip = null,
+  canEditA1Clip = false,
+  a1SourceDurationSecs,
+  onA1Change,
+  onA1Delete,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
+  const showVideoColorEdit = !!(canEditClip && clip);
+  const showStandaloneA1 =
+    !!(a1Clip && a1Clip.linkState !== "linked" && canEditA1Clip && onA1Change);
+  const showLinkedA1Note = !!(a1Clip?.linkState === "linked" && !clip);
 
   return (
     <aside className="inspector-panel" aria-label="Inspector">
@@ -140,7 +156,7 @@ export function InspectorPanel({
             id="inspector-tabpanel-edit"
             aria-labelledby="inspector-tab-edit"
           >
-            {canEditClip && clip && (
+            {showVideoColorEdit && clip && (
               <div className="inspector-chrome inspector-chrome--stub">
                 <p className="inspector-chrome__meta">
                   <strong>{clip.label}</strong>
@@ -161,16 +177,24 @@ export function InspectorPanel({
               </div>
             )}
 
-            {audioMix && onAudioChange && canEditAudio && !clip && (
-              <div className="inspector-chrome inspector-chrome--audio">
-                <p className="inspector-chrome__meta">
-                  <strong>A1 clip audio</strong>
-                </p>
-                <InspectorAudioSection mix={audioMix} onChange={onAudioChange} />
-              </div>
+            {showStandaloneA1 && a1Clip && onA1Change && (
+              <InspectorA1ClipSection
+                clip={a1Clip}
+                canEdit={canEditA1Clip}
+                sourceDurationSecs={a1SourceDurationSecs}
+                onChange={onA1Change}
+                onDelete={() => onA1Delete?.()}
+              />
             )}
 
-            {audioMix && onAudioChange && clip && (
+            {showLinkedA1Note && (
+              <p className="muted small inspector-chrome__hint">
+                Linked to video on V1 — select the video clip for color and transform. Adjust mix
+                below or on the paired V1 clip.
+              </p>
+            )}
+
+            {audioMix && onAudioChange && (showVideoColorEdit || showStandaloneA1 || showLinkedA1Note) && (
               <InspectorAudioSection
                 mix={audioMix}
                 disabled={!canEditAudio}
@@ -200,33 +224,44 @@ export function InspectorPanel({
               </div>
             )}
 
-            {previewAsset && !canEditClip && !selectedGap && (
+            {previewAsset &&
+              !canEditClip &&
+              !selectedGap &&
+              !showStandaloneA1 &&
+              !showLinkedA1Note && (
               <div className="inspector-chrome inspector-chrome--preview">
                 <p className="inspector-chrome__meta">
                   <strong>{previewAsset.name}</strong>
                 </p>
                 <p className="muted small inspector-chrome__hint">
-                  Source monitor — select a timeline clip (program focus) to trim or edit.
+                  Source monitor — click the timeline with program focus to trim or edit.
                 </p>
               </div>
             )}
             {textClip && onTextChange ? (
               <TitleClipSection clip={textClip} canEdit={canEditClip} onChange={onTextChange} />
             ) : null}
-            <div className="inspector-panel__edit-core">
-              <Inspector
-                clip={clip}
-                canEditClip={canEditClip}
-                slipToolActive={slipToolActive}
-                sourceDurationSecs={sourceDurationSecs}
-                onChange={onChange}
-                onDelete={onDelete}
-                deleteButtonLabel={deleteButtonLabel}
-                onMove={onMove}
-                onSplit={onSplit}
-                canSplit={canSplit}
-              />
-            </div>
+            {clip && canEditClip && (
+              <div className="inspector-panel__edit-core">
+                <Inspector
+                  clip={clip}
+                  canEditClip={canEditClip}
+                  slipToolActive={slipToolActive}
+                  sourceDurationSecs={sourceDurationSecs}
+                  onChange={onChange}
+                  onDelete={onDelete}
+                  deleteButtonLabel={deleteButtonLabel}
+                  onMove={onMove}
+                  onSplit={onSplit}
+                  canSplit={canSplit}
+                />
+              </div>
+            )}
+            {!clip && !textClip && !selectedGap && !showStandaloneA1 && !showLinkedA1Note && (
+              <p className="muted small inspector-empty-hint">
+                Select a clip on the timeline (program focus) to edit.
+              </p>
+            )}
           </div>
         )}
         {tab === "effects" && (
