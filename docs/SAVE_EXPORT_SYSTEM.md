@@ -142,6 +142,11 @@ Implementation map:
 - Recovery is cleared on successful **Save project**; discard clears the snapshot.
 - Relink updates bin `path` + probe metadata; skipped items stay offline until relinked.
 
+### Wave 3 — offline media in bin
+
+- Bin cards with a missing `path` show an **Offline** badge (grayscale thumb); offline items are not draggable to the timeline.
+- **Export** checks timeline source paths when the export dialog opens; if any file is missing, export is blocked with an error banner (relink or remove clips first).
+
 ---
 
-*Last updated: 2026-12-14 — Wave 2 (`cursor/save-export-wave2-8a33`).*
+*Last updated: 2026-12-14 — Wave 3 item 4 (`cursor/wave3-offline-media-8a33`).*
