@@ -40,7 +40,9 @@ Shell components under `src/components/layout/`. Wire editor state through these
 | `onSelectAsset?` | `(assetId: string) => void` | Single click → load source (clears timeline selection) |
 | `onOpenSourceAsset?` | `(assetId: string) => void` | Double-click / Enter → load source |
 
-Future: `onAssetDragStart`, drag-to-timeline, `activeTab`.
+**Templates tab:** switchable stub with decorative “Preview only” cards (no import). **Project Media** remains the only functional tab for bin I/O.
+
+Future: `onAssetDragStart`, drag-to-timeline, template import.
 
 ## `SourceMonitor`
 
@@ -117,7 +119,9 @@ Future: zoom %, snapping, multi-track placement, drag-from-bin.
 | `onSplit` | `() => void` | Split at playhead |
 | `canSplit` | `boolean` | Enable split |
 
-Transform/color/video blocks are **visual stubs** until effects pipeline exists.
+**Edit tab:** trim + color sliders are live when `canEditClip`. Transform, Video (opacity/blend), and Look (LUT) are read-only stubs tied to [`clip-schema.ts`](./clip-schema.ts) neutrals — see [`docs/UI_STUBS.md`](../../docs/UI_STUBS.md).
+
+**Effects / Transitions tabs:** clickable; empty states reference V1.14+ stacks and respect the same edit gate as trim.
 
 ## `StatusBar`
 

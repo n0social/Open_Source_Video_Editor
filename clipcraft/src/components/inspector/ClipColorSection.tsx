@@ -39,14 +39,24 @@ export function ClipColorSection({ clip, disabled = false, onChange }: Props) {
           Reset
         </button>
       </div>
-      <label className="stub-control">
-        <span className="stub-control__label">Look</span>
-        <select className="stub-control__select" disabled defaultValue="None">
-          <option>None</option>
+      <label
+        className="stub-control stub-control--readonly"
+        title="LUT / Looks — planned post-V1.20; not selectable yet"
+      >
+        <span className="stub-control__label">Look (LUT)</span>
+        <select
+          className="stub-control__select"
+          disabled
+          value="None"
+          aria-readonly="true"
+          aria-describedby="inspector-lut-hint"
+        >
+          <option value="None">None — post-V1.20</option>
         </select>
       </label>
-      <p className="muted small inspector-section__hint">
-        LUTs and presets come after V1.20. Preview is approximate; export is final.
+      <p id="inspector-lut-hint" className="muted small inspector-section__hint">
+        LUT and Looks presets ship after V1.20. Sliders below adjust clip color today; export uses
+        the live values (preview is approximate).
       </p>
       <ColorSlider
         label="Exposure"

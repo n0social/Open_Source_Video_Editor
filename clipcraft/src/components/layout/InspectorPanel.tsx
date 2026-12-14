@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
-import { ClipColorSection } from "../inspector/ClipColorSection";
+import { InspectorDeferredStackTab } from "../inspector/InspectorDeferredStackTab";
+import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import type { MediaAsset, TimelineClip } from "../../types";
 
 export type InspectorPanelProps = {
@@ -36,7 +37,9 @@ export function InspectorPanel({
         <button
           type="button"
           role="tab"
+          id="inspector-tab-edit"
           aria-selected={tab === "edit"}
+          aria-controls="inspector-tabpanel-edit"
           className={`tab-strip__tab ${tab === "edit" ? "tab-strip__tab--active" : ""}`}
           onClick={() => setTab("edit")}
         >
@@ -45,25 +48,35 @@ export function InspectorPanel({
         <button
           type="button"
           role="tab"
-          className="tab-strip__tab tab-strip__tab--disabled"
-          disabled
-          title="Coming soon"
+          id="inspector-tab-effects"
+          aria-selected={tab === "effects"}
+          aria-controls="inspector-tabpanel-effects"
+          className={`tab-strip__tab ${tab === "effects" ? "tab-strip__tab--active" : ""}`}
+          title="Effects stack — V1.14+"
+          onClick={() => setTab("effects")}
         >
           Effects
         </button>
         <button
           type="button"
           role="tab"
-          className="tab-strip__tab tab-strip__tab--disabled"
-          disabled
-          title="Coming soon"
+          id="inspector-tab-transitions"
+          aria-selected={tab === "transitions"}
+          aria-controls="inspector-tabpanel-transitions"
+          className={`tab-strip__tab ${tab === "transitions" ? "tab-strip__tab--active" : ""}`}
+          title="Transitions — V1.14+"
+          onClick={() => setTab("transitions")}
         >
           Transitions
         </button>
       </div>
       <div className="inspector-panel__body">
         {tab === "edit" && (
-          <>
+          <div
+            role="tabpanel"
+            id="inspector-tabpanel-edit"
+            aria-labelledby="inspector-tab-edit"
+          >
             {canEditClip && clip && (
               <div className="inspector-chrome inspector-chrome--stub">
                 <p className="inspector-chrome__meta">
@@ -95,67 +108,31 @@ export function InspectorPanel({
                 canSplit={canSplit}
               />
             </div>
-          </>
+          </div>
+        )}
+        {tab === "effects" && (
+          <div
+            role="tabpanel"
+            id="inspector-tabpanel-effects"
+            aria-labelledby="inspector-tab-effects"
+          >
+            <InspectorDeferredStackTab kind="effects" clip={clip} canEditClip={canEditClip} />
+          </div>
+        )}
+        {tab === "transitions" && (
+          <div
+            role="tabpanel"
+            id="inspector-tabpanel-transitions"
+            aria-labelledby="inspector-tab-transitions"
+          >
+            <InspectorDeferredStackTab
+              kind="transitions"
+              clip={clip}
+              canEditClip={canEditClip}
+            />
+          </div>
         )}
       </div>
     </aside>
-  );
-}
-
-function InspectorStubSections({
-  clip,
-  onChange,
-}: {
-  clip: TimelineClip;
-  onChange: (patch: Partial<TimelineClip>) => void;
-}) {
-  return (
-    <>
-      <section className="inspector-section">
-        <h3 className="inspector-section__heading">Transform</h3>
-        <StubSlider label="Scale" value="100%" />
-        <div className="inspector-section__row">
-          <StubField label="Position X" value="0" />
-          <StubField label="Position Y" value="0" />
-        </div>
-        <StubSlider label="Rotation" value="0°" />
-      </section>
-      <ClipColorSection clip={clip} onChange={onChange} />
-      <section className="inspector-section">
-        <h3 className="inspector-section__heading">Video</h3>
-        <StubSelect label="Blend Mode" value="Normal" />
-        <StubSlider label="Opacity" value="100%" />
-      </section>
-    </>
-  );
-}
-
-function StubSlider({ label, value }: { label: string; value: string }) {
-  return (
-    <label className="stub-control">
-      <span className="stub-control__label">{label}</span>
-      <input type="range" className="stub-control__slider" disabled defaultValue={100} />
-      <span className="stub-control__value">{value}</span>
-    </label>
-  );
-}
-
-function StubField({ label, value }: { label: string; value: string }) {
-  return (
-    <label className="stub-control stub-control--field">
-      <span className="stub-control__label">{label}</span>
-      <input type="text" className="stub-control__input" disabled defaultValue={value} />
-    </label>
-  );
-}
-
-function StubSelect({ label, value }: { label: string; value: string }) {
-  return (
-    <label className="stub-control">
-      <span className="stub-control__label">{label}</span>
-      <select className="stub-control__select" disabled defaultValue={value}>
-        <option>{value}</option>
-      </select>
-    </label>
   );
 }
