@@ -32,6 +32,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **V1.1** Three-point editing (insert/overwrite, subclip, bin drag B-1.1-05–08) — **#32** `cursor/v11-io-insert-overwrite-8a33`
 - [x] **V1.2** Projects `.oseproj` (B-1.2-01) — **Agent-Schema** **#34** `cursor/v12-projects-8a33`
 - [x] **V1.3** Shortcuts & JKL — **Agent-Playback** (`cursor/v13-shortcuts-8a33`)
+- [x] **Pre-V1.4** UI stub chrome (tabs + inspector placeholders) — **#39** `cursor/ui-stubs-polish-8a33`
 
 ### Wave 3 — Train C
 
@@ -89,6 +90,12 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 | 6 | **#30** | walkthrough video index (docs) | PR closed; doc on mvp `3e10ec4` |
 
 Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-8a33` rebased to mvp tip (no unique commits).
+
+## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
+
+| Order | PR | Topic | Status |
+|-------|-----|--------|--------|
+| 1 | **#39** | UI stub chrome (tabs + inspector placeholders) | merged |
 
 ---
 
