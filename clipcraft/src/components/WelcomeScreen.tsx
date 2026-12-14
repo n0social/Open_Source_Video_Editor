@@ -1,3 +1,6 @@
+import "../styles/welcome-fonts.css";
+import { WelcomeLogo } from "./WelcomeLogo";
+
 export type WelcomeScreenProps = {
   onStartNewProject: () => void;
   onOpenExistingProject: () => void;
@@ -14,6 +17,7 @@ export function WelcomeScreen({
       <div className="welcome-screen__card">
         <p className="welcome-screen__eyebrow">Offline video editor</p>
         <h1 className="welcome-screen__title">RenderEdit Studio</h1>
+        <WelcomeLogo className="welcome-screen__logo" />
         <p className="welcome-screen__lead">
           Import media, edit on the timeline, and export MP4 — no cloud upload required.
         </p>
