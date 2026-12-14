@@ -5,13 +5,12 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   textClipToExportOverlayWire,
   timelineClipToExportOverlayWire,
-  timelineClipToExportWire,
   type ExportTransitionWire,
 } from "../clip-schema";
 import { exportOverlaySegments } from "./v2Track";
 import { exportableTransitions, transitionDurationSecs } from "./transitions";
-import { timelineClipsOnly } from "./timelineTrack";
-import type { TimelineTrackItem, TimelineTransition } from "../types";
+import { buildPrimaryExportClips } from "./exportBuild";
+import type { A1TrackItem, TimelineTrackItem, TimelineTransition } from "../types";
 import type {
   ExportFinishedPayload,
   ExportProgress,
@@ -157,6 +156,7 @@ export async function writeTextFile(path: string, contents: string): Promise<voi
 
 export async function exportTimeline(
   track: TimelineTrackItem[],
+  a1Track: A1TrackItem[],
   outputPath: string,
   quality: ExportQuality,
   sequence: { width: number; height: number; fps: number },
@@ -165,7 +165,7 @@ export async function exportTimeline(
   v2Track: TimelineTrackItem[] = [],
   v2Visible = true,
 ): Promise<void> {
-  const clips = timelineClipsOnly(track);
+  const { clips, a1Mix } = buildPrimaryExportClips(track, a1Track);
   const v2Overlays = v2Visible
   ? exportOverlaySegments(v2Track).map((seg) =>
       seg.kind === "text"
@@ -183,7 +183,8 @@ export async function exportTimeline(
   );
   await invoke("export_project", {
     request: {
-      clips: clips.map((c) => timelineClipToExportWire(c)),
+      clips,
+      a1_mix: a1Mix,
       v2_overlays: v2Overlays,
       transitions: transitionsWire,
       output_path: outputPath,

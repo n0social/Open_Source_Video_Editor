@@ -30,7 +30,11 @@ Do not commit large binaries; release CI should run the bundle script before `ta
 
 **`MediaProbe`**: `{ duration_secs, width?, height?, has_audio, has_video }`
 
-**`ExportRequest`**: `{ clips, output_path, quality }` where each clip is `{ source_path, trim_in_secs, trim_out_secs }` and `quality` is `"high"` \| `"balanced"` \| `"compact"`.
+**`ExportRequest`**: `{ clips, a1_mix?, v2_overlays?, transitions?, output_path, quality, sequence?, normalize_peak? }` — each V1 clip uses the full export wire shape; optional **`a1_mix`** entries place detached/standalone A1 audio on the collapsed timeline (`timeline_start_secs`, trim, gain/mute).
+
+| `phase` (extra) | Meaning |
+|---------|---------|
+| `a1_mix` | FFmpeg amix pass for A1 clips after V1/V2 composite |
 
 **`ExportProgress`** (event payload): `{ phase, current, total, message }`
 

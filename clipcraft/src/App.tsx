@@ -24,6 +24,7 @@ import { programFitFromSequence, safeMarginsFromSequence } from "./lib/sequenceS
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
 import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
 import type { ClipAudioMix } from "./lib/audioLevels";
+import { canExportTimeline } from "./lib/exportBuild";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
 import { timelineDurationForClip } from "./lib/clipSpeed";
@@ -105,6 +106,15 @@ export default function App() {
         ? findClipTrack(selectedClip.id, state.clips, state.v2Clips) === "v2"
         : false,
     [selectedClip, state.clips, state.v2Clips],
+  );
+  const selectedA1SourceDuration = useMemo(() => {
+    if (!selectedA1Clip) return undefined;
+    return state.assets.find((a) => a.id === selectedA1Clip.assetId)?.duration;
+  }, [selectedA1Clip, state.assets]);
+  const canEditA1Clip = Boolean(
+    canEditTimelineSelection &&
+      selectedA1Clip &&
+      selectedA1Clip.linkState !== "linked",
   );
   const clipThumbnails = useClipThumbnails(state.assets);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
@@ -265,8 +275,8 @@ export default function App() {
       showBanner("Export requires the ClipCraft desktop app.", "error");
       return;
     }
-    if (timelineClipsOnly(state.clips).length === 0) {
-      showBanner("Add at least one clip before exporting.", "error");
+    if (!canExportTimeline(state.clips, state.a1Clips)) {
+      showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
     const output = await pickExportPath();
@@ -296,6 +306,7 @@ export default function App() {
     try {
       await exportTimeline(
         state.clips,
+        state.a1Clips,
         output,
         quality,
         {
@@ -325,6 +336,7 @@ export default function App() {
     projectSequence.width,
     quality,
     showBanner,
+    state.a1Clips,
     state.clips,
   ]);
 
@@ -449,12 +461,12 @@ export default function App() {
       showBanner("Export requires the ClipCraft desktop app.", "error");
       return;
     }
-    if (timelineClipsOnly(state.clips).length === 0) {
-      showBanner("Add at least one clip before exporting.", "error");
+    if (!canExportTimeline(state.clips, state.a1Clips)) {
+      showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
     setExportDialogOpen(true);
-  }, [state.clips]);
+  }, [state.a1Clips, state.clips]);
 
   const splitAtPlayhead = useCallback(() => {
     dispatch({ type: "SPLIT_AT_PLAYHEAD" });
@@ -1022,6 +1034,23 @@ export default function App() {
           sequenceWidth={projectSequence.width}
           sequenceHeight={projectSequence.height}
           clipOnV2Track={selectedClipOnV2}
+          a1Clip={selectedA1Clip}
+          canEditA1Clip={canEditA1Clip}
+          a1SourceDurationSecs={selectedA1SourceDuration}
+          onA1Change={(patch) => {
+            if (selectedA1Clip && canEditA1Clip) {
+              dispatch({ type: "UPDATE_A1_CLIP", id: selectedA1Clip.id, patch });
+            }
+          }}
+          onA1Delete={() => {
+            if (selectedA1Clip && canEditA1Clip) {
+              dispatch({
+                type: "DELETE_CLIP",
+                id: selectedA1Clip.id,
+                mode: defaultDeleteMode,
+              });
+            }
+          }}
         />
       }
       statusBar={

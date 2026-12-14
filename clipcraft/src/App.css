@@ -1216,6 +1216,13 @@ body {
   border-color: #2d6b4f;
 }
 
+.clip-block-wrap--audio.clip-block-wrap--selected .clip-block--audio,
+.gap-block-wrap--audio.gap-block-wrap--selected .gap-block {
+  background: var(--cc-clip-selected);
+  border-color: var(--cc-accent);
+  box-shadow: 0 0 0 2px var(--cc-accent), 0 0 10px rgba(90, 180, 255, 0.25);
+}
+
 .clip-block-wrap--audio .clip-label--audio {
   font-size: 0.6rem;
   padding: 0 4px 2px;

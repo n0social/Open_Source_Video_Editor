@@ -217,6 +217,7 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 - [x] **Solo** track A1
 - [x] Simple **peak meter** on program playback (stereo)
 - [x] Normalize peak on export (optional checkbox, -1 dBTP target)
+- [x] Export mixes **standalone / detached A1** (`a1_mix`); audio-only timeline exports from A1; detached edits mute V1 bed
 
 ---
 
