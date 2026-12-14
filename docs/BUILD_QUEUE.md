@@ -77,6 +77,19 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 | 1b | B-0-02 | `cursor/v10-release-smoke-8a33` | done (#25 → `a6bc601` on mvp) |
 | 1c | Train A tag | coordinator | queued (next) |
 
+## Train B merge train (2026-12-14, mvp `b3375fc`)
+
+| Order | PR | Topic | Status |
+|-------|-----|--------|--------|
+| 1 | **#33** | import fix + React logo | merged |
+| 2 | **#35** | V1.1 source monitor re-land | merged |
+| 3 | **#31** | Edit-tab color (B-1.13-07) | merged |
+| 4 | **#32** | V1.1 I/O insert/overwrite | PR closed (no merge); commits on mvp `1ce19b2` |
+| 5 | **#34** | V1.2 `.oseproj` projects | PR closed (no merge); commits on mvp `85bb5d9`–`a34519c` |
+| 6 | **#30** | walkthrough video index (docs) | PR closed; doc on mvp `3e10ec4` |
+
+Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-8a33` rebased to mvp tip (no unique commits).
+
 ---
 
 *Update this file when integration merges land; keep in sync with BUILDSET **Status** column.*
