@@ -13,6 +13,8 @@ pub struct ExportRequest {
   pub clips: Vec<ExportClip>,
   pub output_path: String,
   pub quality: ExportQuality,
+  #[serde(default)]
+  pub normalize_peak: bool,
 }
 
 /// Emitted once when `export_project` begins (optional for FE; `export-progress` remains canonical).
@@ -90,6 +92,7 @@ pub fn export_project(
     &request.clips,
     &request.output_path,
     request.quality,
+    request.normalize_peak,
     move |progress: ExportProgress| {
       let _ = app_handle.emit("export-progress", &progress);
     },

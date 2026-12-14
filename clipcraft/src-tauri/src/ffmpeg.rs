@@ -23,6 +23,10 @@ pub struct ExportClip {
   pub color: ClipColor,
   #[serde(default)]
   pub effects: Vec<ClipEffectStub>,
+  #[serde(default)]
+  pub audio_gain_db: f64,
+  #[serde(default)]
+  pub audio_muted: bool,
 }
 
 impl Default for ExportClip {
@@ -34,8 +38,20 @@ impl Default for ExportClip {
       transform: ClipTransform::default(),
       color: ClipColor::default(),
       effects: Vec::new(),
+      audio_gain_db: 0.0,
+      audio_muted: false,
     }
   }
+}
+
+fn segment_audio_filter(clip: &ExportClip) -> Option<String> {
+  if clip.audio_muted {
+    return Some("volume=0".into());
+  }
+  if clip.audio_gain_db.abs() < 1e-6 {
+    return None;
+  }
+  Some(format!("volume={}dB", filter_float(clip.audio_gain_db)))
 }
 
 const COLOR_NEUTRAL_CONTRAST: f64 = 100.0;
@@ -614,14 +630,44 @@ fn export_segment(
       "yuv420p".into(),
     ]
   };
+  if let Some(af) = segment_audio_filter(clip) {
+    args.push("-af".into());
+    args.push(af);
+  }
   args.extend(tail);
   run_ffmpeg(&args)
+}
+
+fn normalize_export_audio_peak(output_path: &str) -> Result<(), String> {
+  let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
+  let intermediate = temp_dir.path().join("normalized.mp4");
+  let inter_s = intermediate.to_string_lossy().into_owned();
+  run_ffmpeg(&[
+    "-y".into(),
+    "-i".into(),
+    output_path.into(),
+    "-af".into(),
+    "loudnorm=I=-16:TP=-1.0:LRA=11:linear=true".into(),
+    "-c:v".into(),
+    "copy".into(),
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    inter_s.clone(),
+  ])?;
+  std::fs::rename(&intermediate, Path::new(output_path))
+    .map_err(|e| format!("Replace export with normalized audio: {e}"))?;
+  Ok(())
 }
 
 pub fn export_timeline<F>(
   clips: &[ExportClip],
   output_path: &str,
   quality: ExportQuality,
+  normalize_peak: bool,
   mut on_progress: F,
 ) -> Result<(), String>
 where
@@ -676,6 +722,16 @@ where
   let list_path = temp_dir.path().join("concat.txt");
   write_concat_list(&segment_paths, &list_path)?;
   merge_segments_via_concat(&list_path, output_path, &quality, false)?;
+
+  if normalize_peak {
+    on_progress(ExportProgress {
+      phase: "normalize".into(),
+      current: 1,
+      total: 1,
+      message: "Normalizing audio peak (−1 dBTP)…".into(),
+    });
+    normalize_export_audio_peak(output_path)?;
+  }
 
   on_progress(ExportProgress {
     phase: "done".into(),
@@ -854,6 +910,7 @@ mod tests {
       }],
       out.to_str().expect("out"),
       ExportQuality::Balanced,
+      false,
       |_| {},
     )
     .expect("export");

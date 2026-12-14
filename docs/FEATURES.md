@@ -212,11 +212,11 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.8 — Audio levels
 
-- [ ] Per-clip **gain** slider (inspector)
-- [ ] **Mute** clip audio
-- [ ] **Solo** track A1
-- [ ] Simple **peak meter** on program playback (stereo)
-- [ ] Normalize peak on export (optional checkbox, -1 dBTP target)
+- [x] Per-clip **gain** slider (inspector)
+- [x] **Mute** clip audio
+- [x] **Solo** track A1
+- [x] Simple **peak meter** on program playback (stereo)
+- [x] Normalize peak on export (optional checkbox, -1 dBTP target)
 
 ---
 

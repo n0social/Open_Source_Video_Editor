@@ -28,6 +28,8 @@ export type TimelineChromeProps = {
   a1Clips: A1TrackItem[];
   a1Expanded: boolean;
   onA1ExpandedChange: (expanded: boolean) => void;
+  a1Solo?: boolean;
+  onA1SoloChange?: (solo: boolean) => void;
   assets: MediaAsset[];
   selectedId: string | null;
   playhead: number;
@@ -65,6 +67,8 @@ export function TimelineChrome({
   a1Clips,
   a1Expanded,
   onA1ExpandedChange,
+  a1Solo = false,
+  onA1SoloChange,
   assets,
   selectedId,
   playhead,
@@ -275,6 +279,10 @@ export function TimelineChrome({
             rowHeight={a1RowH}
             expanded={a1Expanded}
             onToggleExpand={() => onA1ExpandedChange(!a1Expanded)}
+            solo={a1Solo}
+            onToggleSolo={
+              onA1SoloChange ? () => onA1SoloChange(!a1Solo) : undefined
+            }
           />
           <TrackHeader id="A2" type="audio" disabled muted label="Audio 2" rowHeight={trackRowH} />
         </div>
@@ -591,6 +599,8 @@ function TrackHeader({
   label,
   expanded,
   onToggleExpand,
+  solo,
+  onToggleSolo,
   rowHeight = TRACK_ROW_COMPACT,
 }: {
   id: string;
@@ -601,6 +611,8 @@ function TrackHeader({
   label?: string;
   expanded?: boolean;
   onToggleExpand?: () => void;
+  solo?: boolean;
+  onToggleSolo?: () => void;
   rowHeight?: number;
 }) {
   return (
@@ -632,15 +644,28 @@ function TrackHeader({
         >
           🔒
         </button>
-        <button
-          type="button"
-          className="track-header__icon"
-          disabled
-          aria-label={type === "video" ? `Visibility ${id} (stub)` : `Mute ${id} (stub)`}
-          title={type === "video" ? "Track visibility (stub)" : "Track mute (stub)"}
-        >
-          {type === "video" ? "👁" : "🔊"}
-        </button>
+        {onToggleSolo ? (
+          <button
+            type="button"
+            className={`track-header__icon ${solo ? "track-header__icon--active" : ""}`}
+            aria-label={solo ? `A1 solo on` : `Solo A1`}
+            aria-pressed={solo}
+            title="Solo A1 (mutes program video audio)"
+            onClick={onToggleSolo}
+          >
+            S
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="track-header__icon"
+            disabled
+            aria-label={type === "video" ? `Visibility ${id} (stub)` : `Mute ${id} (stub)`}
+            title={type === "video" ? "Track visibility (stub)" : "Track mute (stub)"}
+          >
+            {type === "video" ? "👁" : "🔊"}
+          </button>
+        )}
       </span>
     </div>
   );

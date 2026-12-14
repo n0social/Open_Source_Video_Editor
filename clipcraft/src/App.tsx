@@ -21,7 +21,8 @@ import {
 } from "./lib/project-io";
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
 import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
-import { timelineClipsOnly } from "./lib/timelineTrack";
+import type { ClipAudioMix } from "./lib/audioLevels";
+import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { canSplitAtTime, clipDuration } from "./lib/time";
 import {
   exportTimeline,
@@ -72,10 +73,12 @@ export default function App() {
     sourceAsset,
     sourceDuration,
     selectedClip,
+    selectedA1Clip,
     selectedGap,
     canEditClip,
     canEditTimelineSelection,
     playheadContext,
+    a1PlayheadContext,
     setPlaying,
     setSourcePlaying,
     shuttleProgram,
@@ -89,6 +92,7 @@ export default function App() {
   } = useEditor();
   const clipThumbnails = useClipThumbnails(state.assets);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
+  const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importDestination, setImportDestination] = useState<ImportDestination>("timeline");
@@ -114,9 +118,18 @@ export default function App() {
       assets: state.assets,
       clips: state.clips,
       a1Clips: state.a1Clips,
+      a1Solo: state.a1Solo,
       projectPath,
     }),
-    [projectTitle, projectSequence, state.assets, state.clips, state.a1Clips, projectPath],
+    [
+      projectTitle,
+      projectSequence,
+      state.assets,
+      state.clips,
+      state.a1Clips,
+      state.a1Solo,
+      projectPath,
+    ],
   );
 
   useEffect(() => {
@@ -125,7 +138,7 @@ export default function App() {
       return;
     }
     setProjectDirty(true);
-  }, [state.assets, state.clips, state.a1Clips]);
+  }, [state.assets, state.clips, state.a1Clips, state.a1Solo]);
 
   const showBanner = useCallback((message: string, kind: BannerKind = "info") => {
     setBanner({ message, kind });
@@ -239,7 +252,7 @@ export default function App() {
     ]);
 
     try {
-      await exportTimeline(state.clips, output, quality);
+      await exportTimeline(state.clips, output, quality, exportNormalizePeak);
       if (!sawExportFinished) {
         showBanner(`Saved to ${output}`, "success");
       }
@@ -250,7 +263,51 @@ export default function App() {
       setExporting(false);
       setExportStatus(null);
     }
-  }, [quality, showBanner, state.clips]);
+  }, [exportNormalizePeak, quality, showBanner, state.clips]);
+
+  const inspectorAudio = useMemo((): {
+    mix: ClipAudioMix;
+    canEdit: boolean;
+    onChange: (patch: Partial<ClipAudioMix>) => void;
+  } | null => {
+    if (!canEditTimelineSelection) return null;
+    if (selectedClip) {
+      const asset = state.assets.find((a) => a.id === selectedClip.assetId);
+      if (!asset?.hasAudio && selectedClip.audioLink === "off") return null;
+      return {
+        mix: selectedClip,
+        canEdit: canEditClip,
+        onChange: (patch) => dispatch({ type: "UPDATE_CLIP", id: selectedClip.id, patch }),
+      };
+    }
+    if (selectedA1Clip && selectedA1Clip.linkState !== "linked") {
+      return {
+        mix: selectedA1Clip,
+        canEdit: true,
+        onChange: (patch) =>
+          dispatch({ type: "UPDATE_A1_CLIP", id: selectedA1Clip.id, patch }),
+      };
+    }
+    if (selectedA1Clip?.linkedVideoClipId) {
+      const v = state.clips.find((c) => c.id === selectedA1Clip.linkedVideoClipId);
+      if (v && isTimelineClip(v)) {
+        return {
+          mix: v,
+          canEdit: canEditClip,
+          onChange: (patch) => dispatch({ type: "UPDATE_CLIP", id: v.id, patch }),
+        };
+      }
+    }
+    return null;
+  }, [
+    canEditClip,
+    canEditTimelineSelection,
+    dispatch,
+    selectedA1Clip,
+    selectedClip,
+    state.assets,
+    state.clips,
+  ]);
 
   const applyLoadedProject = useCallback(
     (loaded: {
@@ -259,6 +316,7 @@ export default function App() {
       assets: MediaAsset[];
       clips: TimelineTrackItem[];
       a1Clips: A1TrackItem[];
+      a1Solo?: boolean;
       projectPath: string;
     }) => {
       projectHydratingRef.current = true;
@@ -267,6 +325,7 @@ export default function App() {
         assets: loaded.assets,
         clips: loaded.clips,
         a1Clips: loaded.a1Clips,
+        a1Solo: loaded.a1Solo,
       });
       setProjectTitle(loaded.title);
       setProjectSequence(loaded.sequence);
@@ -651,6 +710,15 @@ export default function App() {
           onProgramAdvance={advancePlayhead}
           onClipTrimEnd={handleClipTrimEnd}
           onDecodeError={(message) => showBanner(message, "error")}
+          a1Solo={state.a1Solo}
+          a1Context={
+            a1PlayheadContext
+              ? {
+                  clip: a1PlayheadContext.clip,
+                  sourceTime: a1PlayheadContext.sourceTime,
+                }
+              : null
+          }
           transport={{
             onSkipBack: () => scrubTo(0),
             onSkipForward: () => scrubTo(duration),
@@ -667,6 +735,8 @@ export default function App() {
           onA1ExpandedChange={(expanded) =>
             dispatch({ type: "SET_A1_TRACK_EXPANDED", expanded })
           }
+          a1Solo={state.a1Solo}
+          onA1SoloChange={(solo) => dispatch({ type: "SET_A1_SOLO", solo })}
           assets={state.assets}
           selectedId={state.selectedClipId}
           playhead={state.playhead}
@@ -748,6 +818,9 @@ export default function App() {
               dispatch({ type: "DETACH_AUDIO", videoClipId: selectedClip.id });
             }
           }}
+          audioMix={inspectorAudio?.mix ?? null}
+          canEditAudio={inspectorAudio?.canEdit ?? false}
+          onAudioChange={inspectorAudio?.onChange}
         />
       }
       statusBar={
@@ -792,6 +865,14 @@ export default function App() {
               <span id="export-quality-hint" className="muted small modal-field__hint">
                 {EXPORT_QUALITY_HINT[quality]}
               </span>
+            </label>
+            <label className="modal-field modal-field--checkbox">
+              <input
+                type="checkbox"
+                checked={exportNormalizePeak}
+                onChange={(e) => setExportNormalizePeak(e.target.checked)}
+              />
+              Normalize audio peak to −1 dBTP
             </label>
             <div className="modal-card__actions">
               <button

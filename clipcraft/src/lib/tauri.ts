@@ -150,6 +150,7 @@ export async function exportTimeline(
   track: TimelineTrackItem[],
   outputPath: string,
   quality: ExportQuality,
+  normalizePeak = false,
 ): Promise<void> {
   const clips = timelineClipsOnly(track);
   await invoke("export_project", {
@@ -162,6 +163,7 @@ export async function exportTimeline(
           : quality === "compact"
             ? "compact"
             : "balanced",
+      normalize_peak: normalizePeak,
     },
   });
 }

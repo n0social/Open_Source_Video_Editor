@@ -59,6 +59,8 @@ function mirrorClipOnA1(
     trimOut: video.trimOut,
     linkedVideoClipId: video.id,
     linkState: link === "detached" ? "detached" : "linked",
+    audioGainDb: video.audioGainDb,
+    audioMuted: video.audioMuted,
   };
 }
 
@@ -112,6 +114,30 @@ export function syncLinkedA1Trim(
     ...aItem,
     trimIn: patch.trimIn ?? aItem.trimIn,
     trimOut: patch.trimOut ?? aItem.trimOut,
+    audioGainDb: patch.audioGainDb ?? aItem.audioGainDb,
+    audioMuted: patch.audioMuted ?? aItem.audioMuted,
+  };
+  return next;
+}
+
+export function syncLinkedA1AudioMix(
+  a1: A1TrackItem[],
+  v1: TimelineTrackItem[],
+  videoId: string,
+  patch: Partial<TimelineClip>,
+): A1TrackItem[] {
+  if (patch.audioGainDb === undefined && patch.audioMuted === undefined) return a1;
+  const vIndex = v1.findIndex((c) => c.id === videoId);
+  if (vIndex < 0) return a1;
+  const vItem = v1[vIndex];
+  if (!isTimelineClip(vItem) || vItem.audioLink === "detached") return a1;
+  const aItem = a1[vIndex];
+  if (!aItem || !isA1Clip(aItem) || aItem.linkState !== "linked") return a1;
+  const next = [...a1];
+  next[vIndex] = {
+    ...aItem,
+    ...(patch.audioGainDb !== undefined ? { audioGainDb: patch.audioGainDb } : {}),
+    ...(patch.audioMuted !== undefined ? { audioMuted: patch.audioMuted } : {}),
   };
   return next;
 }

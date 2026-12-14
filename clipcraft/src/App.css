@@ -85,7 +85,8 @@ body {
 
 .monitor-panel__header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
   padding: 0.35rem 0.65rem;
   border-bottom: 1px solid var(--cc-border-subtle);
@@ -499,6 +500,36 @@ body {
 .program-monitor__empty {
   text-align: center;
   max-width: 280px;
+}
+
+.program-monitor__meter {
+  flex-shrink: 0;
+}
+
+.program-monitor__a1-audio {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.peak-meter {
+  display: block;
+  border-radius: 2px;
+}
+
+.inspector-check {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  margin: 0.35rem 0 0;
+}
+
+.track-header__icon--active {
+  background: var(--cc-accent);
+  color: var(--cc-bg-app);
 }
 
 .program-monitor__empty-frame {
