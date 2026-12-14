@@ -75,6 +75,18 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
   { id: "insert", category: "Source", label: "Insert source at playhead", keysWin: [","] },
   { id: "overwrite", category: "Source", label: "Overwrite source at playhead", keysWin: ["."] },
   {
+    id: "ripple-overwrite",
+    category: "Source",
+    label: "Ripple overwrite clip at playhead",
+    keysWin: ["Shift", "."],
+  },
+  {
+    id: "replace-clip",
+    category: "Source",
+    label: "Replace selected clip from source",
+    keysWin: ["Shift", "R"],
+  },
+  {
     id: "import-timeline",
     category: "Project",
     label: "Import to timeline",
@@ -162,6 +174,9 @@ export type EditorShortcutActions = {
   setSourceMarkOut: () => void;
   insertSource: () => void;
   overwriteSource: () => void;
+  rippleOverwriteSource: () => void;
+  replaceSourceInSelection: () => void;
+  canReplaceSource: boolean;
   openImportTimeline: () => void;
   openImportBin: () => void;
   openProject: () => void;
@@ -305,12 +320,30 @@ export function handleEditorShortcutKey(
         actions.insertSource();
         return true;
       }
-      if (key === ".") {
+      if (key === "." && !e.shiftKey) {
         e.preventDefault();
         actions.overwriteSource();
         return true;
       }
+      if (key === "." && e.shiftKey) {
+        e.preventDefault();
+        actions.rippleOverwriteSource();
+        return true;
+      }
     }
+  }
+
+  if (
+    ctx.hasSourceAsset &&
+    !isMod(e) &&
+    !e.altKey &&
+    e.shiftKey &&
+    lower === "r" &&
+    actions.canReplaceSource
+  ) {
+    e.preventDefault();
+    actions.replaceSourceInSelection();
+    return true;
   }
 
   if (!isMod(e) && !e.altKey) {

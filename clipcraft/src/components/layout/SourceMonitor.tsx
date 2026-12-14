@@ -139,7 +139,11 @@ export function SourceMonitor({
           </span>
         </div>
         <p className="source-io-bar__hint muted small">
-          <kbd>I</kbd> / <kbd>O</kbd> marks · <kbd>,</kbd> insert · <kbd>.</kbd> overwrite at program playhead
+          <kbd>I</kbd> / <kbd>O</kbd> marks · <kbd>,</kbd> insert · <kbd>.</kbd> overwrite ·{" "}
+          <kbd>Shift</kbd>+<kbd>.</kbd> ripple overwrite
+        </p>
+        <p className="source-io-bar__hint muted small">
+          <kbd>Shift</kbd>+<kbd>R</kbd> replace selected clip · right-click clip → Replace
         </p>
       </div>
       <TransportBar

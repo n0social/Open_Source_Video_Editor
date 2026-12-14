@@ -43,8 +43,8 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 ### Wave 4 — Train D
 
 - [x] **V1.7** A1 + waveforms — **Group-Audio-D** (`cursor/v17-audio-a1-8a33`)
-- [x] **V1.8** Gain, mute, meters — **Group-Audio-D**
-- [ ] **V1.9** Replace & ripple overwrite — **Agent-Editor-Core**
+- [x] **V1.8** Gain, mute, meters — **Group-Audio-D** (**#44** → mvp)
+- [x] **V1.9** Replace & ripple overwrite — **Agent-Editor-Core**
 - [ ] **V1.10** Rolling / extend / split A-V — **Agent-Trim-Suite**
 
 ### Wave 5 — Train E
@@ -119,7 +119,14 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.8 | B-1.8-01…04 | `cursor/v18-audio-levels-8a33` | done (branch pushed) |
+| V1.8 | B-1.8-01…04 | `cursor/v18-audio-levels-8a33` | done (**#44** → mvp `6f47180`) |
+| Debug | pre-V1.8 pass | `cursor/debug-pass-8a33` | done (**#45** → mvp `7b75949`) |
+
+## V1.9 replace & ripple overwrite (Train D / Editor-Core)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.9 | B-1.9-01…03 | `cursor/v19-replace-overwrite-8a33` | done (branch pushed) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 

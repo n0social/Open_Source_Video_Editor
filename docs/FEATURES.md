@@ -21,7 +21,7 @@ Both editors share the same **mental model** for cut-down editing. We copy that 
 | **Insert edit** | Inserts at playhead, pushes rest | Smart Insert / Insert — splits if mid-clip | V1.1 |
 | **Overwrite edit** | Overwrites at playhead | Overwrite | V1.1 |
 | **Append** | Often drag to end | Append at End (`Shift+F12`) | V1.0 |
-| **Ripple overwrite** | — | Replace shot, ripple timeline | V1.9 |
+| **Ripple overwrite** | — | Replace shot, ripple timeline | V1.9 done |
 | **Razor / blade** | Razor tool `C` | Blade `B` | V1.0 (slice) |
 | **Selection** | `V` | Selection | V1.0 |
 | **Trim clip edges** | Drag edges; Ripple `B`, Rolling `N` | Smart trim; ripple/roll/slip/slide | V1.0 numeric → V1.4 drag → V1.6–V1.12 |
@@ -224,9 +224,9 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 _Resolve: replace shot / ripple overwrite._
 
-- [ ] **Replace edit** — drop new source into selected clip slot (match duration or trim source)
-- [ ] **Ripple overwrite** — new shot length ripples timeline tail
-- [ ] Context menu on clip: Replace from source selection
+- [x] **Replace edit** — drop new source into selected clip slot (match duration or trim source)
+- [x] **Ripple overwrite** — new shot length ripples timeline tail
+- [x] Context menu on clip: Replace from source selection
 
 ---
 

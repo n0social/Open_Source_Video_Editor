@@ -208,6 +208,33 @@ body {
 }
 .top-bar__menu-item:hover { background: var(--cc-bg-elevated, rgba(255,255,255,0.06)); }
 
+.timeline-clip-menu {
+  position: fixed;
+  min-width: 12rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  list-style: none;
+  background: var(--cc-bg-panel);
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: 80;
+}
+.timeline-clip-menu__item {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--cc-text-primary);
+  text-align: left;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.timeline-clip-menu__item:hover {
+  background: var(--cc-bg-elevated, rgba(255, 255, 255, 0.06));
+}
+
 .top-bar__project-version {
   color: var(--cc-text-disabled);
   font-size: 0.8rem;

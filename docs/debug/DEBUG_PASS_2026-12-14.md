@@ -100,7 +100,7 @@ Severity: **P0** blocker, **P1** major, **P2** moderate, **P3** minor.
 
 | ID | Area | Issue | Severity | Fix in debug branch? |
 |----|------|--------|----------|----------------------|
-| D-14-01 | Export | Timeline export still uses **V1 clips only** (`exportTimeline(state.clips, …)`). Standalone A1-only edits are not mixed into export (pre-V1.8 limitation). | P2 | No — queue for V1.9+ audio mix/export |
+| D-14-01 | Export | Timeline export still uses **V1 clips only** (`exportTimeline(state.clips, …)`). Standalone A1-only edits are not mixed into export (pre-V1.8 limitation). | P2 | Deferred — post–V1.9 audio mix/export (not V1.9 scope) |
 | D-14-02 | Export | **Normalize peak** runs `loudnorm` on the final file with no guard when the output has **no audio stream** (e.g. all-muted video-only sequence). FFmpeg may error at normalize phase. | P2 | No — suggest skip when probe has no audio |
 | D-14-03 | Undo | `a1Solo` (and other monitor prefs) not in undo snapshots; undo after solo can leave surprising monitor state. | P3 | No |
 | D-14-04 | Tests | No unit tests for `segment_audio_filter` / `normalize_export_audio_peak`. | P3 | No |

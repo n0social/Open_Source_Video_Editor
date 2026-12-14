@@ -1,5 +1,6 @@
 import { withClipVideoDefaults } from "../clip-schema";
 import { isTimelineClip, trackItemDuration } from "./timelineTrack";
+import { clampClipTrim } from "./trim";
 import { canSplitAtTime, clipAtTimelineTime, clipDuration } from "./time";
 import type { MediaAsset, SourceIoMarks, TimelineClip, TimelineTrackItem } from "../types";
 
@@ -126,4 +127,43 @@ export function overwriteClipAtPlayhead(
   const next = [...kept];
   next.splice(idx, 0, newClip);
   return next;
+}
+
+/**
+ * Swap timeline clip media for `newClip` while keeping the same clip id (selection / links).
+ * When `matchSlotDuration` is true, trim longer source to the previous timeline duration.
+ */
+export function replaceClipWithSource(
+  clips: TimelineTrackItem[],
+  targetClipId: string,
+  newClip: TimelineClip,
+  matchSlotDuration: boolean,
+  sourceDurationSecs: number | undefined,
+): TimelineTrackItem[] {
+  const idx = clips.findIndex((c) => c.id === targetClipId);
+  if (idx < 0 || !isTimelineClip(clips[idx])) return clips;
+  const old = clips[idx];
+  const slotDur = clipDuration(old);
+  let clip: TimelineClip = { ...newClip, id: old.id };
+  if (matchSlotDuration && slotDur > EPS) {
+    const incoming = clipDuration(clip);
+    if (incoming > slotDur + EPS) {
+      clip = clampClipTrim(clip, { trimOut: clip.trimIn + slotDur }, sourceDurationSecs);
+    }
+  }
+  const next = [...clips];
+  next[idx] = clip;
+  return next;
+}
+
+/** Replace the whole clip under the playhead; tail ripples via sequential layout (B-1.9-02). */
+export function rippleOverwriteAtPlayhead(
+  clips: TimelineTrackItem[],
+  playhead: number,
+  newClip: TimelineClip,
+  sourceDurationSecs: number | undefined,
+): TimelineTrackItem[] {
+  const hit = clipAtTimelineTime(clips, playhead);
+  if (!hit) return clips;
+  return replaceClipWithSource(clips, hit.clip.id, newClip, false, sourceDurationSecs);
 }
