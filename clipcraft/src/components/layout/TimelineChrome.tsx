@@ -74,6 +74,8 @@ export type TimelineChromeProps = {
   onSnapChange: (enabled: boolean) => void;
   activeTool: TimelineTool;
   onActiveToolChange: (tool: TimelineTool) => void;
+  canUseCropTool?: boolean;
+  onCropTool?: () => void;
   canTrim: boolean;
   onSelect: (id: string) => void;
   onScrub: (t: number) => void;
@@ -167,6 +169,8 @@ export function TimelineChrome({
   onSnapChange,
   activeTool,
   onActiveToolChange,
+  canUseCropTool = false,
+  onCropTool,
   canTrim,
   onSelect,
   onScrub,
@@ -492,6 +496,8 @@ export function TimelineChrome({
               id === "slip" ||
               id === "slide" ||
               id === "text";
+            const isCropTool = id === "crop";
+            const toolEnabled = isCoreTool || (isCropTool && canUseCropTool);
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -499,7 +505,11 @@ export function TimelineChrome({
                 type="button"
                 className={`timeline-tools__btn ${active ? "timeline-tools__btn--active" : ""}`}
                 title={
-                  id === "razor"
+                  id === "crop"
+                    ? canUseCropTool
+                      ? `${tool.label} — open Effects crop on selected V clip`
+                      : `${tool.label} — select a V1/V2 clip (program focus)`
+                    : id === "razor"
                     ? `${tool.label} — click a clip to split`
                     : id === "hand"
                       ? `${tool.label} — drag to pan · middle-mouse drag`
@@ -519,8 +529,12 @@ export function TimelineChrome({
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
-                disabled={!isCoreTool}
+                disabled={!toolEnabled}
                 onClick={() => {
+                  if (isCropTool) {
+                    onCropTool?.();
+                    return;
+                  }
                   if (isCoreTool) onActiveToolChange(id as TimelineTool);
                 }}
               >
@@ -596,7 +610,14 @@ export function TimelineChrome({
               onA1SoloChange ? () => onA1SoloChange(!a1Solo) : undefined
             }
           />
-          <TrackHeader id="A2" type="audio" disabled muted label="Audio 2" rowHeight={trackRowH} />
+          <TrackHeader
+            id="A2"
+            type="audio"
+            disabled
+            label="Future track"
+            rowHeight={trackRowH}
+            hideTrackControls
+          />
         </div>
         <div
           ref={scrollRef}
@@ -1260,6 +1281,7 @@ function TrackHeader({
   locked,
   onToggleHidden,
   onToggleLocked,
+  hideTrackControls = false,
   rowHeight = TRACK_ROW_COMPACT,
 }: {
   id: string;
@@ -1276,6 +1298,7 @@ function TrackHeader({
   locked?: boolean;
   onToggleHidden?: () => void;
   onToggleLocked?: () => void;
+  hideTrackControls?: boolean;
   rowHeight?: number;
 }) {
   return (
@@ -1297,6 +1320,7 @@ function TrackHeader({
           {expanded ? "▾" : "▸"}
         </button>
       )}
+      {hideTrackControls ? null : (
       <span className="track-header__icons">
         {onToggleLocked ? (
           <button
@@ -1354,6 +1378,7 @@ function TrackHeader({
           </button>
         )}
       </span>
+      )}
     </div>
   );
 }

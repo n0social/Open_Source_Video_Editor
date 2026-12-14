@@ -7,38 +7,57 @@ function cacheKey(path: string): string {
   return path;
 }
 
-export function useAudioPeaks(sourcePath: string | undefined): Float32Array | null {
-  const [peaks, setPeaks] = useState<Float32Array | null>(null);
+export type AudioPeaksState = {
+  peaks: Float32Array | null;
+  status: "idle" | "loading" | "ready" | "error" | "unavailable";
+};
+
+/** Warm FFmpeg peak cache when clips are placed (desktop only). */
+export function prefetchAudioPeaks(sourcePath: string): void {
+  if (!sourcePath || !isTauri()) return;
+  const key = cacheKey(sourcePath);
+  if (cache.has(key)) return;
+  void fetchAudioPeaks(sourcePath)
+    .then((data) => {
+      cache.set(key, new Float32Array(data));
+    })
+    .catch(() => undefined);
+}
+
+export function useAudioPeaks(sourcePath: string | undefined): AudioPeaksState {
+  const [state, setState] = useState<AudioPeaksState>({ peaks: null, status: "idle" });
 
   useEffect(() => {
     if (!sourcePath) {
-      setPeaks(null);
+      setState({ peaks: null, status: "idle" });
       return;
     }
     const key = cacheKey(sourcePath);
     const hit = cache.get(key);
     if (hit) {
-      setPeaks(hit);
+      setState({ peaks: hit, status: "ready" });
       return;
     }
-    /* Browser-only dev: peaks need local file decode via Tauri/FFmpeg; show placeholder strip. */
     if (!isTauri()) {
-      setPeaks(null);
+      setState({ peaks: null, status: "unavailable" });
       return;
     }
     let cancelled = false;
-    void fetchAudioPeaks(sourcePath).then((data) => {
-      if (cancelled) return;
-      const arr = new Float32Array(data);
-      cache.set(key, arr);
-      setPeaks(arr);
-    }).catch(() => {
-      if (!cancelled) setPeaks(null);
-    });
+    setState({ peaks: null, status: "loading" });
+    void fetchAudioPeaks(sourcePath)
+      .then((data) => {
+        if (cancelled) return;
+        const arr = new Float32Array(data);
+        cache.set(key, arr);
+        setState({ peaks: arr, status: "ready" });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ peaks: null, status: "error" });
+      });
     return () => {
       cancelled = true;
     };
   }, [sourcePath]);
 
-  return peaks;
+  return state;
 }

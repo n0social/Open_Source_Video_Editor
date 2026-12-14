@@ -386,6 +386,15 @@ V2.0 opens **optional** pro-adjacent features (LUTs, more transitions, multicam,
 
 ---
 
+## Preview polish gate (train appendix)
+
+- **Playback vs edit gate:** Program/source scrub and play are not blocked when no timeline clip is selected; destructive edits (trim, inspector, ripple, effects) still require program focus + selection.
+- **Looks:** Grayscale and Cinematic presets map to clip color sliders; custom LUT files remain post-MVP.
+- **Waveforms:** A1 placement prefetches FFmpeg peak cache; timeline shows a loading skeleton until peaks decode.
+- **Export normalize:** Optional peak normalize skips `loudnorm` when the export has no audible audio.
+
+---
+
 ## Naming
 
 **RenderEdit Studio** is the product name; `clipcraft/` is the internal repo folder. “ClipCraft” is a deprecated codename only.

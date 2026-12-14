@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createPack1Effect,
   effectDisplayLabel,
@@ -20,11 +20,21 @@ type Props = {
   clip: TimelineClip;
   disabled?: boolean;
   onChange: (patch: Partial<TimelineClip>) => void;
+  preferAddKind?: Pack1EffectKind;
 };
 
-export function InspectorEffectsStack({ clip, disabled = false, onChange }: Props) {
+export function InspectorEffectsStack({
+  clip,
+  disabled = false,
+  onChange,
+  preferAddKind,
+}: Props) {
   const effects = useMemo(() => normalizeClipEffects(clip.effects), [clip.effects]);
   const [addKind, setAddKind] = useState<Pack1EffectKind>("gblur");
+
+  useEffect(() => {
+    if (preferAddKind) setAddKind(preferAddKind);
+  }, [preferAddKind]);
 
   const setEffects = (next: ClipEffectStub[]) => {
     onChange({ effects: next.length ? next : undefined });

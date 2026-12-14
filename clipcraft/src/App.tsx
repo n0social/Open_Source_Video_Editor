@@ -3,13 +3,14 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import "./App.css";
 import { EditorLayout } from "./components/layout/EditorLayout";
-import { InspectorPanel } from "./components/layout/InspectorPanel";
+import { InspectorPanel, type InspectorTab } from "./components/layout/InspectorPanel";
 import { MediaBinPanel } from "./components/layout/MediaBinPanel";
 import { ProgramMonitor } from "./components/layout/ProgramMonitor";
 import { StatusBar } from "./components/layout/StatusBar";
 import { TimelineChrome } from "./components/layout/TimelineChrome";
 import { TopBar } from "./components/layout/TopBar";
 import { SourceMonitor } from "./components/layout/SourceMonitor";
+import { prefetchAudioPeaks } from "./hooks/useAudioPeaks";
 import { useClipThumbnails } from "./hooks/useClipThumbnails";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
@@ -84,6 +85,8 @@ import {
 import { effectiveExportRange } from "./lib/sequenceMarkers";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
+import { isA1Clip } from "./lib/a1Track";
+import { createPack1Effect, normalizeClipEffects } from "./lib/clipEffects";
 import { timelineDurationForClip } from "./lib/clipSpeed";
 import { canSplitAtTime } from "./lib/time";
 import {
@@ -181,7 +184,42 @@ export default function App() {
       selectedA1Clip &&
       selectedA1Clip.linkState !== "linked",
   );
+  const canUseCropTool = Boolean(canEditClip && selectedClip);
+
+  const openCropForSelectedClip = useCallback(() => {
+    if (!selectedClip || !canEditClip) return;
+    dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" });
+    setInspectorTab("effects");
+    const effects = normalizeClipEffects(selectedClip.effects);
+    const hasCrop = effects.some((e) => e.kind === "crop" && e.enabled !== false);
+    if (!hasCrop) {
+      dispatch({
+        type: "UPDATE_CLIP",
+        id: selectedClip.id,
+        patch: { effects: [...effects, createPack1Effect("crop")] },
+      });
+    }
+    setEffectsCropFocusToken((t) => t + 1);
+  }, [canEditClip, dispatch, selectedClip]);
+
+  useEffect(() => {
+    for (const item of state.a1Clips) {
+      if (!isA1Clip(item)) continue;
+      const asset = state.assets.find((a) => a.id === item.assetId);
+      if (asset?.path) prefetchAudioPeaks(asset.path);
+    }
+    for (const track of [state.clips, state.v2Clips]) {
+      for (const item of track) {
+        if (!isTimelineClip(item)) continue;
+        const asset = state.assets.find((a) => a.id === item.assetId);
+        if (asset?.hasAudio && asset.path) prefetchAudioPeaks(asset.path);
+      }
+    }
+  }, [state.a1Clips, state.assets, state.clips, state.v2Clips]);
+
   const clipThumbnails = useClipThumbnails(state.assets);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("edit");
+  const [effectsCropFocusToken, setEffectsCropFocusToken] = useState(0);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
   const [exportWriteChapters, setExportWriteChapters] = useState(false);
@@ -1530,6 +1568,8 @@ export default function App() {
           onSnapChange={(enabled) => dispatch({ type: "SET_SNAP_ENABLED", enabled })}
           activeTool={state.timelineTool}
           onActiveToolChange={(tool) => dispatch({ type: "SET_TIMELINE_TOOL", tool })}
+          canUseCropTool={canUseCropTool}
+          onCropTool={openCropForSelectedClip}
           canTrim={canEditClip}
           onSelect={(id) => dispatch({ type: "SELECT_CLIP", id })}
           onScrub={scrubTo}
@@ -1716,6 +1756,9 @@ export default function App() {
           onDeleteMarker={(id) => dispatch({ type: "DELETE_MARKER", id })}
           onAddMarker={() => dispatch({ type: "ADD_MARKER" })}
           onClearExportRange={() => dispatch({ type: "CLEAR_EXPORT_RANGE" })}
+          inspectorTab={inspectorTab}
+          onInspectorTabChange={setInspectorTab}
+          effectsCropFocusToken={effectsCropFocusToken}
         />
       }
       statusBar={

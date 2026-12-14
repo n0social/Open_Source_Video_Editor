@@ -1,6 +1,9 @@
 import type { ActiveMonitor } from "../types";
 
-/** Timeline trim / inspector edits require program focus and a selected clip. */
+/**
+ * Destructive clip edits (trim, inspector color/transform, effects) require program focus
+ * and a selected timeline clip. Playback / scrub on program or source monitors is not gated.
+ */
 export function canEditClip(
   activeMonitor: ActiveMonitor,
   selectedClipId: string | null,

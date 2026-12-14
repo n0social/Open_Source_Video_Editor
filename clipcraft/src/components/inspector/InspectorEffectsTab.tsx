@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ClipSpeedSection } from "./ClipSpeedSection";
 import { InspectorEffectsStack } from "./InspectorEffectsStack";
+import type { Pack1EffectKind } from "../../lib/effectCatalog";
 import type { MediaAsset, SourceIoMarks, TimelineClip } from "../../types";
 
 export function InspectorEffectsTab({
@@ -9,12 +10,14 @@ export function InspectorEffectsTab({
   sourceAsset,
   sourceMarks,
   onChange,
+  preferAddKind,
 }: {
   clip: TimelineClip | null;
   canEditClip: boolean;
   sourceAsset?: MediaAsset | null;
   sourceMarks?: SourceIoMarks;
   onChange: (patch: Partial<TimelineClip>) => void;
+  preferAddKind?: Pack1EffectKind;
 }) {
   if (!clip) {
     return (
@@ -54,7 +57,7 @@ export function InspectorEffectsTab({
         sourceMarks={sourceMarks}
         onChange={onChange}
       />
-      <InspectorEffectsStack clip={clip} onChange={onChange} />
+      <InspectorEffectsStack clip={clip} onChange={onChange} preferAddKind={preferAddKind} />
       <p className="muted small inspector-chrome__hint">
         Program preview is approximate for filters; export uses FFmpeg on the clip graph.
       </p>

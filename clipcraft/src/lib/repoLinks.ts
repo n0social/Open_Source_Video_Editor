@@ -8,7 +8,7 @@ export const REPO_DEFAULT_BRANCH = "main";
  * Branch that hosts `docs/FAQ.md` until it is merged to `main`.
  * Update to `REPO_DEFAULT_BRANCH` once FAQ is on main for released builds.
  */
-export const FAQ_DOC_BRANCH = "cursor/clipcraft-mvp-8a33";
+export const FAQ_DOC_BRANCH = "cursor/settings-faq-8a33";
 
 const blob = (branch: string, path: string) =>
   `https://github.com/${REPO_SLUG}/blob/${branch}/${path}`;
