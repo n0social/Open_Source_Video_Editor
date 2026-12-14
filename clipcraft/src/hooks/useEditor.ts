@@ -20,6 +20,7 @@ import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
 import { clipAtTimelineTime, clipDuration, totalTimelineDuration } from "../lib/time";
 import {
   a1ClipFromAsset,
+  isA1Clip,
   mirrorA1ToV1,
   totalA1Duration,
   withDefaultAudioLink,
@@ -30,6 +31,7 @@ import { sourceTrimFromMarks } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
 import type {
   ActiveMonitor,
+  A1TimelineClip,
   A1TrackItem,
   DeleteMode,
   MediaAsset,
@@ -49,6 +51,7 @@ type State = {
   clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
   a1TrackExpanded: boolean;
+  a1Solo: boolean;
   selectedClipId: string | null;
   sourceAssetId: string | null;
   activeMonitor: ActiveMonitor;
@@ -100,8 +103,11 @@ type Action =
       assets: MediaAsset[];
       clips: TimelineTrackItem[];
       a1Clips?: A1TrackItem[];
+      a1Solo?: boolean;
     }
   | { type: "SET_A1_TRACK_EXPANDED"; expanded: boolean }
+  | { type: "SET_A1_SOLO"; solo: boolean }
+  | { type: "UPDATE_A1_CLIP"; id: string; patch: Partial<A1TimelineClip> }
   | { type: "SET_TIMELINE_ZOOM"; percent: number }
   | { type: "SET_SNAP_ENABLED"; enabled: boolean }
   | { type: "TOGGLE_SNAP" }
@@ -312,6 +318,17 @@ function reducer(state: State, action: Action): State {
       const detached = detachAudioForClip(state.clips, state.a1Clips, action.videoClipId);
       return { ...state, clips: detached.v1, a1Clips: detached.a1 };
     }
+    case "SET_A1_SOLO":
+      return { ...state, a1Solo: action.solo };
+    case "UPDATE_A1_CLIP": {
+      if (!canEditTimelineSelection(state.activeMonitor, state.selectedClipId)) return state;
+      const a1Clips = state.a1Clips.map((item) => {
+        if (item.id !== action.id || !isA1Clip(item)) return item;
+        if (item.linkState === "linked") return item;
+        return { ...item, ...action.patch };
+      });
+      return { ...state, a1Clips };
+    }
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
       const item = state.clips.find((c) => c.id === action.id);
@@ -432,6 +449,7 @@ function reducer(state: State, action: Action): State {
         assets: action.assets,
         clips: action.clips,
         a1Clips,
+        a1Solo: action.a1Solo ?? false,
         a1TrackExpanded: false,
         selectedClipId: null,
         sourceAssetId: null,
@@ -559,6 +577,7 @@ const INITIAL_EDITOR: State = {
   clips: [],
   a1Clips: [],
   a1TrackExpanded: false,
+  a1Solo: false,
   selectedClipId: null,
   sourceAssetId: null,
   activeMonitor: "program",
@@ -636,6 +655,27 @@ export function useEditor() {
     const item = state.clips.find((c) => c.id === state.selectedClipId);
     return item && isTimelineGap(item) ? item : null;
   }, [state.clips, state.selectedClipId]);
+  const selectedA1Clip = useMemo(() => {
+    const id = state.selectedClipId;
+    if (!id) return null;
+    const item = state.a1Clips.find((c) => c.id === id);
+    return item && isA1Clip(item) ? item : null;
+  }, [state.a1Clips, state.selectedClipId]);
+  const a1PlayheadContext = useMemo(() => {
+    let offset = 0;
+    for (const item of state.a1Clips) {
+      const len = trackItemDuration(item);
+      if (isA1Clip(item) && state.playhead >= offset && state.playhead <= offset + len + 1e-6) {
+        return {
+          clip: item,
+          timelineOffset: offset,
+          sourceTime: item.trimIn + (state.playhead - offset),
+        };
+      }
+      offset += len;
+    }
+    return null;
+  }, [state.a1Clips, state.playhead]);
   const canEditClip = computeCanEditClip(state.activeMonitor, selectedClip?.id ?? null);
   const canEditTimelineSelectionFlag = canEditTimelineSelection(
     state.activeMonitor,
@@ -877,10 +917,12 @@ export function useEditor() {
     sourceAsset,
     sourceDuration,
     selectedClip,
+    selectedA1Clip,
     selectedGap,
     canEditClip,
     canEditTimelineSelection: canEditTimelineSelectionFlag,
     playheadContext,
+    a1PlayheadContext,
     setPlaying,
     setSourcePlaying,
     shuttleProgram,

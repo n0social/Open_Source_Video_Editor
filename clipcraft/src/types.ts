@@ -1,4 +1,5 @@
 import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
+import type { ClipAudioMix } from "./lib/audioLevels";
 
 export type ActiveMonitor = "source" | "program";
 
@@ -21,7 +22,7 @@ export interface MediaAsset {
 /** How V1 clip audio relates to A1 (V1.7). */
 export type ClipAudioLink = "linked" | "detached" | "off";
 
-export interface TimelineClip {
+export interface TimelineClip extends ClipAudioMix {
   id: string;
   assetId: string;
   sourcePath: string;
@@ -38,7 +39,7 @@ export interface TimelineClip {
 }
 
 /** Clip on audio track A1 (mirrors or extends V1). */
-export interface A1TimelineClip {
+export interface A1TimelineClip extends ClipAudioMix {
   id: string;
   assetId: string;
   sourcePath: string;

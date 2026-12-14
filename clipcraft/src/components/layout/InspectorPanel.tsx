@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
 import { InspectorDeferredStackTab } from "../inspector/InspectorDeferredStackTab";
+import { InspectorAudioSection } from "../inspector/InspectorAudioSection";
 import { InspectorStubSections } from "../inspector/InspectorStubSections";
+import type { ClipAudioMix } from "../../lib/audioLevels";
 import type { MediaAsset, TimelineClip, TimelineGap } from "../../types";
 
 export type InspectorPanelProps = {
@@ -19,6 +21,9 @@ export type InspectorPanelProps = {
   canSplit: boolean;
   canDetachAudio?: boolean;
   onDetachAudio?: () => void;
+  audioMix?: ClipAudioMix | null;
+  canEditAudio?: boolean;
+  onAudioChange?: (patch: Partial<ClipAudioMix>) => void;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -38,6 +43,9 @@ export function InspectorPanel({
   canSplit,
   canDetachAudio = false,
   onDetachAudio,
+  audioMix = null,
+  canEditAudio = false,
+  onAudioChange,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
 
@@ -99,6 +107,23 @@ export function InspectorPanel({
                 )}
                 <InspectorStubSections clip={clip} onChange={onChange} />
               </div>
+            )}
+
+            {audioMix && onAudioChange && canEditAudio && !clip && (
+              <div className="inspector-chrome inspector-chrome--audio">
+                <p className="inspector-chrome__meta">
+                  <strong>A1 clip audio</strong>
+                </p>
+                <InspectorAudioSection mix={audioMix} onChange={onAudioChange} />
+              </div>
+            )}
+
+            {audioMix && onAudioChange && clip && (
+              <InspectorAudioSection
+                mix={audioMix}
+                disabled={!canEditAudio}
+                onChange={onAudioChange}
+              />
             )}
 
             {selectedGap && onCloseAllGaps && (

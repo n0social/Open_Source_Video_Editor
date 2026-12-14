@@ -40,6 +40,8 @@ export type OseprojTimelineClip = {
   trimOut?: number;
   duration?: number;
   audioLink?: ClipAudioLink;
+  audioGainDb?: number;
+  audioMuted?: boolean;
   transform?: Partial<ClipTransform>;
   color?: Partial<ClipColor>;
   effects?: ClipEffectStub[];
@@ -54,6 +56,8 @@ export type OseprojA1Clip = {
   duration?: number;
   linkedVideoClipId?: string;
   linkState?: A1TimelineClip["linkState"];
+  audioGainDb?: number;
+  audioMuted?: boolean;
 };
 
 export type OseprojDocument = {
@@ -62,7 +66,7 @@ export type OseprojDocument = {
   meta: OseprojMeta;
   sequence: OseprojSequence;
   bin: { assets: OseprojBinAsset[] };
-  timeline: { clips: OseprojTimelineClip[]; a1Clips?: OseprojA1Clip[] };
+  timeline: { clips: OseprojTimelineClip[]; a1Clips?: OseprojA1Clip[]; a1Solo?: boolean };
 };
 export type EditorProjectSnapshot = {
   title: string;
@@ -70,6 +74,7 @@ export type EditorProjectSnapshot = {
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
+  a1Solo?: boolean;
 };
 
 const DEFAULT_SEQUENCE: OseprojSequence = {
@@ -156,6 +161,8 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
             c.audioLink === undefined
               ? undefined
               : (asString(c.audioLink, "audioLink") as ClipAudioLink),
+          audioGainDb: c.audioGainDb === undefined ? undefined : asNumber(c.audioGainDb, "audioGainDb"),
+          audioMuted: c.audioMuted === undefined ? undefined : asBool(c.audioMuted, "audioMuted"),
           transform: c.transform as Partial<ClipTransform> | undefined,
           color: c.color as Partial<ClipColor> | undefined,
           effects: c.effects as ClipEffectStub[] | undefined,
@@ -184,9 +191,14 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
               linkState: c.linkState === undefined
                 ? undefined
                 : asString(c.linkState, "linkState") as A1TimelineClip["linkState"],
+              audioGainDb:
+                c.audioGainDb === undefined ? undefined : asNumber(c.audioGainDb, "audioGainDb"),
+              audioMuted: c.audioMuted === undefined ? undefined : asBool(c.audioMuted, "audioMuted"),
             };
           })
         : undefined,
+      a1Solo:
+        raw.timeline.a1Solo === undefined ? undefined : asBool(raw.timeline.a1Solo, "a1Solo"),
     },
   };
   const ids = new Set(doc.bin.assets.map((a) => a.id));
@@ -216,6 +228,8 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
       trimIn: c.trimIn ?? 0,
       trimOut: c.trimOut ?? 0,
       audioLink: c.audioLink,
+      audioGainDb: c.audioGainDb,
+      audioMuted: c.audioMuted,
       transform: c.transform,
       color: c.color,
       effects: c.effects,
@@ -235,10 +249,19 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
           trimOut: c.trimOut ?? 0,
           linkedVideoClipId: c.linkedVideoClipId,
           linkState: c.linkState,
+          audioGainDb: c.audioGainDb,
+          audioMuted: c.audioMuted,
         };
       })
     : [];
-  return { title: doc.meta.title, sequence: doc.sequence, assets, clips, a1Clips };
+  return {
+    title: doc.meta.title,
+    sequence: doc.sequence,
+    assets,
+    clips,
+    a1Clips,
+    a1Solo: doc.timeline.a1Solo,
+  };
 }
 
 export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): OseprojDocument {
@@ -253,7 +276,8 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
         if (isTimelineGap(c)) {
           return { id: c.id, kind: "gap" as const, duration: c.duration };
         }
-        const { transform, color, effects, audioLink } = withClipVideoDefaults(c);
+        const { transform, color, effects, audioLink, audioGainDb, audioMuted } =
+          withClipVideoDefaults(c);
         return {
           id: c.id,
           assetId: c.assetId,
@@ -263,6 +287,8 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
           transform,
           color,
           ...(audioLink ? { audioLink } : {}),
+          ...(audioGainDb !== undefined ? { audioGainDb } : {}),
+          ...(audioMuted !== undefined ? { audioMuted } : {}),
           ...(effects?.length ? { effects } : {}),
         };
       }),
@@ -278,8 +304,11 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
           trimOut: c.trimOut,
           linkedVideoClipId: c.linkedVideoClipId,
           linkState: c.linkState,
+          ...(c.audioGainDb !== undefined ? { audioGainDb: c.audioGainDb } : {}),
+          ...(c.audioMuted !== undefined ? { audioMuted: c.audioMuted } : {}),
         };
       }),
+      ...(snapshot.a1Solo ? { a1Solo: snapshot.a1Solo } : {}),
     },
   };
 }

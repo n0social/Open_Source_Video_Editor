@@ -97,6 +97,7 @@ mod tests {
         kind: "blur".into(),
         enabled: false,
       }],
+      ..Default::default()
     };
     let json = serde_json::to_string(&clip).expect("serialize");
     let again: ExportClip = serde_json::from_str(&json).expect("deserialize");

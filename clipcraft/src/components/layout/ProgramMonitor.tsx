@@ -1,7 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { effectiveClipVolume } from "../../lib/audioLevels";
 import { clipColorCssFilter } from "../../lib/clipColorPreview";
+import { useStereoPeakMeter } from "../../hooks/useStereoPeakMeter";
 import { mediaSrc } from "../../lib/tauri";
-import type { TimelineClip } from "../../types";
+import type { A1TimelineClip, TimelineClip } from "../../types";
+import { PeakMeter } from "./PeakMeter";
 import { TransportBar, type TransportBarProps } from "./TransportBar";
 
 export type ProgramMonitorProps = {
@@ -24,6 +27,11 @@ export type ProgramMonitorProps = {
   onClipTrimEnd?: () => void;
   onDecodeError?: (message: string) => void;
   transport?: Partial<Omit<TransportBarProps, "onScrub">>;
+  a1Solo?: boolean;
+  a1Context?: {
+    clip: A1TimelineClip;
+    sourceTime: number;
+  } | null;
 };
 
 export function ProgramMonitor({
@@ -40,8 +48,11 @@ export function ProgramMonitor({
   onClipTrimEnd,
   onDecodeError,
   transport,
+  a1Solo = false,
+  a1Context = null,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const a1AudioRef = useRef<HTMLAudioElement>(null);
   const lastClipId = useRef<string | null>(null);
   const trimEndFiredForClip = useRef<string | null>(null);
   const playheadRef = useRef(playhead);
@@ -97,12 +108,56 @@ export function ProgramMonitor({
 
     video.playbackRate = Math.max(0.1, Math.abs(playbackRate));
 
+    video.volume = a1Solo ? 0 : effectiveClipVolume(context.clip);
+    video.muted = a1Solo || (context.clip.audioMuted ?? false);
+
     if (isPlaying && playbackRate > 0) {
       void video.play().catch(() => undefined);
     } else {
       video.pause();
     }
-  }, [context, isPlaying, playbackRate]);
+  }, [context, isPlaying, playbackRate, a1Solo]);
+
+  useEffect(() => {
+    const audio = a1AudioRef.current;
+    if (!audio) return;
+    if (!a1Solo || !a1Context) {
+      audio.pause();
+      audio.removeAttribute("src");
+      return;
+    }
+    const src = mediaSrc(a1Context.clip.sourcePath);
+    if (!src) return;
+    if (audio.getAttribute("data-src") !== src) {
+      audio.setAttribute("data-src", src);
+      audio.src = src;
+    }
+    const target = a1Context.sourceTime;
+    if (Math.abs(audio.currentTime - target) > 0.12) {
+      audio.currentTime = target;
+    }
+    audio.volume = effectiveClipVolume(a1Context.clip);
+    audio.muted = a1Context.clip.audioMuted ?? false;
+    audio.playbackRate = Math.max(0.1, Math.abs(playbackRate));
+    if (isPlaying && playbackRate > 0) {
+      void audio.play().catch(() => undefined);
+    } else {
+      audio.pause();
+    }
+  }, [a1Solo, a1Context, isPlaying, playbackRate]);
+
+  const meterKey = a1Solo
+    ? a1Context?.clip.id ?? "a1"
+    : context?.clip.id ?? "program";
+  const [meterMedia, setMeterMedia] = useState<HTMLMediaElement | null>(null);
+  useEffect(() => {
+    if (!isPlaying || !context) {
+      setMeterMedia(null);
+      return;
+    }
+    setMeterMedia(a1Solo && a1Context ? a1AudioRef.current : videoRef.current);
+  }, [isPlaying, a1Solo, a1Context, context, meterKey]);
+  const peakLevels = useStereoPeakMeter(meterMedia, !!(context && isPlaying), meterKey);
 
   useEffect(() => {
     if (!isPlaying || !context || playbackRate <= 0) return;
@@ -149,7 +204,9 @@ export function ProgramMonitor({
     >
       <header className="monitor-panel__header">
         <span className="monitor-panel__title">Program</span>
+        {context ? <PeakMeter levels={peakLevels} className="program-monitor__meter" /> : null}
       </header>
+      <audio ref={a1AudioRef} className="program-monitor__a1-audio" aria-hidden />
       <div className="program-monitor__stage monitor-panel__stage">
         {context ? (
           <video

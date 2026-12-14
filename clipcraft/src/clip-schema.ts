@@ -71,6 +71,8 @@ export interface ExportClipWire {
   source_path: string;
   trim_in_secs: number;
   trim_out_secs: number;
+  audio_gain_db: number;
+  audio_muted: boolean;
   transform: {
     scale_percent: number;
     position_x: number;
@@ -96,6 +98,8 @@ export function timelineClipToExportWire(clip: {
   sourcePath: string;
   trimIn: number;
   trimOut: number;
+  audioGainDb?: number;
+  audioMuted?: boolean;
   transform?: Partial<ClipTransform>;
   color?: Partial<ClipColor>;
   effects?: ClipEffectStub[];
@@ -105,6 +109,8 @@ export function timelineClipToExportWire(clip: {
     source_path: clip.sourcePath,
     trim_in_secs: clip.trimIn,
     trim_out_secs: clip.trimOut,
+    audio_gain_db: clip.audioGainDb ?? 0,
+    audio_muted: clip.audioMuted ?? false,
     transform: {
       scale_percent: transform.scalePercent,
       position_x: transform.positionX,
