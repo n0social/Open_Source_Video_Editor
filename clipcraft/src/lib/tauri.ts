@@ -86,6 +86,45 @@ export async function pickExportPath(): Promise<string | null> {
   return path;
 }
 
+const OSEPROJ_FILTER = {
+  name: "ClipCraft project",
+  extensions: ["oseproj"],
+} as const;
+
+export async function pickOpenOseprojPath(): Promise<string | null> {
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [OSEPROJ_FILTER],
+  });
+  if (selected === null) return null;
+  if (Array.isArray(selected)) {
+    const first = selected[0];
+    return typeof first === "string" ? first : null;
+  }
+  return selected;
+}
+
+export async function pickSaveOseprojPath(
+  defaultPath?: string,
+): Promise<string | null> {
+  const path = await save({
+    filters: [OSEPROJ_FILTER],
+    defaultPath: defaultPath ?? "untitled.oseproj",
+  });
+  if (path === null) return null;
+  return path.endsWith(".oseproj") ? path : `${path}.oseproj`;
+}
+
+export async function readTextFile(path: string): Promise<string> {
+  return invoke<string>("read_text_file", { path });
+}
+
+export async function writeTextFile(path: string, contents: string): Promise<void> {
+  await invoke("write_text_file", { path, contents });
+}
+
+
 export async function exportTimeline(
   clips: TimelineClip[],
   outputPath: string,

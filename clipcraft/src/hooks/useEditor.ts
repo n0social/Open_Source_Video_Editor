@@ -43,7 +43,8 @@ type Action =
   | { type: "SET_SOURCE_MARK_OUT" }
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
   | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
-  | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" };
+  | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
+  | { type: "REPLACE_PROJECT"; assets: MediaAsset[]; clips: TimelineClip[] };
 
 function newId(): string {
   return crypto.randomUUID();
@@ -205,6 +206,20 @@ function reducer(state: State, action: Action): State {
       return splitAtTimelineTime(state, state.playhead);
     case "SPLIT_AT_TIME":
       return splitAtTimelineTime(state, action.time);
+        case "REPLACE_PROJECT":
+      return {
+        ...state,
+        assets: action.assets,
+        clips: action.clips,
+        selectedClipId: null,
+        sourceAssetId: null,
+        activeMonitor: "program",
+        playhead: 0,
+        sourcePlayhead: 0,
+        isPlaying: false,
+        sourceIsPlaying: false,
+        sourceMarks: { markIn: null, markOut: null },
+      };
     default:
       return state;
   }

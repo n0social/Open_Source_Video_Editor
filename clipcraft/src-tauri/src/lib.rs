@@ -2,7 +2,7 @@ mod clip_schema;
 mod commands;
 mod ffmpeg;
 
-use commands::{export_project, ffmpeg_probe, ffmpeg_version_info, ExportGuard};
+use commands::{export_project, ffmpeg_probe, ffmpeg_version_info, read_text_file, write_text_file, ExportGuard};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

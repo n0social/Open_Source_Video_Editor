@@ -1,0 +1,195 @@
+/** ClipCraft `.oseproj` v1 — see `docs/OSEPROJ.md`. */
+import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
+import { withClipVideoDefaults } from "./clip-schema";
+import type { MediaAsset, TimelineClip } from "./types";
+
+export const OSEPROJ_SCHEMA_ID = "clipcraft.oseproj" as const;
+export const OSEPROJ_VERSION = 1 as const;
+
+export type OseprojMeta = { title: string; savedAt?: string };
+export type OseprojSequence = {
+  id: string;
+  name: string;
+  fps: number;
+  width: number;
+  height: number;
+};
+export type OseprojBinAsset = {
+  id: string;
+  path: string;
+  name: string;
+  duration: number;
+  width?: number;
+  height?: number;
+  hasAudio: boolean;
+  hasVideo: boolean;
+};
+export type OseprojTimelineClip = {
+  id: string;
+  assetId: string;
+  label: string;
+  trimIn: number;
+  trimOut: number;
+  transform?: Partial<ClipTransform>;
+  color?: Partial<ClipColor>;
+  effects?: ClipEffectStub[];
+};
+export type OseprojDocument = {
+  schema: typeof OSEPROJ_SCHEMA_ID;
+  version: typeof OSEPROJ_VERSION;
+  meta: OseprojMeta;
+  sequence: OseprojSequence;
+  bin: { assets: OseprojBinAsset[] };
+  timeline: { clips: OseprojTimelineClip[] };
+};
+export type EditorProjectSnapshot = {
+  title: string;
+  sequence: OseprojSequence;
+  assets: MediaAsset[];
+  clips: TimelineClip[];
+};
+
+const DEFAULT_SEQUENCE: OseprojSequence = {
+  id: "sequence-1",
+  name: "Sequence 1",
+  fps: 30,
+  width: 1920,
+  height: 1080,
+};
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+function asString(v: unknown, field: string): string {
+  if (typeof v !== "string" || !v.length) throw new Error(`Invalid .oseproj: ${field}`);
+  return v;
+}
+function asNumber(v: unknown, field: string): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid .oseproj: ${field}`);
+  return v;
+}
+function asBool(v: unknown, field: string): boolean {
+  if (typeof v !== "boolean") throw new Error(`Invalid .oseproj: ${field}`);
+  return v;
+}
+
+export function parseOseprojDocument(raw: unknown): OseprojDocument {
+  if (!isRecord(raw) || raw.schema !== OSEPROJ_SCHEMA_ID || raw.version !== OSEPROJ_VERSION) {
+    throw new Error("Unsupported or invalid .oseproj file");
+  }
+  if (!isRecord(raw.meta) || !isRecord(raw.sequence) || !isRecord(raw.bin) || !isRecord(raw.timeline)) {
+    throw new Error("Invalid .oseproj: missing sections");
+  }
+  if (!Array.isArray(raw.bin.assets) || !Array.isArray(raw.timeline.clips)) {
+    throw new Error("Invalid .oseproj: assets/clips must be arrays");
+  }
+  const sequence = raw.sequence;
+  const doc: OseprojDocument = {
+    schema: OSEPROJ_SCHEMA_ID,
+    version: OSEPROJ_VERSION,
+    meta: {
+      title: asString(raw.meta.title, "meta.title"),
+      savedAt: raw.meta.savedAt === undefined ? undefined : asString(raw.meta.savedAt, "meta.savedAt"),
+    },
+    sequence: {
+      id: asString(sequence.id, "sequence.id"),
+      name: asString(sequence.name, "sequence.name"),
+      fps: asNumber(sequence.fps, "sequence.fps"),
+      width: asNumber(sequence.width, "sequence.width"),
+      height: asNumber(sequence.height, "sequence.height"),
+    },
+    bin: {
+      assets: raw.bin.assets.map((a, i) => {
+        if (!isRecord(a)) throw new Error(`bin.assets[${i}]`);
+        return {
+          id: asString(a.id, "id"),
+          path: asString(a.path, "path"),
+          name: asString(a.name, "name"),
+          duration: asNumber(a.duration, "duration"),
+          width: a.width === undefined ? undefined : asNumber(a.width, "width"),
+          height: a.height === undefined ? undefined : asNumber(a.height, "height"),
+          hasAudio: asBool(a.hasAudio, "hasAudio"),
+          hasVideo: asBool(a.hasVideo, "hasVideo"),
+        };
+      }),
+    },
+    timeline: {
+      clips: raw.timeline.clips.map((c, i) => {
+        if (!isRecord(c)) throw new Error(`timeline.clips[${i}]`);
+        return {
+          id: asString(c.id, "id"),
+          assetId: asString(c.assetId, "assetId"),
+          label: asString(c.label, "label"),
+          trimIn: asNumber(c.trimIn, "trimIn"),
+          trimOut: asNumber(c.trimOut, "trimOut"),
+          transform: c.transform as Partial<ClipTransform> | undefined,
+          color: c.color as Partial<ClipColor> | undefined,
+          effects: c.effects as ClipEffectStub[] | undefined,
+        };
+      }),
+    },
+  };
+  const ids = new Set(doc.bin.assets.map((a) => a.id));
+  for (const c of doc.timeline.clips) {
+    if (!ids.has(c.assetId)) throw new Error(`Unknown assetId ${c.assetId}`);
+    if (c.trimOut <= c.trimIn) throw new Error(`Invalid trim on ${c.id}`);
+  }
+  return doc;
+}
+
+export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnapshot {
+  const assets = doc.bin.assets.map((a) => ({ ...a }));
+  const byId = new Map(assets.map((a) => [a.id, a]));
+  const clips = doc.timeline.clips.map((c) =>
+    withClipVideoDefaults({
+      id: c.id,
+      assetId: c.assetId,
+      sourcePath: byId.get(c.assetId)?.path ?? "",
+      label: c.label,
+      trimIn: c.trimIn,
+      trimOut: c.trimOut,
+      transform: c.transform,
+      color: c.color,
+      effects: c.effects,
+    }),
+  );
+  return { title: doc.meta.title, sequence: doc.sequence, assets, clips };
+}
+
+export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): OseprojDocument {
+  return {
+    schema: OSEPROJ_SCHEMA_ID,
+    version: OSEPROJ_VERSION,
+    meta: { title: snapshot.title, savedAt: new Date().toISOString() },
+    sequence: snapshot.sequence,
+    bin: { assets: snapshot.assets.map((a) => ({ ...a })) },
+    timeline: {
+      clips: snapshot.clips.map((c) => {
+        const { transform, color, effects } = withClipVideoDefaults(c);
+        return {
+          id: c.id,
+          assetId: c.assetId,
+          label: c.label,
+          trimIn: c.trimIn,
+          trimOut: c.trimOut,
+          transform,
+          color,
+          ...(effects?.length ? { effects } : {}),
+        };
+      }),
+    },
+  };
+}
+
+export function defaultProjectSnapshot(title = "Untitled Project"): EditorProjectSnapshot {
+  return {
+    title,
+    sequence: { ...DEFAULT_SEQUENCE, id: crypto.randomUUID() },
+    assets: [],
+    clips: [],
+  };
+}
+
+export function serializeOseproj(doc: OseprojDocument): string {
+  return `${JSON.stringify(doc, null, 2)}\n`;
+}

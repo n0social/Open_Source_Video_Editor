@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import { EditorLayout } from "./components/layout/EditorLayout";
 import { InspectorPanel } from "./components/layout/InspectorPanel";
@@ -11,6 +11,13 @@ import { SourceMonitor } from "./components/layout/SourceMonitor";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { shouldBlockGlobalShortcuts } from "./lib/keyboard";
+import {
+  openProjectFromDialog,
+  saveProject,
+  saveProjectAs,
+  type ProjectIoContext,
+} from "./lib/project-io";
+import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
 import { canSplitAtTime, clipDuration } from "./lib/time";
 import {
   exportTimeline,
@@ -69,6 +76,32 @@ export default function App() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
   const [banner, setBanner] = useState<BannerState | null>(null);
+  const [projectPath, setProjectPath] = useState<string | null>(null);
+  const [projectTitle, setProjectTitle] = useState(() => defaultProjectSnapshot().title);
+  const [projectSequence, setProjectSequence] = useState<OseprojSequence>(
+    () => defaultProjectSnapshot().sequence,
+  );
+  const [projectDirty, setProjectDirty] = useState(false);
+  const projectHydratingRef = useRef(false);
+
+  const projectIoContext: ProjectIoContext = useMemo(
+    () => ({
+      title: projectTitle,
+      sequence: projectSequence,
+      assets: state.assets,
+      clips: state.clips,
+      projectPath,
+    }),
+    [projectTitle, projectSequence, state.assets, state.clips, projectPath],
+  );
+
+  useEffect(() => {
+    if (projectHydratingRef.current) {
+      projectHydratingRef.current = false;
+      return;
+    }
+    setProjectDirty(true);
+  }, [state.assets, state.clips]);
 
   const showBanner = useCallback((message: string, kind: BannerKind = "info") => {
     setBanner({ message, kind });
@@ -199,6 +232,63 @@ export default function App() {
     }
   }, [quality, showBanner, state.clips]);
 
+  const applyLoadedProject = useCallback(
+    (loaded: {
+      title: string;
+      sequence: OseprojSequence;
+      assets: MediaAsset[];
+      clips: TimelineClip[];
+      projectPath: string;
+    }) => {
+      projectHydratingRef.current = true;
+      dispatch({ type: "REPLACE_PROJECT", assets: loaded.assets, clips: loaded.clips });
+      setProjectTitle(loaded.title);
+      setProjectSequence(loaded.sequence);
+      setProjectPath(loaded.projectPath);
+      setProjectDirty(false);
+    },
+    [dispatch],
+  );
+
+  const runOpenProject = useCallback(async () => {
+    if (!isTauri()) {
+      showBanner("Open project requires the ClipCraft desktop app.", "error");
+      return;
+    }
+    try {
+      const loaded = await openProjectFromDialog();
+      if (!loaded) return;
+      applyLoadedProject(loaded);
+      showBanner(`Opened ${loaded.projectPath}`, "success");
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    }
+  }, [applyLoadedProject, showBanner]);
+
+  const runSaveProject = useCallback(async () => {
+    try {
+      const result = await saveProject(projectIoContext);
+      if (!result) return;
+      setProjectPath(result.path);
+      setProjectDirty(false);
+      showBanner(`Saved to ${result.path}`, "success");
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    }
+  }, [projectIoContext, showBanner]);
+
+  const runSaveProjectAs = useCallback(async () => {
+    try {
+      const result = await saveProjectAs(projectIoContext);
+      if (!result) return;
+      setProjectPath(result.path);
+      setProjectDirty(false);
+      showBanner(`Saved to ${result.path}`, "success");
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    }
+  }, [projectIoContext, showBanner]);
+
   const openExportDialog = useCallback(() => {
     if (!isTauri()) {
       showBanner("Export requires the ClipCraft desktop app.", "error");
@@ -292,7 +382,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (exportDialogOpen || importDialogOpen) return;
       if (shouldBlockGlobalShortcuts(e.target)) return;
-      if (e.key === "s" || e.key === "S") {
+      if (!e.metaKey && !e.ctrlKey && (e.key === "s" || e.key === "S")) {
         if (canSplit) {
           e.preventDefault();
           splitAtPlayhead();
@@ -336,6 +426,15 @@ export default function App() {
         e.preventDefault();
         openImportDialog("timeline");
       }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "o" || e.key === "O")) {
+        e.preventDefault();
+        void runOpenProject();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+        e.preventDefault();
+        if (e.shiftKey) void runSaveProjectAs();
+        else void runSaveProject();
+      }
       if ((e.metaKey || e.ctrlKey) && (e.key === "m" || e.key === "M")) {
         e.preventDefault();
         openImportDialog("bin");
@@ -349,6 +448,9 @@ export default function App() {
     exportDialogOpen,
     importDialogOpen,
     openImportDialog,
+    runOpenProject,
+    runSaveProject,
+    runSaveProjectAs,
     setPlaying,
     setSourcePlaying,
     sourceAsset,
@@ -385,8 +487,12 @@ export default function App() {
       topBar={
         <TopBar
           ref={exportButtonRef}
-          projectTitle="Summer Promo"
-          projectVersion="v2"
+          projectTitle={projectTitle}
+          projectVersion="oseproj v1"
+          projectDirty={projectDirty}
+          onOpenProject={() => void runOpenProject()}
+          onSaveProject={() => void runSaveProject()}
+          onSaveProjectAs={() => void runSaveProjectAs()}
           onExport={openExportDialog}
           exporting={exporting}
           onSettings={() =>

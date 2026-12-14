@@ -89,3 +89,18 @@ pub fn export_project(
 
   result
 }
+
+#[tauri::command]
+pub fn read_text_file(path: String) -> Result<String, String> {
+  std::fs::read_to_string(&path).map_err(|e| format!("Read {}: {e}", path))
+}
+
+#[tauri::command]
+pub fn write_text_file(path: String, contents: String) -> Result<(), String> {
+  if let Some(parent) = std::path::Path::new(&path).parent() {
+    if !parent.as_os_str().is_empty() {
+      std::fs::create_dir_all(parent).map_err(|e| format!("Create parent dir: {e}"))?;
+    }
+  }
+  std::fs::write(&path, contents).map_err(|e| format!("Write {}: {e}", path))
+}

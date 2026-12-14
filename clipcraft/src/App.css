@@ -156,13 +156,56 @@ body {
   font-size: 0.95rem;
 }
 
-.top-bar__project {
+.top-bar__project-wrap {
   justify-self: center;
+  position: relative;
+}
+
+.top-bar__project {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   font-size: 0.9rem;
 }
+
+.top-bar__project--menu {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+.top-bar__project--menu:hover { background: var(--cc-bg-elevated, rgba(255,255,255,0.06)); }
+.top-bar__dirty { color: var(--cc-accent, #6cb6ff); }
+.top-bar__menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 11rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  list-style: none;
+  background: var(--cc-bg-panel);
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  z-index: 50;
+}
+.top-bar__menu-item {
+  display: block;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--cc-text-primary);
+  text-align: left;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.top-bar__menu-item:hover { background: var(--cc-bg-elevated, rgba(255,255,255,0.06)); }
 
 .top-bar__project-version {
   color: var(--cc-text-disabled);
