@@ -22,7 +22,8 @@ import {
   stripTransitionsForClip,
 } from "../lib/transitions";
 import { liftDeleteAt, rippleCloseAllGaps, rippleDeleteAt } from "../lib/timelineDelete";
-import { isTimelineClip, isTimelineGap, trackItemDuration } from "../lib/timelineTrack";
+import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../lib/timelineTrack";
+import { newTextClip } from "../lib/titleClip";
 import {
   insertClipAtPlayhead,
   overwriteClipAtPlayhead,
@@ -68,7 +69,15 @@ import {
   type VideoTrackId,
 } from "../types";
 
-export type TimelineTool = "select" | "razor" | "hand" | "ripple" | "rolling" | "slip" | "slide";
+export type TimelineTool =
+  | "select"
+  | "razor"
+  | "hand"
+  | "ripple"
+  | "rolling"
+  | "slip"
+  | "slide"
+  | "text";
 
 type ShuttleTap = { direction: -1 | 1; stepIndex: number };
 
@@ -150,6 +159,9 @@ type Action =
   | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
   | { type: "PLACE_ASSET_ON_A1"; assetId: string; mode: "append" | "at_playhead" }
   | { type: "PLACE_ASSET_ON_V2"; assetId: string; mode: "at_playhead" }
+  | { type: "ADD_TEXT_ON_V2_AT_PLAYHEAD"; durationSecs?: number }
+  | { type: "ADD_TEXT_ON_V2_AT_TIME"; time: number; durationSecs?: number }
+  | { type: "UPDATE_TEXT_CLIP"; id: string; patch: Partial<import("../types").TitleClipStyle> & { trimOut?: number } }
   | { type: "SET_VIDEO_TRACK_FLAG"; track: VideoTrackId; flag: "hidden" | "locked"; value: boolean }
   | { type: "DETACH_AUDIO"; videoClipId: string }
   | {
@@ -305,7 +317,7 @@ function placeAudioOnA1(
   const nextA1 =
     mode === "append"
       ? [...state.a1Clips, clip]
-      : insertClipAtPlayhead(state.a1Clips, state.playhead, clip, newId);
+      : (insertClipAtPlayhead(state.a1Clips, state.playhead, clip, newId) as A1TrackItem[]);
   return focusProgram({
     ...state,
     a1Clips: nextA1,
@@ -316,6 +328,14 @@ function placeAudioOnA1(
 
 function syncA1(state: State, nextClips: TimelineTrackItem[]): A1TrackItem[] {
   return mirrorA1ToV1(nextClips, state.a1Clips, state.assets, newId);
+}
+
+function addTextOnV2AtTime(state: State, time: number, durationSecs: number): State {
+  if (state.videoTrackFlags.v2Locked) return state;
+  const clip = newTextClip(durationSecs, newId());
+  const at = Math.max(0, time);
+  const v2Clips = insertClipAtPlayhead(state.v2Clips, at, clip, newId);
+  return focusProgram({ ...state, v2Clips, selectedClipId: clip.id, playhead: at });
 }
 
 function placeClipOnV2(
@@ -341,8 +361,15 @@ function splitAtTimelineTime(state: State, time: number): State {
     const hit = clipAtV2TimelineTime(state.v2Clips, time);
     if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
     const splitPoint = hit.clip.trimIn + hit.localTime;
-    const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
-    const second: TimelineClip = { ...hit.clip, id: newId(), trimIn: splitPoint };
+    let first: TimelineTrackItem;
+    let second: TimelineTrackItem;
+    if (isTextClip(hit.clip)) {
+      first = { ...hit.clip, id: newId(), trimOut: splitPoint };
+      second = { ...hit.clip, id: newId(), trimIn: splitPoint };
+    } else {
+      first = { ...hit.clip, id: newId(), trimOut: splitPoint };
+      second = { ...hit.clip, id: newId(), trimIn: splitPoint };
+    }
     const v2Clips = state.v2Clips.flatMap((c) =>
       c.id === hit.clip.id ? [first, second] : [c],
     );
@@ -578,6 +605,23 @@ function reducer(state: State, action: Action): State {
       if (!asset?.hasVideo) return state;
       return placeClipOnV2(state, asset, marksForAssetPlacement(state, action.assetId));
     }
+    case "ADD_TEXT_ON_V2_AT_PLAYHEAD":
+      return addTextOnV2AtTime(state, state.playhead, action.durationSecs ?? 3);
+    case "ADD_TEXT_ON_V2_AT_TIME":
+      return addTextOnV2AtTime(state, action.time, action.durationSecs ?? 3);
+    case "UPDATE_TEXT_CLIP": {
+      if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      if (state.videoTrackFlags.v2Locked) return state;
+      const v2Clips = state.v2Clips.map((item) => {
+        if (!isTextClip(item) || item.id !== action.id) return item;
+        const next = { ...item, style: { ...item.style, ...action.patch } };
+        if (action.patch.trimOut !== undefined) {
+          next.trimOut = Math.max(item.trimIn + 0.5, action.patch.trimOut);
+        }
+        return next;
+      });
+      return { ...state, v2Clips };
+    }
     case "SET_VIDEO_TRACK_FLAG": {
       const key =
         action.track === "v1"
@@ -610,6 +654,8 @@ function reducer(state: State, action: Action): State {
     }
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      const textOnV2 = state.v2Clips.find((c) => c.id === action.id);
+      if (textOnV2 && isTextClip(textOnV2)) return state;
       const track = findClipTrack(action.id, state.clips, state.v2Clips);
       if (track === "v2" && state.videoTrackFlags.v2Locked) return state;
       if (track === "v1" && state.videoTrackFlags.v1Locked) return state;
@@ -1096,15 +1142,21 @@ export function useEditor() {
     durationRef.current = duration;
   }, [state.clips, duration]);
 
-  const selectedClip = useMemo(() => {
+  const selectedTextClip = useMemo(() => {
     const id = state.selectedClipId;
     if (!id) return null;
+    const item = state.v2Clips.find((c) => c.id === id);
+    return item && isTextClip(item) ? item : null;
+  }, [state.v2Clips, state.selectedClipId]);
+  const selectedClip = useMemo(() => {
+    const id = state.selectedClipId;
+    if (!id || selectedTextClip) return null;
     for (const track of [state.v2Clips, state.clips]) {
       const item = track.find((c) => c.id === id);
       if (item && isTimelineClip(item)) return item;
     }
     return null;
-  }, [state.clips, state.v2Clips, state.selectedClipId]);
+  }, [state.clips, state.v2Clips, state.selectedClipId, selectedTextClip]);
   const selectedGap = useMemo(() => {
     const id = state.selectedClipId;
     if (!id) return null;
@@ -1175,7 +1227,9 @@ export function useEditor() {
   const playheadContext = useMemo(() => {
     const base = programStack.v1 ?? programStack.v2;
     if (!base) return null;
-    const localTime = base.sourceTime - base.clip.trimIn;
+    const localTime = isTextClip(base.clip)
+      ? base.sourceTime
+      : base.sourceTime - base.clip.trimIn;
     return {
       clip: base.clip,
       timelineOffset: base.timelineOffset,
@@ -1404,6 +1458,7 @@ export function useEditor() {
     sourceAsset,
     sourceDuration,
     selectedClip,
+    selectedTextClip,
     selectedA1Clip,
     selectedGap,
     canEditClip,

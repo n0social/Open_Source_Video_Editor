@@ -26,6 +26,36 @@ export interface MediaAsset {
 /** How V1 clip audio relates to A1 (V1.7). */
 export type ClipAudioLink = "linked" | "detached" | "off";
 
+export type TextClipAlignment = "left" | "center" | "right";
+
+export interface TitleClipStyle {
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  /** CSS-style hex, e.g. #ffffff */
+  color: string;
+  alignment: TextClipAlignment;
+}
+
+export const DEFAULT_TITLE_STYLE: TitleClipStyle = {
+  text: "Title",
+  fontFamily: "sans-serif",
+  fontSize: 72,
+  color: "#ffffff",
+  alignment: "center",
+};
+
+/** B-1.15-01: text title on V2 (no media asset). */
+export interface TextTimelineClip {
+  id: string;
+  kind: "text";
+  label: string;
+  /** Timeline duration uses trim span; trimIn is always 0. */
+  trimIn: number;
+  trimOut: number;
+  style: TitleClipStyle;
+}
+
 export interface TimelineClip extends ClipAudioMix {
   id: string;
   assetId: string;
@@ -68,7 +98,7 @@ export type TimelineGap = {
   duration: number;
 };
 
-export type TimelineTrackItem = TimelineClip | TimelineGap;
+export type TimelineTrackItem = TimelineClip | TextTimelineClip | TimelineGap;
 
 export type CrossDissolveTransition = {
   id: string;

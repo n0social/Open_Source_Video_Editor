@@ -205,6 +205,7 @@ export type EditorShortcutActions = {
   rippleOverwriteSource: () => void;
   placeSourceOnV2: () => void;
   canPlaceSourceOnV2: boolean;
+  addTextOnV2: () => void;
   replaceSourceInSelection: () => void;
   canReplaceSource: boolean;
   openImportTimeline: () => void;
@@ -393,6 +394,12 @@ export function handleEditorShortcutKey(
         return true;
       }
     }
+  }
+
+  if (isMod(e) && lower === "t" && !e.shiftKey) {
+    e.preventDefault();
+    actions.addTextOnV2();
+    return true;
   }
 
   if (

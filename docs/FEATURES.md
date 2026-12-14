@@ -282,10 +282,10 @@ _Premiere: dissolve in Effects; Resolve: transition library._
 
 _Premiere: Type tool; Resolve: Text+ title._
 
-- [ ] Built-in **text clip** on V2 (or dedicated title track)
-- [ ] Font, size, color, alignment (small set)
-- [ ] Duration by trimming title clip
-- [ ] Burn titles into export (no separate alpha export required in V1.15)
+- [x] Built-in **text clip** on V2 (or dedicated title track)
+- [x] Font, size, color, alignment (small set)
+- [x] Duration by trimming title clip
+- [x] Burn titles into export (no separate alpha export required in V1.15)
 
 ---
 

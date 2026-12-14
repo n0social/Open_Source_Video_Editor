@@ -58,7 +58,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 - [x] **V1.14** Transitions (crossfade) — **Group-Transitions-F**
 - [x] **V1.16** V2 track — **Group-Compositing-F** (`cursor/v116-v2-track-8a33`)
-- [ ] **V1.15** titles — **Group-Compositing-F**
+- [x] **V1.15** titles — **Group-Compositing-F** (`cursor/v115-titles-8a33`, stacks on V1.16)
 - [ ] **V1.17** PiP · **V1.18** speed — **Agent-Effects** + Rust
 - [ ] Effects tab / fx badges (post–V1.14)
 
@@ -165,6 +165,12 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
 | V1.16 | B-1.16-01…04 | `cursor/v116-v2-track-8a33` | done (PR pending) |
+
+## V1.15 titles (Train F / Group-Compositing-F)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.15 | B-1.15-01…04 | `cursor/v115-titles-8a33` | done (PR pending; base `cursor/v116-v2-track-8a33`) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 

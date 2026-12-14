@@ -3,6 +3,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
+  textClipToExportOverlayWire,
   timelineClipToExportOverlayWire,
   timelineClipToExportWire,
   type ExportTransitionWire,
@@ -166,9 +167,11 @@ export async function exportTimeline(
 ): Promise<void> {
   const clips = timelineClipsOnly(track);
   const v2Overlays = v2Visible
-    ? exportOverlaySegments(v2Track).map(({ clip, timelineStart }) =>
-        timelineClipToExportOverlayWire(clip, timelineStart),
-      )
+  ? exportOverlaySegments(v2Track).map((seg) =>
+      seg.kind === "text"
+        ? textClipToExportOverlayWire(seg.clip, seg.timelineStart)
+        : timelineClipToExportOverlayWire(seg.clip, seg.timelineStart),
+    )
     : [];
   const transitionsWire: ExportTransitionWire[] = exportableTransitions(track, transitions).map(
     (t) => ({

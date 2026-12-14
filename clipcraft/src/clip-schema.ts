@@ -122,6 +122,11 @@ export interface ExportTransitionWire {
 /** V2 overlay placement for composite export (B-1.16-04). */
 export interface ExportOverlayClipWire extends ExportClipWire {
   timeline_start_secs: number;
+  overlay_kind?: "video" | "text";
+  text?: string;
+  font_size?: number;
+  font_color?: string;
+  text_alignment?: string;
 }
 
 export function timelineClipToExportWire(clip: {
@@ -177,5 +182,38 @@ export function timelineClipToExportOverlayWire(
   return {
     ...timelineClipToExportWire(clip),
     timeline_start_secs: timelineStartSecs,
+    overlay_kind: "video",
+  };
+}
+
+export function textClipToExportOverlayWire(
+  clip: import("./types").TextTimelineClip,
+  timelineStartSecs: number,
+): ExportOverlayClipWire {
+  const duration = clip.trimOut - clip.trimIn;
+  return {
+    clip_id: clip.id,
+    source_path: "",
+    trim_in_secs: 0,
+    trim_out_secs: duration,
+    audio_gain_db: 0,
+    audio_muted: true,
+    transform: {
+      scale_percent: 100,
+      position_x: 0,
+      position_y: 0,
+      rotation_deg: 0,
+      anchor_x: 0.5,
+      anchor_y: 0.5,
+    },
+    color: { exposure: 0, contrast: 100, saturation: 100, temperature: 0 },
+    opacity_percent: 100,
+    blend_mode: "normal",
+    timeline_start_secs: timelineStartSecs,
+    overlay_kind: "text",
+    text: clip.style.text,
+    font_size: clip.style.fontSize,
+    font_color: clip.style.color,
+    text_alignment: clip.style.alignment,
   };
 }

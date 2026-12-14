@@ -1,5 +1,5 @@
 import { withClipVideoDefaults } from "../clip-schema";
-import { isTimelineClip, trackItemDuration } from "./timelineTrack";
+import { isTimelineClip, isTimelineGap, trackItemDuration } from "./timelineTrack";
 import { clampClipTrim } from "./trim";
 import { canSplitAtTime, clipAtTimelineTime, clipDuration } from "./time";
 import type { MediaAsset, SourceIoMarks, TimelineClip, TimelineTrackItem } from "../types";
@@ -66,10 +66,10 @@ function insertIndexAtTime(items: TimelineTrackItem[], time: number): number {
 export function insertClipAtPlayhead(
   clips: TimelineTrackItem[],
   playhead: number,
-  newClip: TimelineClip,
+  newClip: TimelineTrackItem,
   newId: () => string,
 ): TimelineTrackItem[] {
-  if (clipDuration(newClip) <= 0) return clips;
+  if (isTimelineGap(newClip) || trackItemDuration(newClip) <= 0) return clips;
   const time = Math.max(0, playhead);
   const working = splitClipsAtTime(clips, time, newId);
   const idx = insertIndexAtTime(working, time);
