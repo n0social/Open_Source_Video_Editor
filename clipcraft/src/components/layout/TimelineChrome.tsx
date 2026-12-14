@@ -6,6 +6,7 @@ import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelin
 import { isA1Clip } from "../../lib/a1Track";
 import { isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
+import { buildV2TimelineLayout } from "../../lib/v2Track";
 import type {
   A1TrackItem,
   DeleteMode,
@@ -13,6 +14,7 @@ import type {
   TimelineClip,
   TimelineTrackItem,
   TimelineTransition,
+  VideoTrackId,
 } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 import { WaveformStrip } from "./WaveformStrip";
@@ -38,6 +40,12 @@ const TRACK_ROW_AUDIO_EXPANDED = 88;
 
 export type TimelineChromeProps = {
   clips: TimelineTrackItem[];
+  v2Clips?: TimelineTrackItem[];
+  v1Hidden?: boolean;
+  v2Hidden?: boolean;
+  v1Locked?: boolean;
+  v2Locked?: boolean;
+  onToggleVideoTrackFlag?: (track: VideoTrackId, flag: "hidden" | "locked", value: boolean) => void;
   transitions?: TimelineTransition[];
   selectedTransitionId?: string | null;
   onSelectTransition?: (id: string) => void;
@@ -69,6 +77,7 @@ export type TimelineChromeProps = {
   onSliceAtTime?: (time: number) => void;
   canSliceAtTime?: (time: number) => boolean;
   onDropBinAsset?: (assetId: string, dropTime: number) => void;
+  onDropBinAssetOnV2?: (assetId: string, dropTime: number) => void;
   onDropBinAssetOnA1?: (assetId: string, dropTime: number) => void;
   onBeginTrimGesture?: () => void;
   onTrimClip?: (
@@ -118,6 +127,12 @@ export type TimelineChromeProps = {
 
 export function TimelineChrome({
   clips,
+  v2Clips = [],
+  v1Hidden = false,
+  v2Hidden = false,
+  v1Locked = false,
+  v2Locked = false,
+  onToggleVideoTrackFlag,
   transitions = [],
   selectedTransitionId = null,
   onSelectTransition,
@@ -149,6 +164,7 @@ export function TimelineChrome({
   onSliceAtTime,
   canSliceAtTime,
   onDropBinAsset,
+  onDropBinAssetOnV2,
   onDropBinAssetOnA1,
   onBeginTrimGesture,
   onTrimClip,
@@ -412,6 +428,16 @@ export function TimelineChrome({
     left: timelineOffset * pxPerSec,
     w: Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24),
   }));
+  const v2Blocks = useMemo(() => {
+    const { blocks } = buildV2TimelineLayout(v2Clips);
+    return blocks.map(({ item, timelineOffset, len }) => ({
+      item,
+      timelineOffset,
+      len,
+      left: timelineOffset * pxPerSec,
+      w: Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24),
+    }));
+  }, [v2Clips, pxPerSec]);
   const transitionBlocks = transitionViews.map((tv) => ({
     ...tv,
     left: (tv.centerTime - tv.durationSecs / 2) * pxPerSec,
@@ -493,8 +519,44 @@ export function TimelineChrome({
 
       <div className="timeline-chrome__tracks">
         <div className="track-headers" aria-label="Track headers">
-          <TrackHeader id="V2" type="video" muted label="Video 2" rowHeight={trackRowH} />
-          <TrackHeader id="V1" type="video" active label="Video 1 — primary" rowHeight={trackRowH} />
+          <TrackHeader
+            id="V2"
+            type="video"
+            active
+            label="Video 2 — overlay"
+            rowHeight={trackRowH}
+            hidden={v2Hidden}
+            locked={v2Locked}
+            onToggleHidden={
+              onToggleVideoTrackFlag
+                ? () => onToggleVideoTrackFlag("v2", "hidden", !v2Hidden)
+                : undefined
+            }
+            onToggleLocked={
+              onToggleVideoTrackFlag
+                ? () => onToggleVideoTrackFlag("v2", "locked", !v2Locked)
+                : undefined
+            }
+          />
+          <TrackHeader
+            id="V1"
+            type="video"
+            active
+            label="Video 1 — primary"
+            rowHeight={trackRowH}
+            hidden={v1Hidden}
+            locked={v1Locked}
+            onToggleHidden={
+              onToggleVideoTrackFlag
+                ? () => onToggleVideoTrackFlag("v1", "hidden", !v1Hidden)
+                : undefined
+            }
+            onToggleLocked={
+              onToggleVideoTrackFlag
+                ? () => onToggleVideoTrackFlag("v1", "locked", !v1Locked)
+                : undefined
+            }
+          />
           <TrackHeader
             id="A1"
             type="audio"
@@ -531,11 +593,96 @@ export function TimelineChrome({
             className="timeline-chrome__lanes"
             style={{ width, minHeight: trackRowH * 2 + a1RowH * 2 + 12 }}
           >
-            <div className="track-lane track-lane--dim" style={{ height: trackRowH }} />
             <div
-              className="track-lane track-lane--active"
+              className={`track-lane track-lane--active track-lane--v2 ${v2Hidden ? "track-lane--dim" : ""}`}
               style={{ height: trackRowH }}
+              aria-label="Video track V2"
               onDragOver={(ev) => {
+                if (v2Locked || !onDropBinAssetOnV2 || !ev.dataTransfer.types.includes(BIN_ASSET_DRAG_MIME)) {
+                  return;
+                }
+                ev.preventDefault();
+                ev.dataTransfer.dropEffect = "copy";
+              }}
+              onDrop={(ev) => {
+                if (v2Locked || !onDropBinAssetOnV2) return;
+                const assetId = ev.dataTransfer.getData(BIN_ASSET_DRAG_MIME);
+                if (!assetId) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                const scrollEl = scrollRef.current;
+                const rect = ev.currentTarget.getBoundingClientRect();
+                const scrollLeft = scrollEl?.scrollLeft ?? 0;
+                const x = ev.clientX - rect.left + scrollLeft;
+                const t = maybeSnap(x / pxPerSec);
+                onDropBinAssetOnV2(assetId, t);
+              }}
+            >
+              {!v2Hidden
+                ? v2Blocks.map(({ item, left, w }) => {
+                    const selected = selectedId === item.id;
+                    if (isTimelineGap(item)) {
+                      return (
+                        <div
+                          key={item.id}
+                          className={`gap-block-wrap ${selected ? "gap-block-wrap--selected" : ""}`}
+                          style={{ left, width: w, top: 6 }}
+                        >
+                          <button
+                            type="button"
+                            className={`gap-block ${selected ? "selected" : ""}`}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onSelect(item.id);
+                            }}
+                            title={`Gap ${item.duration.toFixed(2)}s`}
+                          >
+                            <span className="gap-block__label">Gap</span>
+                          </button>
+                        </div>
+                      );
+                    }
+                    const clip = item;
+                    const thumbKey = clip.assetId;
+                    const thumbSrc = clipThumbnails?.[thumbKey] ?? null;
+                    return (
+                      <div
+                        key={clip.id}
+                        className={`clip-block-wrap clip-block-wrap--v2 ${selected ? "clip-block-wrap--selected" : ""}`}
+                        style={{ left, width: w, top: 6 }}
+                      >
+                        <button
+                          type="button"
+                          className={`clip-block clip-block--v2 ${selected ? "selected" : ""}`}
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSelect(clip.id);
+                          }}
+                          title={clip.label}
+                        >
+                          {thumbSrc ? (
+                            <img className="clip-thumb" src={thumbSrc} alt="" draggable={false} />
+                          ) : (
+                            <span className="clip-thumb clip-thumb--placeholder" aria-hidden />
+                          )}
+                          <span className="clip-label">{clip.label}</span>
+                        </button>
+                      </div>
+                    );
+                  })
+                : null}
+              {duration > 0 && (
+                <div className="playhead" style={{ left: playhead * pxPerSec }} aria-hidden />
+              )}
+            </div>
+            <div
+              className={`track-lane track-lane--active ${v1Hidden ? "track-lane--dim" : ""}`}
+              style={{ height: trackRowH }}
+              aria-label="Video track V1"
+              onDragOver={(ev) => {
+                if (v1Locked || !onDropBinAsset || !ev.dataTransfer.types.includes(BIN_ASSET_DRAG_MIME)) {
+                  return;
+                }
                 if (!onDropBinAsset || !ev.dataTransfer.types.includes(BIN_ASSET_DRAG_MIME)) return;
                 ev.preventDefault();
                 ev.dataTransfer.dropEffect = "copy";
@@ -976,6 +1123,10 @@ function TrackHeader({
   onToggleExpand,
   solo,
   onToggleSolo,
+  hidden,
+  locked,
+  onToggleHidden,
+  onToggleLocked,
   rowHeight = TRACK_ROW_COMPACT,
 }: {
   id: string;
@@ -988,11 +1139,15 @@ function TrackHeader({
   onToggleExpand?: () => void;
   solo?: boolean;
   onToggleSolo?: () => void;
+  hidden?: boolean;
+  locked?: boolean;
+  onToggleHidden?: () => void;
+  onToggleLocked?: () => void;
   rowHeight?: number;
 }) {
   return (
     <div
-      className={`track-header ${disabled ? "track-header--disabled" : ""} ${muted ? "track-header--dim" : ""} ${active ? "track-header--active" : ""}`}
+      className={`track-header ${disabled ? "track-header--disabled" : ""} ${muted || hidden ? "track-header--dim" : ""} ${active ? "track-header--active" : ""}`}
       title={label ?? id}
       style={{ height: rowHeight }}
     >
@@ -1010,15 +1165,28 @@ function TrackHeader({
         </button>
       )}
       <span className="track-header__icons">
-        <button
-          type="button"
-          className="track-header__icon"
-          disabled
-          aria-label={`Lock ${id} (stub)`}
-          title="Track lock (V1.16+)"
-        >
-          🔒
-        </button>
+        {onToggleLocked ? (
+          <button
+            type="button"
+            className={`track-header__icon ${locked ? "track-header__icon--active" : ""}`}
+            aria-label={locked ? `Unlock ${id}` : `Lock ${id}`}
+            aria-pressed={locked}
+            title={locked ? `Unlock ${id}` : `Lock ${id}`}
+            onClick={onToggleLocked}
+          >
+            🔒
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="track-header__icon"
+            disabled
+            aria-label={`Lock ${id} (stub)`}
+            title="Track lock (V1.16+)"
+          >
+            🔒
+          </button>
+        )}
         {onToggleSolo ? (
           <button
             type="button"
@@ -1029,6 +1197,17 @@ function TrackHeader({
             onClick={onToggleSolo}
           >
             S
+          </button>
+        ) : onToggleHidden ? (
+          <button
+            type="button"
+            className={`track-header__icon ${hidden ? "track-header__icon--active" : ""}`}
+            aria-label={hidden ? `Show ${id}` : `Hide ${id}`}
+            aria-pressed={hidden}
+            title={hidden ? `Show ${id} on timeline and export` : `Hide ${id}`}
+            onClick={onToggleHidden}
+          >
+            👁
           </button>
         ) : (
           <button

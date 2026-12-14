@@ -293,10 +293,10 @@ _Premiere: Type tool; Resolve: Text+ title._
 
 _Resolve: Place on Top; Premiere: V2._
 
-- [ ] **V2** track above V1
-- [ ] **Place on top** edit from source at playhead
-- [ ] Track visibility / lock toggles
-- [ ] Composite: V2 over V1 (opacity 100% only in V1.16)
+- [x] **V2** track above V1
+- [x] **Place on top** edit from source at playhead (`'` shortcut)
+- [x] Track visibility / lock toggles
+- [x] Composite: V2 over V1 (opacity 100% only in V1.16)
 
 ---
 

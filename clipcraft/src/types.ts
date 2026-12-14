@@ -102,3 +102,20 @@ export interface ExportStartedPayload {
 export interface ExportFinishedPayload {
   output_path: string;
 }
+
+/** V1 / V2 video track header state (B-1.16-03). */
+export type VideoTrackId = "v1" | "v2";
+
+export type VideoTrackFlags = {
+  v1Hidden: boolean;
+  v2Hidden: boolean;
+  v1Locked: boolean;
+  v2Locked: boolean;
+};
+
+export const DEFAULT_VIDEO_TRACK_FLAGS: VideoTrackFlags = {
+  v1Hidden: false,
+  v2Hidden: false,
+  v1Locked: false,
+  v2Locked: false,
+};

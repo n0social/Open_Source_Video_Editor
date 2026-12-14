@@ -4,6 +4,7 @@ export const MAX_UNDO_DEPTH = 50;
 
 export type UndoableEditorSnapshot = {
   clips: TimelineTrackItem[];
+  v2Clips: TimelineTrackItem[];
   a1Clips: A1TrackItem[];
   transitions: TimelineTransition[];
   selectedClipId: string | null;
@@ -12,6 +13,7 @@ export type UndoableEditorSnapshot = {
 
 export function snapshotEditorState(
   clips: TimelineTrackItem[],
+  v2Clips: TimelineTrackItem[],
   a1Clips: A1TrackItem[],
   transitions: TimelineTransition[],
   selectedClipId: string | null,
@@ -19,6 +21,7 @@ export function snapshotEditorState(
 ): UndoableEditorSnapshot {
   return {
     clips: clips.map((c) => ({ ...c })),
+    v2Clips: v2Clips.map((c) => ({ ...c })),
     a1Clips: a1Clips.map((c) => ({ ...c })),
     transitions: transitions.map((t) => ({ ...t })),
     selectedClipId,
@@ -81,6 +84,8 @@ export type EditorActionType =
   | "REPLACE_SOURCE_IN_SELECTED_CLIP"
   | "PLACE_ASSET_ON_TIMELINE"
   | "PLACE_ASSET_ON_A1"
+  | "PLACE_ASSET_ON_V2"
+  | "PLACE_SOURCE_ON_V2_AT_PLAYHEAD"
   | "DETACH_AUDIO"
   | "UPDATE_A1_CLIP"
   | "ROLLING_EDIT"
@@ -105,6 +110,8 @@ const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
   "REPLACE_SOURCE_IN_SELECTED_CLIP",
   "PLACE_ASSET_ON_TIMELINE",
   "PLACE_ASSET_ON_A1",
+  "PLACE_ASSET_ON_V2",
+  "PLACE_SOURCE_ON_V2_AT_PLAYHEAD",
   "DETACH_AUDIO",
   "UPDATE_A1_CLIP",
   "ROLLING_EDIT",

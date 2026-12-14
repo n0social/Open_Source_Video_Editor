@@ -70,7 +70,7 @@ export function ClipVideoSection({ clip, disabled = false, onChange }: Props) {
       </label>
       {blendNeedsV2 ? (
         <p className="muted small inspector-section__hint" role="status">
-          Non-normal blend is stored; full compositing ships with V1.16 V2 export.
+          Non-normal blend is stored; V1.16 export composites Normal overlays at 100% opacity.
         </p>
       ) : null}
       <label className="stub-control">

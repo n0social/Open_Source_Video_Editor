@@ -19,6 +19,12 @@ export type ProgramMonitorProps = {
     sourceTime: number;
     timelineOffset: number;
   } | null;
+  /** V2 overlay layer (V1.16); composited above `context` at 100% opacity. */
+  overlayContext?: {
+    clip: TimelineClip;
+    sourceTime: number;
+    timelineOffset: number;
+  } | null;
   isPlaying: boolean;
   playbackRate?: number;
   playhead: number;
@@ -46,6 +52,7 @@ export function ProgramMonitor({
   isActive = true,
   onActivate,
   context,
+  overlayContext = null,
   isPlaying,
   playbackRate = 1,
   playhead,
@@ -64,6 +71,7 @@ export function ProgramMonitor({
   showSafeMargins = false,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const overlayVideoRef = useRef<HTMLVideoElement>(null);
   const a1AudioRef = useRef<HTMLAudioElement>(null);
   const lastClipId = useRef<string | null>(null);
   const trimEndFiredForClip = useRef<string | null>(null);
@@ -129,6 +137,34 @@ export function ProgramMonitor({
       video.pause();
     }
   }, [context, isPlaying, playbackRate, a1Solo]);
+
+  useEffect(() => {
+    const video = overlayVideoRef.current;
+    if (!video) return;
+    if (!overlayContext) {
+      video.pause();
+      video.removeAttribute("src");
+      return;
+    }
+    const src = mediaSrc(overlayContext.clip.sourcePath);
+    if (!src) return;
+    if (video.getAttribute("data-src") !== src) {
+      video.setAttribute("data-src", src);
+      video.src = src;
+    }
+    const target = overlayContext.sourceTime;
+    if (Math.abs(video.currentTime - target) > 0.15) {
+      video.currentTime = target;
+    }
+    video.playbackRate = Math.max(0.1, Math.abs(playbackRate));
+    video.volume = 0;
+    video.muted = true;
+    if (isPlaying && playbackRate > 0) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [overlayContext, isPlaying, playbackRate]);
 
   useEffect(() => {
     const audio = a1AudioRef.current;
@@ -205,11 +241,17 @@ export function ProgramMonitor({
     return () => cancelAnimationFrame(raf);
   }, [isPlaying, context, playbackRate]);
 
-  const transportDisabled = !context || duration <= 0;
+  const hasPicture = context != null || overlayContext != null;
+  const transportDisabled = !hasPicture || duration <= 0;
   const clipVideo = context ? withClipVideoDefaults(context.clip) : null;
+  const overlayClipVideo = overlayContext ? withClipVideoDefaults(overlayContext.clip) : null;
   const colorFilter = context ? clipColorCssFilter(context.clip.color) : undefined;
+  const overlayColorFilter = overlayContext ? clipColorCssFilter(overlayContext.clip.color) : undefined;
   const transformStyle = clipVideo
     ? clipTransformPreviewStyle(clipVideo.transform, clipVideo.video)
+    : undefined;
+  const overlayTransformStyle = overlayClipVideo
+    ? clipTransformPreviewStyle(overlayClipVideo.transform, overlayClipVideo.video)
     : undefined;
   const { title: titleSafe, action: actionSafe } = safeMarginPercents();
 
@@ -225,21 +267,36 @@ export function ProgramMonitor({
       </header>
       <audio ref={a1AudioRef} className="program-monitor__a1-audio" aria-hidden />
       <div className="program-monitor__stage monitor-panel__stage">
-        {context ? (
+        {hasPicture ? (
           <div
             className="program-monitor__frame"
             style={{ aspectRatio: `${sequenceWidth} / ${sequenceHeight}` }}
           >
             <div className="program-monitor__composition">
-              <video
-                ref={videoRef}
-                className={`program-monitor__video program-monitor__video--${programFit}`}
-                playsInline
-                style={{
-                  ...transformStyle,
-                  ...(colorFilter ? { filter: colorFilter } : {}),
-                }}
-              />
+              {context ? (
+                <video
+                  ref={videoRef}
+                  className={`program-monitor__video program-monitor__video--${programFit}`}
+                  playsInline
+                  style={{
+                    ...transformStyle,
+                    ...(colorFilter ? { filter: colorFilter } : {}),
+                  }}
+                />
+              ) : (
+                <div className="program-monitor__video program-monitor__video--letterbox" aria-hidden />
+              )}
+              {overlayContext ? (
+                <video
+                  ref={overlayVideoRef}
+                  className={`program-monitor__video program-monitor__video--overlay program-monitor__video--${programFit}`}
+                  playsInline
+                  style={{
+                    ...overlayTransformStyle,
+                    ...(overlayColorFilter ? { filter: overlayColorFilter } : {}),
+                  }}
+                />
+              ) : null}
             </div>
             {showSafeMargins ? (
               <div className="program-monitor__safe-margins" aria-hidden>

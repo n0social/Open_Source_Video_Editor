@@ -119,6 +119,11 @@ export interface ExportTransitionWire {
   transition_type: "crossDissolve";
 }
 
+/** V2 overlay placement for composite export (B-1.16-04). */
+export interface ExportOverlayClipWire extends ExportClipWire {
+  timeline_start_secs: number;
+}
+
 export function timelineClipToExportWire(clip: {
   id?: string;
   sourcePath: string;
@@ -162,5 +167,15 @@ export function timelineClipToExportWire(clip: {
           enabled: e.enabled,
         }))
       : undefined,
+  };
+}
+
+export function timelineClipToExportOverlayWire(
+  clip: Parameters<typeof timelineClipToExportWire>[0],
+  timelineStartSecs: number,
+): ExportOverlayClipWire {
+  return {
+    ...timelineClipToExportWire(clip),
+    timeline_start_secs: timelineStartSecs,
   };
 }

@@ -41,6 +41,23 @@ fn default_blend_mode() -> String {
   "normal".into()
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportOverlayClip {
+  #[serde(flatten)]
+  pub clip: ExportClip,
+  pub timeline_start_secs: f64,
+}
+
+impl Default for ExportOverlayClip {
+  fn default() -> Self {
+    Self {
+      clip: ExportClip::default(),
+      timeline_start_secs: 0.0,
+    }
+  }
+}
+
 impl Default for ExportClip {
   fn default() -> Self {
     Self {
@@ -946,8 +963,84 @@ fn merge_pair_with_xfade(
   run_ffmpeg(&args)
 }
 
+fn composite_v2_overlays_on_base(
+  base_path: &Path,
+  overlays: &[ExportOverlayClip],
+  output_path: &str,
+  quality: &ExportQuality,
+  sequence: &ExportSequenceSettings,
+) -> Result<(), String> {
+  if overlays.is_empty() {
+    std::fs::copy(base_path, Path::new(output_path))
+      .map_err(|e| format!("Write export output: {e}"))?;
+    return Ok(());
+  }
+
+  let temp_dir = tempfile::tempdir().map_err(|e| format!("Temp dir error: {e}"))?;
+  let mut input_paths: Vec<String> = vec![base_path.to_string_lossy().into_owned()];
+  let mut filter_parts: Vec<String> = Vec::new();
+  let mut current_label = "[0:v]".to_string();
+
+  for (index, overlay) in overlays.iter().enumerate() {
+    let probe = validate_clip_source(index, &overlay.clip)?;
+    let seg_path = temp_dir.path().join(format!("v2_{index:04}.mp4"));
+    export_segment(&overlay.clip, &seg_path, quality, sequence, &probe)?;
+    let input_idx = index + 1;
+    input_paths.push(seg_path.to_string_lossy().into_owned());
+
+    let start = overlay.timeline_start_secs.max(0.0);
+    let duration = (overlay.clip.trim_out_secs - overlay.clip.trim_in_secs).max(0.05);
+    let end = start + duration;
+    let start_s = filter_float(start);
+    let end_s = filter_float(end);
+    let out_label = if index + 1 == overlays.len() {
+      "[vout]".to_string()
+    } else {
+      format!("[v{input_idx}]")
+    };
+    filter_parts.push(format!(
+      "{current}{inp}overlay=0:0:enable='between(t,{start_s},{end_s})'{out}",
+      current = current_label,
+      inp = format!("[{input_idx}:v]"),
+      out = out_label
+    ));
+    current_label = out_label;
+  }
+
+  let filter_complex = filter_parts.join(";");
+  let mut args = vec!["-y".into()];
+  for path in &input_paths {
+    args.push("-i".into());
+    args.push(path.clone());
+  }
+  args.extend([
+    "-filter_complex".into(),
+    filter_complex,
+    "-map".into(),
+    "[vout]".into(),
+    "-map".into(),
+    "0:a?".into(),
+    "-c:v".into(),
+    "libx264".into(),
+    "-pix_fmt".into(),
+    "yuv420p".into(),
+  ]);
+  args.extend(quality_args(quality));
+  args.extend([
+    "-c:a".into(),
+    "aac".into(),
+    "-b:a".into(),
+    "192k".into(),
+    "-movflags".into(),
+    "+faststart".into(),
+    output_path.into(),
+  ]);
+  run_ffmpeg(&args)
+}
+
 pub fn export_timeline<F>(
   clips: &[ExportClip],
+  v2_overlays: &[ExportOverlayClip],
   transitions: &[ExportTransition],
   output_path: &str,
   quality: ExportQuality,
@@ -1008,7 +1101,31 @@ where
 
     let list_path = temp_dir.path().join("concat.txt");
     write_concat_list(&segment_paths, &list_path)?;
-    merge_segments_via_concat(&list_path, output_path, &quality, false)?;
+    let base_out = if v2_overlays.is_empty() {
+      output_path.to_string()
+    } else {
+      temp_dir
+        .path()
+        .join("base_v1.mp4")
+        .to_string_lossy()
+        .into_owned()
+    };
+    merge_segments_via_concat(&list_path, &base_out, &quality, false)?;
+    if !v2_overlays.is_empty() {
+      on_progress(ExportProgress {
+        phase: "composite".into(),
+        current: 1,
+        total: v2_overlays.len() as u32,
+        message: "Compositing V2 overlays…".into(),
+      });
+      composite_v2_overlays_on_base(
+        Path::new(&base_out),
+        v2_overlays,
+        output_path,
+        &quality,
+        &sequence,
+      )?;
+    }
   } else {
     let mut merged: Option<PathBuf> = None;
     for (index, clip) in clips.iter().enumerate() {
@@ -1048,8 +1165,24 @@ where
       merged = Some(next_out);
     }
     let final_path = merged.ok_or_else(|| "Export produced no output.".to_string())?;
-    std::fs::copy(&final_path, Path::new(output_path))
-      .map_err(|e| format!("Write export output: {e}"))?;
+    if v2_overlays.is_empty() {
+      std::fs::copy(&final_path, Path::new(output_path))
+        .map_err(|e| format!("Write export output: {e}"))?;
+    } else {
+      on_progress(ExportProgress {
+        phase: "composite".into(),
+        current: 1,
+        total: v2_overlays.len() as u32,
+        message: "Compositing V2 overlays…".into(),
+      });
+      composite_v2_overlays_on_base(
+        &final_path,
+        v2_overlays,
+        output_path,
+        &quality,
+        &sequence,
+      )?;
+    }
   }
 
   if normalize_peak {
@@ -1237,6 +1370,7 @@ mod tests {
         trim_out_secs: 0.5,
         ..Default::default()
       }],
+      &[],
       &[],
       out.to_str().expect("out"),
       ExportQuality::Balanced,

@@ -2,7 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { timelineClipToExportWire, type ExportTransitionWire } from "../clip-schema";
+import {
+  timelineClipToExportOverlayWire,
+  timelineClipToExportWire,
+  type ExportTransitionWire,
+} from "../clip-schema";
+import { exportOverlaySegments } from "./v2Track";
 import { exportableTransitions, transitionDurationSecs } from "./transitions";
 import { timelineClipsOnly } from "./timelineTrack";
 import type { TimelineTrackItem, TimelineTransition } from "../types";
@@ -156,8 +161,15 @@ export async function exportTimeline(
   sequence: { width: number; height: number; fps: number },
   normalizePeak = false,
   transitions: TimelineTransition[] = [],
+  v2Track: TimelineTrackItem[] = [],
+  v2Visible = true,
 ): Promise<void> {
   const clips = timelineClipsOnly(track);
+  const v2Overlays = v2Visible
+    ? exportOverlaySegments(v2Track).map(({ clip, timelineStart }) =>
+        timelineClipToExportOverlayWire(clip, timelineStart),
+      )
+    : [];
   const transitionsWire: ExportTransitionWire[] = exportableTransitions(track, transitions).map(
     (t) => ({
       leading_clip_id: t.leadingClipId,
@@ -169,6 +181,7 @@ export async function exportTimeline(
   await invoke("export_project", {
     request: {
       clips: clips.map((c) => timelineClipToExportWire(c)),
+      v2_overlays: v2Overlays,
       transitions: transitionsWire,
       output_path: outputPath,
       quality:

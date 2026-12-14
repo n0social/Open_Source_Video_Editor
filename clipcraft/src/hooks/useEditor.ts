@@ -33,6 +33,12 @@ import {
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
 import { clipAtTimelineTime, clipDuration, totalTimelineDuration } from "../lib/time";
 import {
+  clipAtV2TimelineTime,
+  findClipTrack,
+  programStackAtTime,
+  timelineMaxDuration,
+} from "../lib/v2Track";
+import {
   a1ClipFromAsset,
   isA1Clip,
   mirrorA1ToV1,
@@ -47,16 +53,19 @@ import { applySlideEdit, findSlideNeighbors } from "../lib/slideEdit";
 import { clampAudioTrimPatch, effectiveAudioTrim, hasSplitAvTrim } from "../lib/splitAvTrim";
 import { sourceTrimFromMarks } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
-import type {
-  ActiveMonitor,
-  A1TimelineClip,
-  A1TrackItem,
-  DeleteMode,
-  MediaAsset,
-  SourceIoMarks,
-  TimelineClip,
-  TimelineTrackItem,
-  TimelineTransition,
+import {
+  DEFAULT_VIDEO_TRACK_FLAGS,
+  type ActiveMonitor,
+  type A1TimelineClip,
+  type A1TrackItem,
+  type DeleteMode,
+  type MediaAsset,
+  type SourceIoMarks,
+  type TimelineClip,
+  type TimelineTrackItem,
+  type TimelineTransition,
+  type VideoTrackFlags,
+  type VideoTrackId,
 } from "../types";
 
 export type TimelineTool = "select" | "razor" | "hand" | "ripple" | "rolling" | "slip" | "slide";
@@ -68,6 +77,8 @@ export type { ActiveMonitor };
 type State = {
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
+  v2Clips: TimelineTrackItem[];
+  videoTrackFlags: VideoTrackFlags;
   a1Clips: A1TrackItem[];
   transitions: TimelineTransition[];
   a1TrackExpanded: boolean;
@@ -92,7 +103,12 @@ type State = {
 
 function mainTimelineDuration(state: State): number {
   return Math.max(
-    totalTimelineDuration(state.clips, state.transitions, state.sequenceFps),
+    timelineMaxDuration(
+      state.clips,
+      state.v2Clips,
+      state.transitions,
+      state.sequenceFps,
+    ),
     totalA1Duration(state.a1Clips),
   );
 }
@@ -129,14 +145,19 @@ type Action =
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
   | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
   | { type: "RIPPLE_OVERWRITE_SOURCE_AT_PLAYHEAD" }
+  | { type: "PLACE_SOURCE_ON_V2_AT_PLAYHEAD" }
   | { type: "REPLACE_SOURCE_IN_SELECTED_CLIP"; clipId?: string }
   | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
   | { type: "PLACE_ASSET_ON_A1"; assetId: string; mode: "append" | "at_playhead" }
+  | { type: "PLACE_ASSET_ON_V2"; assetId: string; mode: "at_playhead" }
+  | { type: "SET_VIDEO_TRACK_FLAG"; track: VideoTrackId; flag: "hidden" | "locked"; value: boolean }
   | { type: "DETACH_AUDIO"; videoClipId: string }
   | {
       type: "REPLACE_PROJECT";
       assets: MediaAsset[];
       clips: TimelineTrackItem[];
+      v2Clips?: TimelineTrackItem[];
+      videoTrackFlags?: VideoTrackFlags;
       a1Clips?: A1TrackItem[];
       a1Solo?: boolean;
       transitions?: TimelineTransition[];
@@ -182,6 +203,7 @@ type Action =
   | {
       type: "RESTORE_UNDO_SNAPSHOT";
       clips: TimelineTrackItem[];
+      v2Clips: TimelineTrackItem[];
       a1Clips: A1TrackItem[];
       transitions: TimelineTransition[];
       selectedClipId: string | null;
@@ -244,6 +266,7 @@ function placeClipOnTimeline(
   marks: SourceIoMarks,
   mode: "insert" | "overwrite" | "append" | "at_playhead",
 ): State {
+  if (state.videoTrackFlags.v1Locked) return state;
   if (!asset.hasVideo && asset.hasAudio) {
     return placeAudioOnA1(state, asset, marks, mode === "append" ? "append" : "at_playhead");
   }
@@ -295,8 +318,41 @@ function syncA1(state: State, nextClips: TimelineTrackItem[]): A1TrackItem[] {
   return mirrorA1ToV1(nextClips, state.a1Clips, state.assets, newId);
 }
 
+function placeClipOnV2(
+  state: State,
+  asset: MediaAsset,
+  marks: SourceIoMarks,
+): State {
+  if (!asset.hasVideo || state.videoTrackFlags.v2Locked) return state;
+  const raw = timelineClipFromAsset(asset, marks, newId());
+  const clip: TimelineClip = { ...raw, audioLink: "off" };
+  if (clipDuration(clip) <= 0) return state;
+  const at = state.playhead;
+  const v2Clips = insertClipAtPlayhead(state.v2Clips, at, clip, newId);
+  return focusProgram({ ...state, v2Clips, selectedClipId: clip.id, playhead: at });
+}
+
 function splitAtTimelineTime(state: State, time: number): State {
   if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+  const onV2 =
+    state.selectedClipId && findClipTrack(state.selectedClipId, state.clips, state.v2Clips) === "v2";
+  if (onV2) {
+    if (state.videoTrackFlags.v2Locked) return state;
+    const hit = clipAtV2TimelineTime(state.v2Clips, time);
+    if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
+    const splitPoint = hit.clip.trimIn + hit.localTime;
+    const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
+    const second: TimelineClip = { ...hit.clip, id: newId(), trimIn: splitPoint };
+    const v2Clips = state.v2Clips.flatMap((c) =>
+      c.id === hit.clip.id ? [first, second] : [c],
+    );
+    return focusProgram({
+      ...state,
+      v2Clips,
+      selectedClipId: second.id,
+      playhead: time,
+    });
+  }
   const hit = clipAtTimelineTime(state.clips, time, state.transitions, state.sequenceFps);
   if (!hit || hit.localTime <= 0.05 || hit.localTime >= clipDuration(hit.clip) - 0.05) return state;
   const splitPoint = hit.clip.trimIn + hit.localTime;
@@ -470,6 +526,10 @@ function reducer(state: State, action: Action): State {
         playhead: state.playhead,
       });
     }
+    case "PLACE_SOURCE_ON_V2_AT_PLAYHEAD": {
+      const asset = sourceVideoAsset(state);
+      return asset ? placeClipOnV2(state, asset, state.sourceMarks) : state;
+    }
     case "REPLACE_SOURCE_IN_SELECTED_CLIP": {
       const targetId = action.clipId ?? state.selectedClipId;
       if (!computeCanEditClip(state.activeMonitor, targetId)) return state;
@@ -513,6 +573,25 @@ function reducer(state: State, action: Action): State {
         action.mode,
       );
     }
+    case "PLACE_ASSET_ON_V2": {
+      const asset = state.assets.find((a) => a.id === action.assetId);
+      if (!asset?.hasVideo) return state;
+      return placeClipOnV2(state, asset, marksForAssetPlacement(state, action.assetId));
+    }
+    case "SET_VIDEO_TRACK_FLAG": {
+      const key =
+        action.track === "v1"
+          ? action.flag === "hidden"
+            ? "v1Hidden"
+            : "v1Locked"
+          : action.flag === "hidden"
+            ? "v2Hidden"
+            : "v2Locked";
+      return {
+        ...state,
+        videoTrackFlags: { ...state.videoTrackFlags, [key]: action.value },
+      };
+    }
     case "DETACH_AUDIO": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
       const detached = detachAudioForClip(state.clips, state.a1Clips, action.videoClipId);
@@ -531,21 +610,39 @@ function reducer(state: State, action: Action): State {
     }
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
-      const item = state.clips.find((c) => c.id === action.id);
+      const track = findClipTrack(action.id, state.clips, state.v2Clips);
+      if (track === "v2" && state.videoTrackFlags.v2Locked) return state;
+      if (track === "v1" && state.videoTrackFlags.v1Locked) return state;
+      const items = track === "v2" ? state.v2Clips : state.clips;
+      const item = items.find((c) => c.id === action.id);
       const asset =
         item && isTimelineClip(item)
           ? state.assets.find((a) => a.id === item.assetId)
           : undefined;
       const srcDur = asset?.duration;
-      let clips: TimelineTrackItem[];
+      let nextItems: TimelineTrackItem[];
       const hasAudioTrimPatch =
         action.patch.audioTrimIn !== undefined || action.patch.audioTrimOut !== undefined;
+      if (track === "v2") {
+        nextItems = items.map((c) => {
+          if (c.id !== action.id || !isTimelineClip(c)) return c;
+          const videoPatch = { ...action.patch };
+          delete videoPatch.audioTrimIn;
+          delete videoPatch.audioTrimOut;
+          return Object.keys(videoPatch).length > 0 ? clampClipTrim(c, videoPatch, srcDur) : c;
+        });
+        const nextState = { ...state, v2Clips: nextItems };
+        return {
+          ...nextState,
+          playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
+        };
+      }
       if (action.rippleTrim && action.patch.trimIn !== undefined) {
-        clips = applyRippleTrimIn(state.clips, action.id, action.patch.trimIn, srcDur, newId);
+        nextItems = applyRippleTrimIn(state.clips, action.id, action.patch.trimIn, srcDur, newId);
       } else if (action.rippleTrim) {
-        clips = applyRippleTrimOut(state.clips, action.id, action.patch, srcDur);
+        nextItems = applyRippleTrimOut(state.clips, action.id, action.patch, srcDur);
       } else {
-        clips = state.clips.map((c) => {
+        nextItems = state.clips.map((c) => {
           if (c.id !== action.id || !isTimelineClip(c)) return c;
           let next = c;
           if (hasAudioTrimPatch) {
@@ -561,8 +658,8 @@ function reducer(state: State, action: Action): State {
           return next;
         });
       }
-      const mergedA1 = syncA1({ ...state, clips }, clips);
-      const nextState = { ...state, clips, a1Clips: mergedA1 };
+      const mergedA1 = syncA1({ ...state, clips: nextItems }, nextItems);
+      const nextState = { ...state, clips: nextItems, a1Clips: mergedA1 };
       return {
         ...nextState,
         playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
@@ -584,6 +681,25 @@ function reducer(state: State, action: Action): State {
           ),
         };
       }
+      const v2Track = findClipTrack(action.id, state.clips, state.v2Clips);
+      if (v2Track === "v2") {
+        if (state.videoTrackFlags.v2Locked) return state;
+        const target = state.v2Clips.find((c) => c.id === action.id);
+        let v2Clips = state.v2Clips;
+        if (target && isTimelineGap(target)) {
+          v2Clips = rippleCloseAllGaps(state.v2Clips);
+        } else if (action.mode === "lift") {
+          v2Clips = liftDeleteAt(state.v2Clips, action.id, newId);
+        } else {
+          v2Clips = rippleDeleteAt(state.v2Clips, action.id);
+        }
+        const nextState = { ...state, v2Clips, selectedClipId: null };
+        return {
+          ...nextState,
+          playhead: Math.min(state.playhead, mainTimelineDuration(nextState)),
+        };
+      }
+      if (state.videoTrackFlags.v1Locked) return state;
       const target = state.clips.find((c) => c.id === action.id);
       let clips = state.clips;
       if (target && isTimelineGap(target)) {
@@ -655,6 +771,8 @@ function reducer(state: State, action: Action): State {
         ...state,
         assets: action.assets,
         clips: action.clips,
+        v2Clips: action.v2Clips ?? [],
+        videoTrackFlags: action.videoTrackFlags ?? { ...DEFAULT_VIDEO_TRACK_FLAGS },
         a1Clips,
         transitions: action.transitions?.length ? [...action.transitions] : [],
         a1Solo: action.a1Solo ?? false,
@@ -773,6 +891,7 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         clips: action.clips,
+        v2Clips: action.v2Clips,
         a1Clips: action.a1Clips,
         transitions: action.transitions,
         selectedClipId: action.selectedClipId,
@@ -780,7 +899,12 @@ function reducer(state: State, action: Action): State {
         playhead: Math.min(
           state.playhead,
           Math.max(
-            totalTimelineDuration(action.clips, action.transitions, state.sequenceFps),
+            timelineMaxDuration(
+              action.clips,
+              action.v2Clips,
+              action.transitions,
+              state.sequenceFps,
+            ),
             totalA1Duration(action.a1Clips),
           ),
         ),
@@ -804,6 +928,7 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
   if (rootAction.type === "UNDO") {
     const current = snapshotEditorState(
       state.editor.clips,
+      state.editor.v2Clips,
       state.editor.a1Clips,
       state.editor.transitions,
       state.editor.selectedClipId,
@@ -814,6 +939,7 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
     const editor = reducer(state.editor, {
       type: "RESTORE_UNDO_SNAPSHOT",
       clips: snapshot.clips,
+      v2Clips: snapshot.v2Clips,
       a1Clips: snapshot.a1Clips,
       transitions: snapshot.transitions,
       selectedClipId: snapshot.selectedClipId,
@@ -824,6 +950,7 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
   if (rootAction.type === "REDO") {
     const current = snapshotEditorState(
       state.editor.clips,
+      state.editor.v2Clips,
       state.editor.a1Clips,
       state.editor.transitions,
       state.editor.selectedClipId,
@@ -834,6 +961,7 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
     const editor = reducer(state.editor, {
       type: "RESTORE_UNDO_SNAPSHOT",
       clips: snapshot.clips,
+      v2Clips: snapshot.v2Clips,
       a1Clips: snapshot.a1Clips,
       transitions: snapshot.transitions,
       selectedClipId: snapshot.selectedClipId,
@@ -854,6 +982,7 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
   if (action.type === "CAPTURE_UNDO_CHECKPOINT") {
     const before = snapshotEditorState(
       state.editor.clips,
+      state.editor.v2Clips,
       state.editor.a1Clips,
       state.editor.transitions,
       state.editor.selectedClipId,
@@ -871,6 +1000,7 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
     if (!skip) {
       const before = snapshotEditorState(
         state.editor.clips,
+        state.editor.v2Clips,
         state.editor.a1Clips,
         state.editor.transitions,
         state.editor.selectedClipId,
@@ -889,6 +1019,8 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
 const INITIAL_EDITOR: State = {
   assets: [],
   clips: [],
+  v2Clips: [],
+  videoTrackFlags: { ...DEFAULT_VIDEO_TRACK_FLAGS },
   a1Clips: [],
   transitions: [],
   a1TrackExpanded: false,
@@ -938,7 +1070,7 @@ export function useEditor() {
 
   const duration = useMemo(
     () => mainTimelineDuration(state),
-    [state.clips, state.a1Clips, state.transitions, state.sequenceFps],
+    [state.clips, state.v2Clips, state.a1Clips, state.transitions, state.sequenceFps],
   );
   const sourceAsset = useMemo(
     () => state.assets.find((a) => a.id === state.sourceAssetId) ?? null,
@@ -965,13 +1097,23 @@ export function useEditor() {
   }, [state.clips, duration]);
 
   const selectedClip = useMemo(() => {
-    const item = state.clips.find((c) => c.id === state.selectedClipId);
-    return item && isTimelineClip(item) ? item : null;
-  }, [state.clips, state.selectedClipId]);
+    const id = state.selectedClipId;
+    if (!id) return null;
+    for (const track of [state.v2Clips, state.clips]) {
+      const item = track.find((c) => c.id === id);
+      if (item && isTimelineClip(item)) return item;
+    }
+    return null;
+  }, [state.clips, state.v2Clips, state.selectedClipId]);
   const selectedGap = useMemo(() => {
-    const item = state.clips.find((c) => c.id === state.selectedClipId);
-    return item && isTimelineGap(item) ? item : null;
-  }, [state.clips, state.selectedClipId]);
+    const id = state.selectedClipId;
+    if (!id) return null;
+    for (const track of [state.v2Clips, state.clips]) {
+      const item = track.find((c) => c.id === id);
+      if (item && isTimelineGap(item)) return item;
+    }
+    return null;
+  }, [state.clips, state.v2Clips, state.selectedClipId]);
   const selectedA1Clip = useMemo(() => {
     const id = state.selectedClipId;
     if (!id) return null;
@@ -1008,20 +1150,45 @@ export function useEditor() {
     state.selectedTransitionId,
   );
 
+  const programStack = useMemo(
+    () =>
+      programStackAtTime(
+        state.clips,
+        state.v2Clips,
+        state.playhead,
+        state.transitions,
+        state.sequenceFps,
+        !state.videoTrackFlags.v1Hidden,
+        !state.videoTrackFlags.v2Hidden,
+      ),
+    [
+      state.clips,
+      state.v2Clips,
+      state.playhead,
+      state.transitions,
+      state.sequenceFps,
+      state.videoTrackFlags.v1Hidden,
+      state.videoTrackFlags.v2Hidden,
+    ],
+  );
+
   const playheadContext = useMemo(() => {
-    const hit = clipAtTimelineTime(state.clips, state.playhead, state.transitions, state.sequenceFps);
-    if (!hit) return null;
+    const base = programStack.v1 ?? programStack.v2;
+    if (!base) return null;
+    const localTime = base.sourceTime - base.clip.trimIn;
     return {
-      clip: hit.clip,
-      timelineOffset: hit.timelineOffset,
-      localTime: hit.localTime,
-      sourceTime: hit.clip.trimIn + hit.localTime,
+      clip: base.clip,
+      timelineOffset: base.timelineOffset,
+      localTime,
+      sourceTime: base.sourceTime,
     };
-  }, [state.clips, state.playhead, state.transitions, state.sequenceFps]);
+  }, [programStack]);
+
+  const programOverlayContext = programStack.v2;
 
   useEffect(() => {
-    programClipActiveRef.current = playheadContext != null;
-  }, [playheadContext]);
+    programClipActiveRef.current = programStack.v1 != null || programStack.v2 != null;
+  }, [programStack]);
 
   const tick = useCallback((now: number) => {
     if (lastTickRef.current == null) lastTickRef.current = now;
@@ -1245,6 +1412,7 @@ export function useEditor() {
     selectedTransition,
     canEditTransitions,
     playheadContext,
+    programOverlayContext,
     a1PlayheadContext,
     setPlaying,
     setSourcePlaying,

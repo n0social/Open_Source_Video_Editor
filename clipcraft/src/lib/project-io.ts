@@ -6,7 +6,7 @@ import {
   type EditorProjectSnapshot,
   type OseprojSequence,
 } from "../oseproj";
-import type { A1TrackItem, MediaAsset, TimelineTrackItem } from "../types";
+import type { A1TrackItem, MediaAsset, TimelineTrackItem, VideoTrackFlags } from "../types";
 import {
   isTauri,
   pickOpenOseprojPath,
@@ -23,6 +23,8 @@ export type ProjectIoContext = {
   sequence: OseprojSequence;
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
+  v2Clips: TimelineTrackItem[];
+  videoTrackFlags: VideoTrackFlags;
   a1Clips: A1TrackItem[];
   a1Solo?: boolean;
   transitions?: EditorProjectSnapshot["transitions"];
@@ -88,6 +90,8 @@ async function writeProjectToPath(ctx: ProjectIoContext, path: string): Promise<
     sequence: ctx.sequence,
     assets: ctx.assets,
     clips: ctx.clips,
+    v2Clips: ctx.v2Clips,
+    videoTrackFlags: ctx.videoTrackFlags,
     a1Clips: ctx.a1Clips,
     a1Solo: ctx.a1Solo,
     transitions: ctx.transitions,

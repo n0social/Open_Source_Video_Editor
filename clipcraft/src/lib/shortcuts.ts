@@ -203,6 +203,8 @@ export type EditorShortcutActions = {
   insertSource: () => void;
   overwriteSource: () => void;
   rippleOverwriteSource: () => void;
+  placeSourceOnV2: () => void;
+  canPlaceSourceOnV2: boolean;
   replaceSourceInSelection: () => void;
   canReplaceSource: boolean;
   openImportTimeline: () => void;
@@ -383,6 +385,11 @@ export function handleEditorShortcutKey(
       if (key === "." && e.shiftKey) {
         e.preventDefault();
         actions.rippleOverwriteSource();
+        return true;
+      }
+      if (key === "'" && actions.canPlaceSourceOnV2) {
+        e.preventDefault();
+        actions.placeSourceOnV2();
         return true;
       }
     }

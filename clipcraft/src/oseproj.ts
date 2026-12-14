@@ -3,13 +3,15 @@ import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip
 import type { ProgramMonitorFit } from "./lib/sequenceSettings";
 import { withClipVideoDefaults } from "./clip-schema";
 import { isTimelineGap } from "./lib/timelineTrack";
-import type {
-  A1TimelineClip,
-  A1TrackItem,
-  ClipAudioLink,
-  MediaAsset,
-  TimelineTrackItem,
-  TimelineTransition,
+import {
+  DEFAULT_VIDEO_TRACK_FLAGS,
+  type A1TimelineClip,
+  type A1TrackItem,
+  type ClipAudioLink,
+  type MediaAsset,
+  type TimelineTrackItem,
+  type TimelineTransition,
+  type VideoTrackFlags,
 } from "./types";
 
 export const OSEPROJ_SCHEMA_ID = "clipcraft.oseproj" as const;
@@ -85,6 +87,11 @@ export type OseprojDocument = {
   bin: { assets: OseprojBinAsset[] };
   timeline: {
     clips: OseprojTimelineClip[];
+    v2Clips?: OseprojTimelineClip[];
+    v1Hidden?: boolean;
+    v2Hidden?: boolean;
+    v1Locked?: boolean;
+    v2Locked?: boolean;
     a1Clips?: OseprojA1Clip[];
     a1Solo?: boolean;
     transitions?: OseprojTransition[];
@@ -95,6 +102,8 @@ export type EditorProjectSnapshot = {
   sequence: OseprojSequence;
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
+  v2Clips: TimelineTrackItem[];
+  videoTrackFlags: VideoTrackFlags;
   a1Clips: A1TrackItem[];
   a1Solo?: boolean;
   transitions?: TimelineTransition[];
@@ -122,6 +131,71 @@ function asNumber(v: unknown, field: string): number {
 function asBool(v: unknown, field: string): boolean {
   if (typeof v !== "boolean") throw new Error(`Invalid .oseproj: ${field}`);
   return v;
+}
+
+function parseOseprojTimelineClip(
+  raw: unknown,
+  index: number,
+  field: string,
+): OseprojTimelineClip {
+  if (!isRecord(raw)) throw new Error(`${field}[${index}]`);
+  if (raw.kind === "gap") {
+    return {
+      id: asString(raw.id, "id"),
+      kind: "gap" as const,
+      duration: asNumber(raw.duration, "duration"),
+    };
+  }
+  return {
+    id: asString(raw.id, "id"),
+    assetId: asString(raw.assetId, "assetId"),
+    label: asString(raw.label, "label"),
+    trimIn: asNumber(raw.trimIn, "trimIn"),
+    trimOut: asNumber(raw.trimOut, "trimOut"),
+    audioTrimIn:
+      raw.audioTrimIn === undefined ? undefined : asNumber(raw.audioTrimIn, "audioTrimIn"),
+    audioTrimOut:
+      raw.audioTrimOut === undefined ? undefined : asNumber(raw.audioTrimOut, "audioTrimOut"),
+    audioLink:
+      raw.audioLink === undefined
+        ? undefined
+        : (asString(raw.audioLink, "audioLink") as ClipAudioLink),
+    audioGainDb:
+      raw.audioGainDb === undefined ? undefined : asNumber(raw.audioGainDb, "audioGainDb"),
+    audioMuted: raw.audioMuted === undefined ? undefined : asBool(raw.audioMuted, "audioMuted"),
+    transform: raw.transform as Partial<ClipTransform> | undefined,
+    color: raw.color as Partial<ClipColor> | undefined,
+    video: raw.video as Partial<ClipVideo> | undefined,
+    effects: raw.effects as ClipEffectStub[] | undefined,
+  };
+}
+
+function mapOseprojClipsToRuntime(
+  rows: OseprojTimelineClip[],
+  byId: Map<string, MediaAsset>,
+): TimelineTrackItem[] {
+  return rows.map((c) => {
+    if (c.kind === "gap") {
+      return { id: c.id, kind: "gap" as const, duration: c.duration ?? 0 };
+    }
+    return withClipVideoDefaults({
+      id: c.id,
+      assetId: c.assetId!,
+      sourcePath: byId.get(c.assetId!)?.path ?? "",
+      label: c.label ?? "",
+      trimIn: c.trimIn ?? 0,
+      trimOut: c.trimOut ?? 0,
+      audioTrimIn: c.audioTrimIn,
+      audioTrimOut: c.audioTrimOut,
+      audioLink: c.audioLink,
+      audioGainDb: c.audioGainDb,
+      audioMuted: c.audioMuted,
+      transform: c.transform,
+      color: c.color,
+      video: c.video,
+      effects: c.effects,
+    });
+  });
 }
 
 export function parseOseprojDocument(raw: unknown): OseprojDocument {
@@ -176,37 +250,26 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
       }),
     },
     timeline: {
-      clips: raw.timeline.clips.map((c, i) => {
-        if (!isRecord(c)) throw new Error(`timeline.clips[${i}]`);
-        if (c.kind === "gap") {
-          return {
-            id: asString(c.id, "id"),
-            kind: "gap" as const,
-            duration: asNumber(c.duration, "duration"),
-          };
-        }
-        return {
-          id: asString(c.id, "id"),
-          assetId: asString(c.assetId, "assetId"),
-          label: asString(c.label, "label"),
-          trimIn: asNumber(c.trimIn, "trimIn"),
-          trimOut: asNumber(c.trimOut, "trimOut"),
-          audioTrimIn:
-            c.audioTrimIn === undefined ? undefined : asNumber(c.audioTrimIn, "audioTrimIn"),
-          audioTrimOut:
-            c.audioTrimOut === undefined ? undefined : asNumber(c.audioTrimOut, "audioTrimOut"),
-          audioLink:
-            c.audioLink === undefined
-              ? undefined
-              : (asString(c.audioLink, "audioLink") as ClipAudioLink),
-          audioGainDb: c.audioGainDb === undefined ? undefined : asNumber(c.audioGainDb, "audioGainDb"),
-          audioMuted: c.audioMuted === undefined ? undefined : asBool(c.audioMuted, "audioMuted"),
-          transform: c.transform as Partial<ClipTransform> | undefined,
-          color: c.color as Partial<ClipColor> | undefined,
-          video: c.video as Partial<ClipVideo> | undefined,
-          effects: c.effects as ClipEffectStub[] | undefined,
-        };
-      }),
+      clips: raw.timeline.clips.map((c, i) => parseOseprojTimelineClip(c, i, "timeline.clips")),
+      v2Clips: Array.isArray(raw.timeline.v2Clips)
+        ? raw.timeline.v2Clips.map((c, i) => parseOseprojTimelineClip(c, i, "timeline.v2Clips"))
+        : undefined,
+      v1Hidden:
+        raw.timeline.v1Hidden === undefined
+          ? undefined
+          : asBool(raw.timeline.v1Hidden, "timeline.v1Hidden"),
+      v2Hidden:
+        raw.timeline.v2Hidden === undefined
+          ? undefined
+          : asBool(raw.timeline.v2Hidden, "timeline.v2Hidden"),
+      v1Locked:
+        raw.timeline.v1Locked === undefined
+          ? undefined
+          : asBool(raw.timeline.v1Locked, "timeline.v1Locked"),
+      v2Locked:
+        raw.timeline.v2Locked === undefined
+          ? undefined
+          : asBool(raw.timeline.v2Locked, "timeline.v2Locked"),
       a1Clips: Array.isArray(raw.timeline.a1Clips)
         ? raw.timeline.a1Clips.map((c, i) => {
             if (!isRecord(c)) throw new Error(`timeline.a1Clips[${i}]`);
@@ -255,42 +318,30 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
     },
   };
   const ids = new Set(doc.bin.assets.map((a) => a.id));
-  for (const c of doc.timeline.clips) {
-    if (c.kind === "gap") {
-      if ((c.duration ?? 0) <= 0) throw new Error(`Invalid gap duration on ${c.id}`);
-      continue;
+  const validateClipRows = (rows: OseprojTimelineClip[], label: string) => {
+    for (const c of rows) {
+      if (c.kind === "gap") {
+        if ((c.duration ?? 0) <= 0) throw new Error(`Invalid gap duration on ${c.id}`);
+        continue;
+      }
+      if (!c.assetId || !ids.has(c.assetId)) {
+        throw new Error(`Unknown assetId ${c.assetId} on ${label}`);
+      }
+      if ((c.trimOut ?? 0) <= (c.trimIn ?? 0)) throw new Error(`Invalid trim on ${c.id}`);
     }
-    if (!c.assetId || !ids.has(c.assetId)) throw new Error(`Unknown assetId ${c.assetId}`);
-    if ((c.trimOut ?? 0) <= (c.trimIn ?? 0)) throw new Error(`Invalid trim on ${c.id}`);
-  }
+  };
+  validateClipRows(doc.timeline.clips, "V1");
+  if (doc.timeline.v2Clips?.length) validateClipRows(doc.timeline.v2Clips, "V2");
   return doc;
 }
 
 export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnapshot {
   const assets = doc.bin.assets.map((a) => ({ ...a }));
   const byId = new Map(assets.map((a) => [a.id, a]));
-  const clips: TimelineTrackItem[] = doc.timeline.clips.map((c) => {
-    if (c.kind === "gap") {
-      return { id: c.id, kind: "gap" as const, duration: c.duration ?? 0 };
-    }
-    return withClipVideoDefaults({
-      id: c.id,
-      assetId: c.assetId!,
-      sourcePath: byId.get(c.assetId!)?.path ?? "",
-      label: c.label ?? "",
-      trimIn: c.trimIn ?? 0,
-      trimOut: c.trimOut ?? 0,
-      audioTrimIn: c.audioTrimIn,
-      audioTrimOut: c.audioTrimOut,
-      audioLink: c.audioLink,
-      audioGainDb: c.audioGainDb,
-      audioMuted: c.audioMuted,
-      transform: c.transform,
-      color: c.color,
-      video: c.video,
-      effects: c.effects,
-    });
-  });
+  const clips = mapOseprojClipsToRuntime(doc.timeline.clips, byId);
+  const v2Clips = doc.timeline.v2Clips?.length
+    ? mapOseprojClipsToRuntime(doc.timeline.v2Clips, byId)
+    : [];
   const a1Clips: A1TrackItem[] = doc.timeline.a1Clips?.length
     ? doc.timeline.a1Clips.map((c) => {
         if (c.kind === "gap") {
@@ -315,13 +366,54 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
     sequence: doc.sequence,
     assets,
     clips,
+    v2Clips,
+    videoTrackFlags: {
+      v1Hidden: doc.timeline.v1Hidden ?? false,
+      v2Hidden: doc.timeline.v2Hidden ?? false,
+      v1Locked: doc.timeline.v1Locked ?? false,
+      v2Locked: doc.timeline.v2Locked ?? false,
+    },
     a1Clips,
     a1Solo: doc.timeline.a1Solo,
     transitions: doc.timeline.transitions?.map((t) => ({ ...t })),
   };
 }
 
+function runtimeClipToOseproj(c: TimelineTrackItem): OseprojTimelineClip {
+  if (isTimelineGap(c)) {
+    return { id: c.id, kind: "gap" as const, duration: c.duration };
+  }
+  const {
+    transform,
+    color,
+    video,
+    effects,
+    audioLink,
+    audioGainDb,
+    audioMuted,
+    audioTrimIn,
+    audioTrimOut,
+  } = withClipVideoDefaults(c);
+  return {
+    id: c.id,
+    assetId: c.assetId,
+    label: c.label,
+    trimIn: c.trimIn,
+    trimOut: c.trimOut,
+    transform,
+    color,
+    video,
+    ...(audioTrimIn !== undefined ? { audioTrimIn } : {}),
+    ...(audioTrimOut !== undefined ? { audioTrimOut } : {}),
+    ...(audioLink ? { audioLink } : {}),
+    ...(audioGainDb !== undefined ? { audioGainDb } : {}),
+    ...(audioMuted !== undefined ? { audioMuted } : {}),
+    ...(effects?.length ? { effects } : {}),
+  };
+}
+
 export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): OseprojDocument {
+  const flags = snapshot.videoTrackFlags;
   return {
     schema: OSEPROJ_SCHEMA_ID,
     version: OSEPROJ_VERSION,
@@ -329,38 +421,12 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
     sequence: snapshot.sequence,
     bin: { assets: snapshot.assets.map((a) => ({ ...a })) },
     timeline: {
-      clips: snapshot.clips.map((c) => {
-        if (isTimelineGap(c)) {
-          return { id: c.id, kind: "gap" as const, duration: c.duration };
-        }
-        const {
-          transform,
-          color,
-          video,
-          effects,
-          audioLink,
-          audioGainDb,
-          audioMuted,
-          audioTrimIn,
-          audioTrimOut,
-        } = withClipVideoDefaults(c);
-        return {
-          id: c.id,
-          assetId: c.assetId,
-          label: c.label,
-          trimIn: c.trimIn,
-          trimOut: c.trimOut,
-          transform,
-          color,
-          video,
-          ...(audioTrimIn !== undefined ? { audioTrimIn } : {}),
-          ...(audioTrimOut !== undefined ? { audioTrimOut } : {}),
-          ...(audioLink ? { audioLink } : {}),
-          ...(audioGainDb !== undefined ? { audioGainDb } : {}),
-          ...(audioMuted !== undefined ? { audioMuted } : {}),
-          ...(effects?.length ? { effects } : {}),
-        };
-      }),
+      clips: snapshot.clips.map(runtimeClipToOseproj),
+      ...(snapshot.v2Clips.length ? { v2Clips: snapshot.v2Clips.map(runtimeClipToOseproj) } : {}),
+      ...(flags.v1Hidden ? { v1Hidden: true } : {}),
+      ...(flags.v2Hidden ? { v2Hidden: true } : {}),
+      ...(flags.v1Locked ? { v1Locked: true } : {}),
+      ...(flags.v2Locked ? { v2Locked: true } : {}),
       a1Clips: snapshot.a1Clips.map((c) => {
         if (isTimelineGap(c)) {
           return { id: c.id, kind: "gap" as const, duration: c.duration };
@@ -399,6 +465,8 @@ export function defaultProjectSnapshot(title = "Untitled Project"): EditorProjec
     sequence: { ...DEFAULT_SEQUENCE, id: crypto.randomUUID() },
     assets: [],
     clips: [],
+    v2Clips: [],
+    videoTrackFlags: { ...DEFAULT_VIDEO_TRACK_FLAGS },
     a1Clips: [],
     transitions: [],
   };

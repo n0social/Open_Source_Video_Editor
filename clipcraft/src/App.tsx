@@ -83,6 +83,7 @@ export default function App() {
     selectedTransition,
     canEditTransitions,
     playheadContext,
+    programOverlayContext,
     a1PlayheadContext,
     setPlaying,
     setSourcePlaying,
@@ -122,6 +123,8 @@ export default function App() {
       sequence: projectSequence,
       assets: state.assets,
       clips: state.clips,
+      v2Clips: state.v2Clips,
+      videoTrackFlags: state.videoTrackFlags,
       a1Clips: state.a1Clips,
       a1Solo: state.a1Solo,
       transitions: state.transitions,
@@ -132,6 +135,8 @@ export default function App() {
       projectSequence,
       state.assets,
       state.clips,
+      state.v2Clips,
+      state.videoTrackFlags,
       state.a1Clips,
       state.a1Solo,
       state.transitions,
@@ -145,7 +150,15 @@ export default function App() {
       return;
     }
     setProjectDirty(true);
-  }, [state.assets, state.clips, state.a1Clips, state.a1Solo, state.transitions]);
+  }, [
+    state.assets,
+    state.clips,
+    state.v2Clips,
+    state.videoTrackFlags,
+    state.a1Clips,
+    state.a1Solo,
+    state.transitions,
+  ]);
 
   useEffect(() => {
     dispatch({ type: "SET_SEQUENCE_FPS", fps: projectSequence.fps });
@@ -282,6 +295,8 @@ export default function App() {
         },
         exportNormalizePeak,
         state.transitions,
+        state.v2Clips,
+        !state.videoTrackFlags.v2Hidden,
       );
       if (!sawExportFinished) {
         showBanner(`Saved to ${output}`, "success");
@@ -353,6 +368,8 @@ export default function App() {
       sequence: OseprojSequence;
       assets: MediaAsset[];
       clips: TimelineTrackItem[];
+      v2Clips?: TimelineTrackItem[];
+      videoTrackFlags?: import("./types").VideoTrackFlags;
       a1Clips: A1TrackItem[];
       a1Solo?: boolean;
       transitions?: import("./types").TimelineTransition[];
@@ -363,6 +380,8 @@ export default function App() {
         type: "REPLACE_PROJECT",
         assets: loaded.assets,
         clips: loaded.clips,
+        v2Clips: loaded.v2Clips,
+        videoTrackFlags: loaded.videoTrackFlags,
         a1Clips: loaded.a1Clips,
         a1Solo: loaded.a1Solo,
         transitions: loaded.transitions,
@@ -573,6 +592,8 @@ export default function App() {
       insertSource: () => dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" }),
       overwriteSource: () => dispatch({ type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }),
       rippleOverwriteSource: () => dispatch({ type: "RIPPLE_OVERWRITE_SOURCE_AT_PLAYHEAD" }),
+      placeSourceOnV2: () => dispatch({ type: "PLACE_SOURCE_ON_V2_AT_PLAYHEAD" }),
+      canPlaceSourceOnV2: Boolean(sourceAsset?.hasVideo),
       replaceSourceInSelection: () => dispatch({ type: "REPLACE_SOURCE_IN_SELECTED_CLIP" }),
       canReplaceSource: Boolean(sourceAsset?.hasVideo && canEditClip && selectedClip),
       openImportTimeline: () => openImportDialog("timeline"),
@@ -673,6 +694,14 @@ export default function App() {
     [dispatch, state.playhead],
   );
 
+  const placeBinAssetOnV2 = useCallback(
+    (assetId: string, dropTime: number) => {
+      scrubTo(dropTime);
+      dispatch({ type: "PLACE_ASSET_ON_V2", assetId, mode: "at_playhead" });
+    },
+    [dispatch, scrubTo],
+  );
+
   const selectedSourceDuration = selectedClip
     ? state.assets.find((a) => a.id === selectedClip.assetId)?.duration
     : undefined;
@@ -750,6 +779,7 @@ export default function App() {
           isActive={state.activeMonitor === "program"}
           onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" })}
           context={playheadContext}
+          overlayContext={programOverlayContext}
           isPlaying={state.isPlaying}
           playbackRate={state.programPlaybackRate}
           playhead={state.playhead}
@@ -783,6 +813,14 @@ export default function App() {
       timeline={
         <TimelineChrome
           clips={state.clips}
+          v2Clips={state.v2Clips}
+          v1Hidden={state.videoTrackFlags.v1Hidden}
+          v2Hidden={state.videoTrackFlags.v2Hidden}
+          v1Locked={state.videoTrackFlags.v1Locked}
+          v2Locked={state.videoTrackFlags.v2Locked}
+          onToggleVideoTrackFlag={(track, flag, value) =>
+            dispatch({ type: "SET_VIDEO_TRACK_FLAG", track, flag, value })
+          }
           transitions={transitions}
           selectedTransitionId={state.selectedTransitionId}
           onSelectTransition={(id) => dispatch({ type: "SELECT_TRANSITION", id })}
@@ -828,6 +866,7 @@ export default function App() {
             canEditClip && canSplitAtTime(state.clips, t, state.transitions, sequenceFps)
           }
           onDropBinAsset={placeBinAssetOnTimeline}
+          onDropBinAssetOnV2={placeBinAssetOnV2}
           onDropBinAssetOnA1={placeBinAssetOnA1}
           onBeginTrimGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
           onTrimClip={(id, patch, skipHistory, options) =>
