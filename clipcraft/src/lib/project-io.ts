@@ -9,8 +9,8 @@ import {
 import type { A1TrackItem, MediaAsset, TimelineTrackItem, VideoTrackFlags } from "../types";
 import {
   isTauri,
-  pickOpenOseprojPath,
-  pickSaveOseprojPath,
+  pickOpenProjectPath,
+  pickSaveProjectPath,
   probeMedia,
   readTextFile,
   writeTextFile,
@@ -52,8 +52,8 @@ async function refreshAssetsFromDisk(assets: MediaAsset[]): Promise<MediaAsset[]
 }
 
 export async function openProjectFromDialog(): Promise<LoadedProject | null> {
-  if (!isTauri()) throw new Error("Open project requires the ClipCraft desktop app.");
-  const path = await pickOpenOseprojPath();
+  if (!isTauri()) throw new Error("Open project requires the RenderEdit Studio desktop app.");
+  const path = await pickOpenProjectPath();
   if (!path) return null;
   return openProjectFile(path);
 }
@@ -71,8 +71,8 @@ export async function openProjectFile(path: string): Promise<LoadedProject> {
 }
 
 export async function saveProjectAs(ctx: ProjectIoContext): Promise<{ path: string } | null> {
-  if (!isTauri()) throw new Error("Save project requires the ClipCraft desktop app.");
-  const path = await pickSaveOseprojPath(ctx.projectPath ?? undefined);
+  if (!isTauri()) throw new Error("Save project requires the RenderEdit Studio desktop app.");
+  const path = await pickSaveProjectPath(ctx.projectPath ?? undefined);
   if (!path) return null;
   await writeProjectToPath(ctx, path);
   return { path };

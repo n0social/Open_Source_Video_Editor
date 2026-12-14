@@ -2,7 +2,7 @@
 
 What the **open-source offline video editor** in this repo will include. We take **basic editing patterns** from professional tools and ship them in small, offline-friendly releases—without cloud accounts, ads, or export watermarks.
 
-**App name:** TBD (repo: [Open_Source_Video_Editor](https://github.com/n0social/Open_Source_Video_Editor); code in [`clipcraft/`](../clipcraft/) until renamed).
+**App name:** **RenderEdit Studio** (user-facing; repo folder stays [`clipcraft/`](../clipcraft/) for now).
 
 **Implementation plan:** [`BUILDSET.md`](./BUILDSET.md) maps every item below to build tasks and versions.
 
@@ -153,8 +153,9 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.2 — Projects
 
-- [ ] **Save project** (`.oseproj` or similar JSON): bin, sequence, trims, not duplicate media
-- [ ] **Open project**; relink missing media dialog
+- [x] **Save project** (`.prj` JSON): bin, sequence, trims, not duplicate media (legacy `.oseproj` opens)
+- [x] **Welcome** start / open on launch (desktop open dialog filters `.prj`)
+- [ ] **Open project** relink missing media dialog
 - [ ] **Recent projects** list on home/start
 - [ ] Autosave every N minutes (optional toggle)
 - [ ] New project / close project

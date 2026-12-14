@@ -1,5 +1,6 @@
-# ClipCraft build queue (coordinator)
+# ClipCraft / RenderEdit Studio build queue (coordinator)
 
+**Product:** RenderEdit Studio (rebrand — see [`RENDEREDIT_REBRAND.md`](./RENDEREDIT_REBRAND.md))  
 **Integration branch:** `cursor/clipcraft-mvp-8a33`  
 **Assignments:** [`BUILD_AGENT_ASSIGNMENTS.md`](./BUILD_AGENT_ASSIGNMENTS.md) · **Tasks:** [`BUILDSET.md`](./BUILDSET.md)
 
@@ -31,6 +32,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **V1.1** Source monitor scaffold (B-1.1-01) — **Agent-Editor-Core** (`cursor/v11-source-io-8a33`, **#35** re-land; base was `afa49a3` without monitor)
 - [x] **V1.1** Three-point editing (insert/overwrite, subclip, bin drag B-1.1-05–08) — **#32** `cursor/v11-io-insert-overwrite-8a33`
 - [x] **V1.2** Projects `.oseproj` (B-1.2-01) — **Agent-Schema** **#34** `cursor/v12-projects-8a33`
+- [x] **Rebrand + welcome + `.prj`** — RenderEdit Studio, launch welcome hub, `.prj` save/open (legacy `.oseproj` read) — `cursor/renderedit-welcome-prj-8a33`
 - [x] **V1.3** Shortcuts & JKL — **Agent-Playback** (`cursor/v13-shortcuts-8a33`)
 - [x] **Pre-V1.4** UI stub chrome (tabs + inspector placeholders) — **#39** `cursor/ui-stubs-polish-8a33`
 

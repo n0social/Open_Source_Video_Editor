@@ -1,4 +1,4 @@
-# ClipCraft (Open Source Video Editor)
+# RenderEdit Studio (Open Source Video Editor)
 
 Tauri 2 + React + TypeScript desktop app. See repo root [`README.md`](../README.md) for product context and [`docs/BUILDSET.md`](../docs/BUILDSET.md) for the implementation plan.
 

@@ -29,7 +29,7 @@ export function Toolbar({
           ▶
         </span>
         <div>
-          <strong>ClipCraft</strong>
+          <strong>RenderEdit Studio</strong>
           <span className="brand-sub">Offline video editor</span>
         </div>
       </div>

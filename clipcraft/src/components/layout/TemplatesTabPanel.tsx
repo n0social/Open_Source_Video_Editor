@@ -13,7 +13,7 @@ export function TemplatesTabPanel() {
         <h2 className="templates-tab__title">Starter templates</h2>
         <p className="muted small templates-tab__lede">
           Curated project starters (titles, lower thirds, timing) land after{" "}
-          <strong>V1.2</strong> once <code className="templates-tab__code">.oseproj</code> save and
+          <strong>V1.2</strong> once <code className="templates-tab__code">.prj</code> save and
           multi-track editing ship. Browse-only samples below are decorative.
         </p>
       </header>

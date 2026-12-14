@@ -12,6 +12,7 @@ import { useClipThumbnails } from "./hooks/useClipThumbnails";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { ShortcutOverlay } from "./components/ShortcutOverlay";
+import { WelcomeScreen } from "./components/WelcomeScreen";
 import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
   openProjectFromDialog,
@@ -49,7 +50,7 @@ import type {
   TimelineTrackItem,
 } from "./types";
 
-const HELP_DOCS_URL = "https://clipcraft.dev/docs";
+const HELP_DOCS_URL = "https://github.com/n0social/Open_Source_Video_Editor/blob/main/docs/FEATURES.md";
 
 const EXPORT_QUALITY_HINT: Record<ExportQuality, string> = {
   high: "CRF 18 — best quality, slower encode; keeps source resolution.",
@@ -69,6 +70,7 @@ function basename(path: string): string {
 
 type BannerKind = "info" | "success" | "error";
 type BannerState = { message: string; kind: BannerKind };
+type AppPhase = "welcome" | "editor";
 
 export default function App() {
   const {
@@ -135,6 +137,7 @@ export default function App() {
   );
   const [projectDirty, setProjectDirty] = useState(false);
   const [shortcutOverlayOpen, setShortcutOverlayOpen] = useState(false);
+  const [appPhase, setAppPhase] = useState<AppPhase>("welcome");
   const projectHydratingRef = useRef(false);
 
   const projectIoContext: ProjectIoContext = useMemo(
@@ -201,7 +204,7 @@ export default function App() {
   const runImport = useCallback(
     async (appendToTimeline: boolean) => {
       if (!isTauri()) {
-        showBanner("Import requires the ClipCraft desktop app.", "error");
+        showBanner("Import requires the RenderEdit Studio desktop app.", "error");
         return;
       }
       try {
@@ -224,7 +227,7 @@ export default function App() {
           };
           if (frameRatesDiffer(asset.sourceFps, projectSequence.fps)) {
             showBanner(
-              `"${asset.name}" is ~${asset.sourceFps?.toFixed(2)} fps; sequence is ${projectSequence.fps} fps. ClipCraft uses sequence fps on export (conform).`,
+              `"${asset.name}" is ~${asset.sourceFps?.toFixed(2)} fps; sequence is ${projectSequence.fps} fps. RenderEdit Studio uses sequence fps on export (conform).`,
               "info",
             );
           }
@@ -253,7 +256,7 @@ export default function App() {
   const openImportDialog = useCallback(
     (destination: ImportDestination = "timeline") => {
       if (!isTauri()) {
-        showBanner("Import requires the ClipCraft desktop app.", "error");
+        showBanner("Import requires the RenderEdit Studio desktop app.", "error");
         return;
       }
       setImportDestination(destination);
@@ -272,7 +275,7 @@ export default function App() {
 
   const runExport = useCallback(async () => {
     if (!isTauri()) {
-      showBanner("Export requires the ClipCraft desktop app.", "error");
+      showBanner("Export requires the RenderEdit Studio desktop app.", "error");
       return;
     }
     if (!canExportTimeline(state.clips, state.a1Clips)) {
@@ -413,13 +416,58 @@ export default function App() {
       setProjectSequence(loaded.sequence);
       setProjectPath(loaded.projectPath);
       setProjectDirty(false);
+      setAppPhase("editor");
     },
     [dispatch],
   );
 
+  const applyEmptyProject = useCallback(() => {
+    const snap = defaultProjectSnapshot();
+    projectHydratingRef.current = true;
+    dispatch({
+      type: "REPLACE_PROJECT",
+      assets: snap.assets,
+      clips: snap.clips,
+      v2Clips: snap.v2Clips,
+      videoTrackFlags: snap.videoTrackFlags,
+      a1Clips: snap.a1Clips,
+      transitions: snap.transitions,
+      sequenceFps: snap.sequence.fps,
+    });
+    setProjectTitle(snap.title);
+    setProjectSequence(snap.sequence);
+    setProjectPath(null);
+    setProjectDirty(false);
+    setAppPhase("editor");
+  }, [dispatch]);
+
+  const startNewProjectFromWelcome = useCallback(() => {
+    applyEmptyProject();
+  }, [applyEmptyProject]);
+
+  const openProjectFromWelcome = useCallback(async () => {
+    if (!isTauri()) {
+      showBanner("Open project requires the RenderEdit Studio desktop app.", "error");
+      return;
+    }
+    try {
+      const loaded = await openProjectFromDialog();
+      if (!loaded) return;
+      applyLoadedProject(loaded);
+      showBanner(`Opened ${loaded.projectPath}`, "success");
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    }
+  }, [applyLoadedProject, showBanner]);
+
+  const returnToWelcome = useCallback(() => {
+    setAppPhase("welcome");
+    showBanner("Welcome hub — start a new project or open a .prj file.", "info");
+  }, [showBanner]);
+
   const runOpenProject = useCallback(async () => {
     if (!isTauri()) {
-      showBanner("Open project requires the ClipCraft desktop app.", "error");
+      showBanner("Open project requires the RenderEdit Studio desktop app.", "error");
       return;
     }
     try {
@@ -458,7 +506,7 @@ export default function App() {
 
   const openExportDialog = useCallback(() => {
     if (!isTauri()) {
-      showBanner("Export requires the ClipCraft desktop app.", "error");
+      showBanner("Export requires the RenderEdit Studio desktop app.", "error");
       return;
     }
     if (!canExportTimeline(state.clips, state.a1Clips)) {
@@ -678,7 +726,8 @@ export default function App() {
           hasSourceAsset: !!sourceAsset,
           programIsPlaying: state.isPlaying,
           sourceIsPlaying: state.sourceIsPlaying,
-          blockForModal: exportDialogOpen || importDialogOpen || shortcutOverlayOpen,
+          blockForModal:
+            exportDialogOpen || importDialogOpen || shortcutOverlayOpen || appPhase === "welcome",
         },
         shortcutActions,
       );
@@ -696,6 +745,7 @@ export default function App() {
     state.activeMonitor,
     state.isPlaying,
     state.sourceIsPlaying,
+    appPhase,
   ]);
 
   const placeBinAssetOnA1 = useCallback(
@@ -730,6 +780,16 @@ export default function App() {
     ? state.assets.find((a) => a.id === selectedClip.assetId)?.duration
     : undefined;
 
+  if (appPhase === "welcome") {
+    return (
+      <WelcomeScreen
+        onStartNewProject={startNewProjectFromWelcome}
+        onOpenExistingProject={() => void openProjectFromWelcome()}
+        desktopOnly={!isTauri()}
+      />
+    );
+  }
+
   return (
     <>
     <EditorLayout
@@ -737,7 +797,7 @@ export default function App() {
         <TopBar
           ref={exportButtonRef}
           projectTitle={projectTitle}
-          projectVersion="oseproj v1"
+          projectVersion=".prj v1"
           projectDirty={projectDirty}
           onOpenProject={() => void runOpenProject()}
           onSaveProject={() => void runSaveProject()}
@@ -750,6 +810,7 @@ export default function App() {
           onHelp={() => {
             window.open(HELP_DOCS_URL, "_blank", "noopener,noreferrer");
           }}
+          onCloseToWelcome={returnToWelcome}
         />
       }
       notices={
