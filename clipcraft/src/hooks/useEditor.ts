@@ -14,6 +14,8 @@ import { isTimelineClip, isTimelineGap, trackItemDuration } from "../lib/timelin
 import {
   insertClipAtPlayhead,
   overwriteClipAtPlayhead,
+  replaceClipWithSource,
+  rippleOverwriteAtPlayhead,
   timelineClipFromAsset,
 } from "../lib/sourceTimelineEdit";
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
@@ -95,6 +97,8 @@ type Action =
   | { type: "SET_SOURCE_MARK_OUT" }
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
   | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
+  | { type: "RIPPLE_OVERWRITE_SOURCE_AT_PLAYHEAD" }
+  | { type: "REPLACE_SOURCE_IN_SELECTED_CLIP"; clipId?: string }
   | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
   | { type: "PLACE_ASSET_ON_A1"; assetId: string; mode: "append" | "at_playhead" }
   | { type: "DETACH_AUDIO"; videoClipId: string }
@@ -151,6 +155,21 @@ function focusSource(state: State, assetId: string): State {
 function marksForAssetPlacement(state: State, assetId: string): SourceIoMarks {
   if (state.sourceAssetId === assetId) return state.sourceMarks;
   return { markIn: null, markOut: null };
+}
+
+function sourceVideoAsset(state: State): MediaAsset | undefined {
+  const id = state.sourceAssetId;
+  if (!id) return undefined;
+  const asset = state.assets.find((a) => a.id === id);
+  return asset?.hasVideo ? asset : undefined;
+}
+
+function timelineClipFromSourceState(state: State): TimelineClip | null {
+  const asset = sourceVideoAsset(state);
+  if (!asset) return null;
+  const raw = timelineClipFromAsset(asset, state.sourceMarks, newId());
+  const clip = withDefaultAudioLink(raw, asset);
+  return clipDuration(clip) > 0 ? clip : null;
 }
 
 function placeClipOnTimeline(
@@ -292,6 +311,50 @@ function reducer(state: State, action: Action): State {
     case "OVERWRITE_SOURCE_AT_PLAYHEAD": {
       const asset = state.sourceAssetId ? state.assets.find((a) => a.id === state.sourceAssetId) : undefined;
       return asset ? placeClipOnTimeline(state, asset, state.sourceMarks, "overwrite") : state;
+    }
+    case "RIPPLE_OVERWRITE_SOURCE_AT_PLAYHEAD": {
+      const incoming = timelineClipFromSourceState(state);
+      if (!incoming) return state;
+      const hitBefore = clipAtTimelineTime(state.clips, state.playhead);
+      if (!hitBefore) return state;
+      const asset = sourceVideoAsset(state);
+      const nextClips = rippleOverwriteAtPlayhead(
+        state.clips,
+        state.playhead,
+        incoming,
+        asset?.duration,
+      );
+      const a1Clips = syncA1(state, nextClips);
+      return focusProgram({
+        ...state,
+        clips: nextClips,
+        a1Clips,
+        selectedClipId: hitBefore.clip.id,
+        playhead: state.playhead,
+      });
+    }
+    case "REPLACE_SOURCE_IN_SELECTED_CLIP": {
+      const targetId = action.clipId ?? state.selectedClipId;
+      if (!computeCanEditClip(state.activeMonitor, targetId)) return state;
+      if (!targetId) return state;
+      const incoming = timelineClipFromSourceState(state);
+      if (!incoming) return state;
+      const asset = sourceVideoAsset(state);
+      const nextClips = replaceClipWithSource(
+        state.clips,
+        targetId,
+        incoming,
+        true,
+        asset?.duration,
+      );
+      if (nextClips === state.clips) return state;
+      const a1Clips = syncA1(state, nextClips);
+      return focusProgram({
+        ...state,
+        clips: nextClips,
+        a1Clips,
+        selectedClipId: targetId,
+      });
     }
     case "PLACE_ASSET_ON_TIMELINE": {
       const asset = state.assets.find((a) => a.id === action.assetId);

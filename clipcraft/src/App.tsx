@@ -529,6 +529,9 @@ export default function App() {
       setSourceMarkOut: () => dispatch({ type: "SET_SOURCE_MARK_OUT" }),
       insertSource: () => dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" }),
       overwriteSource: () => dispatch({ type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }),
+      rippleOverwriteSource: () => dispatch({ type: "RIPPLE_OVERWRITE_SOURCE_AT_PLAYHEAD" }),
+      replaceSourceInSelection: () => dispatch({ type: "REPLACE_SOURCE_IN_SELECTED_CLIP" }),
+      canReplaceSource: Boolean(sourceAsset?.hasVideo && canEditClip && selectedClip),
       openImportTimeline: () => openImportDialog("timeline"),
       openImportBin: () => openImportDialog("bin"),
       openProject: () => void runOpenProject(),
@@ -565,6 +568,9 @@ export default function App() {
       defaultDeleteMode,
       deleteSelection,
       state.selectedClipId,
+      sourceAsset,
+      canEditClip,
+      selectedClip,
     ],
   );
 
@@ -772,6 +778,11 @@ export default function App() {
           onDefaultDeleteModeChange={(mode) => {
             setDefaultDeleteMode(mode);
             writeDefaultDeleteMode(mode);
+          }}
+          canReplaceFromSource={Boolean(sourceAsset?.hasVideo && canEditClip)}
+          onReplaceClipFromSource={(clipId) => {
+            if (!sourceAsset?.hasVideo) return;
+            dispatch({ type: "REPLACE_SOURCE_IN_SELECTED_CLIP", clipId });
           }}
         />
       }

@@ -204,9 +204,9 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps |
 |----|------|------|-------------|------|
-| B-1.9-01 | FE | Replace edit from source selection | replace | B-1.1, V1.0 |
-| B-1.9-02 | FE | Ripple overwrite length change | ripple OW | B-1.6 |
-| B-1.9-03 | UI | Context menu: Replace | menu | B-1.9-01 |
+| B-1.9-01 | FE | Replace edit from source selection | replace | B-1.1, V1.0 | done |
+| B-1.9-02 | FE | Ripple overwrite length change | ripple OW | B-1.6 | done |
+| B-1.9-03 | UI | Context menu: Replace | menu | B-1.9-01 | done |
 
 ---
 

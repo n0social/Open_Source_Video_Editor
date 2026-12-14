@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
@@ -60,6 +60,8 @@ export type TimelineChromeProps = {
   clipThumbnails?: Record<string, string | null>;
   defaultDeleteMode?: DeleteMode;
   onDefaultDeleteModeChange?: (mode: DeleteMode) => void;
+  canReplaceFromSource?: boolean;
+  onReplaceClipFromSource?: (clipId: string) => void;
 };
 
 export function TimelineChrome({
@@ -94,9 +96,29 @@ export function TimelineChrome({
   clipThumbnails,
   defaultDeleteMode = "lift",
   onDefaultDeleteModeChange,
+  canReplaceFromSource = false,
+  onReplaceClipFromSource,
 }: TimelineChromeProps) {
+  const clipMenuId = useId();
+  const [clipMenu, setClipMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
   const pxPerSec = pxPerSecFromZoomPercent(zoomPercent);
   const width = Math.max(duration * pxPerSec, 480);
+
+  useEffect(() => {
+    if (!clipMenu) return;
+    const close = () => setClipMenu(null);
+    const onPointer = (e: MouseEvent) => {
+      const menu = document.getElementById(clipMenuId);
+      if (menu?.contains(e.target as Node)) return;
+      close();
+    };
+    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [clipMenu, clipMenuId]);
   const trackRowH = TRACK_ROW_COMPACT;
   const a1RowH = a1Expanded ? TRACK_ROW_AUDIO_EXPANDED : TRACK_ROW_COMPACT;
   const razorMode = activeTool === "razor";
@@ -366,6 +388,12 @@ export function TimelineChrome({
                     <button
                       type="button"
                       className={`clip-block ${selected ? "selected" : ""}`}
+                      onContextMenu={(ev) => {
+                        if (!onReplaceClipFromSource || !canReplaceFromSource) return;
+                        ev.preventDefault();
+                        onSelect(clip.id);
+                        setClipMenu({ clipId: clip.id, x: ev.clientX, y: ev.clientY });
+                      }}
                       onClick={(ev) => {
                         ev.stopPropagation();
                         if (razorMode && onSliceAtTime) {
@@ -586,6 +614,28 @@ export function TimelineChrome({
           </button>
         )}
       </footer>
+      {clipMenu && onReplaceClipFromSource ? (
+        <ul
+          id={clipMenuId}
+          className="timeline-clip-menu"
+          role="menu"
+          style={{ left: clipMenu.x, top: clipMenu.y }}
+        >
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              className="timeline-clip-menu__item"
+              onClick={() => {
+                onReplaceClipFromSource(clipMenu.clipId);
+                setClipMenu(null);
+              }}
+            >
+              Replace from source selection
+            </button>
+          </li>
+        </ul>
+      ) : null}
     </section>
   );
 }
