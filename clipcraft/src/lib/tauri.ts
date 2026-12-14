@@ -89,7 +89,7 @@ export async function pickExportPath(): Promise<string | null> {
 const OSEPROJ_FILTER = {
   name: "ClipCraft project",
   extensions: ["oseproj"],
-} as const;
+};
 
 export async function pickOpenOseprojPath(): Promise<string | null> {
   const selected = await open({
