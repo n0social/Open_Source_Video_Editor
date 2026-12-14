@@ -620,6 +620,23 @@ export default function App() {
     [dispatch, relinkMissing, showBanner],
   );
 
+  const relinkBatchComplete = useCallback(
+    (result: { updated: MediaAsset[]; remaining: MediaAsset[] }) => {
+      for (const asset of result.updated) {
+        dispatch({ type: "UPDATE_ASSET", asset });
+      }
+      setRelinkMissing(result.remaining);
+      if (result.updated.length > 0) {
+        setProjectDirty(true);
+        const n = result.updated.length;
+        showBanner(`Relinked ${n} file${n === 1 ? "" : "s"} from folder`, "success");
+      } else {
+        showBanner("No matching file names in that folder.", "error");
+      }
+    },
+    [dispatch, showBanner],
+  );
+
   const dismissRecovery = useCallback(() => {
     setRecoveryDialogOpen(false);
     setRecoveryOffer(null);
@@ -1812,6 +1829,8 @@ export default function App() {
         busyAssetId={relinkBusyId}
         onRelink={(id) => void relinkMissingAsset(id)}
         onSkip={(id) => setRelinkMissing((prev) => prev.filter((a) => a.id !== id))}
+        onBatchRelinkComplete={relinkBatchComplete}
+        onBatchRelinkError={(msg) => showBanner(msg, "error")}
         onDone={() => setRelinkDialogOpen(false)}
       />
     </>

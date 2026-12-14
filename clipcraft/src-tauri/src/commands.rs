@@ -177,6 +177,46 @@ pub fn path_exists(path: String) -> bool {
   std::path::Path::new(&path).is_file()
 }
 
+const RELINK_MEDIA_EXTENSIONS: &[&str] = &[
+  "mp4", "mov", "mkv", "webm", "avi", "m4v", "mp3", "wav", "aac", "m4a", "flac", "ogg",
+];
+
+fn is_relink_media_file(path: &std::path::Path) -> bool {
+  if !path.is_file() {
+    return false;
+  }
+  path
+    .extension()
+    .and_then(|e| e.to_str())
+    .map(|e| RELINK_MEDIA_EXTENSIONS.iter().any(|ext| ext.eq_ignore_ascii_case(e)))
+    .unwrap_or(false)
+}
+
+/// Lists media files in a folder (non-recursive) for batch relink by basename.
+#[tauri::command]
+pub fn list_media_files_in_folder(folder: String) -> Result<Vec<String>, String> {
+  let dir = std::path::Path::new(&folder);
+  if !dir.is_dir() {
+    return Err(format!("Not a folder: {folder}"));
+  }
+  let read = std::fs::read_dir(dir).map_err(|e| format!("Read folder {}: {e}", folder))?;
+  let mut out = Vec::new();
+  for entry in read {
+    let entry = entry.map_err(|e| format!("Read folder entry: {e}"))?;
+    let path = entry.path();
+    if is_relink_media_file(&path) {
+      out.push(
+        path
+          .into_os_string()
+          .into_string()
+          .map_err(|_| "Media path is not UTF-8".to_string())?,
+      );
+    }
+  }
+  out.sort();
+  Ok(out)
+}
+
 /// File mtime in milliseconds since UNIX epoch, or `None` if missing / unreadable.
 #[tauri::command]
 pub fn path_modified_time_ms(path: String) -> Option<u64> {

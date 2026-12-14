@@ -4,8 +4,8 @@ mod ffmpeg;
 
 use commands::{
   export_project, ffmpeg_audio_peaks, ffmpeg_clip_thumbnail, ffmpeg_probe, ffmpeg_version_info,
-  path_exists, path_modified_time_ms, read_app_data_file, read_text_file, write_app_data_file,
-  write_text_file,
+  list_media_files_in_folder, path_exists, path_modified_time_ms, read_app_data_file,
+  read_text_file, write_app_data_file, write_text_file,
   ExportGuard,
 };
 use tauri::{Emitter, WindowEvent};
@@ -25,6 +25,7 @@ pub fn run() {
       read_text_file,
       write_text_file,
       path_exists,
+      list_media_files_in_folder,
       path_modified_time_ms,
       read_app_data_file,
       write_app_data_file,

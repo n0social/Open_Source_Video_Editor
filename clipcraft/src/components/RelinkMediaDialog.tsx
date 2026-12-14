@@ -1,4 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  pickRelinkMediaFolder,
+  relinkMissingAssetsFromFolder,
+  type BatchRelinkFromFolderResult,
+} from "../lib/mediaRelink";
+import { isTauri } from "../lib/tauri";
 import type { MediaAsset } from "../types";
 
 export type RelinkMediaDialogProps = {
@@ -7,6 +13,8 @@ export type RelinkMediaDialogProps = {
   onRelink: (assetId: string) => void;
   onSkip: (assetId: string) => void;
   onDone: () => void;
+  onBatchRelinkComplete: (result: BatchRelinkFromFolderResult) => void;
+  onBatchRelinkError: (message: string) => void;
   busyAssetId?: string | null;
 };
 
@@ -16,27 +24,52 @@ export function RelinkMediaDialog({
   onRelink,
   onSkip,
   onDone,
+  onBatchRelinkComplete,
+  onBatchRelinkError,
   busyAssetId = null,
 }: RelinkMediaDialogProps) {
   const doneRef = useRef<HTMLButtonElement>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const anyBusy = batchBusy || busyAssetId != null;
+
+  useEffect(() => {
+    if (!open) {
+      setBatchBusy(false);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     doneRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busyAssetId) {
+      if (e.key === "Escape" && !anyBusy) {
         e.preventDefault();
         onDone();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busyAssetId, onDone, open]);
+  }, [anyBusy, onDone, open]);
+
+  const relinkAllFromFolder = useCallback(async () => {
+    if (!isTauri() || missingAssets.length === 0) return;
+    setBatchBusy(true);
+    try {
+      const folder = await pickRelinkMediaFolder();
+      if (!folder) return;
+      const result = await relinkMissingAssetsFromFolder(missingAssets, folder);
+      onBatchRelinkComplete(result);
+    } catch (err) {
+      onBatchRelinkError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBatchBusy(false);
+    }
+  }, [missingAssets, onBatchRelinkComplete, onBatchRelinkError]);
 
   if (!open || missingAssets.length === 0) return null;
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={busyAssetId ? undefined : onDone}>
+    <div className="modal-backdrop" role="presentation" onClick={anyBusy ? undefined : onDone}>
       <div
         className="modal-card relink-dialog"
         role="dialog"
@@ -48,9 +81,21 @@ export function RelinkMediaDialog({
           Relink missing media
         </h2>
         <p className="muted small">
-          Some bin files are missing on disk. Pick a replacement file for each item, or skip for now.
-          Relinking marks the project as unsaved until you save.
+          Some bin files are missing on disk. Pick a replacement file for each item, relink all matches from
+          one folder by file name, or skip for now. Relinking marks the project as unsaved until you save.
         </p>
+        {isTauri() ? (
+          <div className="relink-dialog__batch">
+            <button
+              type="button"
+              className="btn"
+              disabled={anyBusy}
+              onClick={() => void relinkAllFromFolder()}
+            >
+              {batchBusy ? "Matching files…" : "Relink all from folder…"}
+            </button>
+          </div>
+        ) : null}
         <ul className="relink-dialog__list">
           {missingAssets.map((asset) => (
             <li key={asset.id} className="relink-dialog__row">
@@ -59,17 +104,12 @@ export function RelinkMediaDialog({
                 <button
                   type="button"
                   className="btn btn--primary"
-                  disabled={busyAssetId != null}
+                  disabled={anyBusy}
                   onClick={() => onRelink(asset.id)}
                 >
                   {busyAssetId === asset.id ? "Locating…" : "Choose file…"}
                 </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busyAssetId != null}
-                  onClick={() => onSkip(asset.id)}
-                >
+                <button type="button" className="btn" disabled={anyBusy} onClick={() => onSkip(asset.id)}>
                   Skip
                 </button>
               </span>
@@ -77,7 +117,7 @@ export function RelinkMediaDialog({
           ))}
         </ul>
         <div className="modal-card__actions">
-          <button ref={doneRef} type="button" className="btn" onClick={onDone} disabled={busyAssetId != null}>
+          <button ref={doneRef} type="button" className="btn" onClick={onDone} disabled={anyBusy}>
             Done
           </button>
         </div>
