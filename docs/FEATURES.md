@@ -242,9 +242,9 @@ _Resolve: replace shot / ripple overwrite._
 
 _Premiere Slip `Y`._
 
-- [ ] Slip tool: drag clip content left/right without moving timeline position
-- [ ] Inspector shows source in/out while slipping
-- [ ] Limit slip to available media handles
+- [x] Slip tool: drag clip content left/right without moving timeline position
+- [x] Inspector shows source in/out while slipping
+- [x] Limit slip to available media handles
 
 ---
 

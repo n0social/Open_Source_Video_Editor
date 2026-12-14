@@ -224,8 +224,8 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps |
 |----|------|------|-------------|------|
-| B-1.11-01 | FE | Slip tool `Y` + handle limits | slip | S8 |
-| B-1.11-02 | UI | Inspector shows source in/out while slipping | slip UI | B-1.11-01 |
+| B-1.11-01 | FE | Slip tool `Y` + handle limits | slip | S8 | done |
+| B-1.11-02 | UI | Inspector shows source in/out while slipping | slip UI | B-1.11-01 | done |
 
 ---
 

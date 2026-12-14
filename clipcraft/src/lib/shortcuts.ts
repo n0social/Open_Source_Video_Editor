@@ -55,6 +55,12 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
     keysWin: ["N"],
   },
   {
+    id: "slip-trim-tool",
+    category: "Editing",
+    label: "Slip edit tool",
+    keysWin: ["Y"],
+  },
+  {
     id: "extend-to-playhead",
     category: "Editing",
     label: "Extend clip edge to playhead",
@@ -174,7 +180,7 @@ export type EditorShortcutActions = {
   splitAtPlayhead: () => void;
   canSplit: boolean;
   toggleSnap: () => void;
-  setTimelineTool: (tool: "select" | "hand" | "razor" | "ripple" | "rolling") => void;
+  setTimelineTool: (tool: "select" | "hand" | "razor" | "ripple" | "rolling" | "slip") => void;
   extendClipToPlayhead: () => void;
   canExtendClip: boolean;
   undo: () => void;
@@ -282,6 +288,12 @@ export function handleEditorShortcutKey(
   if (!isMod(e) && !e.altKey && lower === "n") {
     e.preventDefault();
     actions.setTimelineTool("rolling");
+    return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "y") {
+    e.preventDefault();
+    actions.setTimelineTool("slip");
     return true;
   }
 

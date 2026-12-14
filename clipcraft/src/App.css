@@ -1265,6 +1265,21 @@ body {
   opacity: 0.9;
 }
 
+.clip-block--slip {
+  cursor: ew-resize;
+}
+
+.field--slip-live {
+  background: var(--cc-accent-subtle, #9db2bf24);
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  margin: 0 -0.25rem 0.35rem;
+}
+
+.inspector-slip-live {
+  margin-bottom: 0.5rem;
+}
+
 .clip-audio-badge {
   position: absolute;
   right: 4px;

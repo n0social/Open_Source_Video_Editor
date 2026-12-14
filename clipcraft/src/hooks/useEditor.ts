@@ -30,6 +30,7 @@ import {
 } from "../lib/a1Track";
 import { applyRippleTrimIn, applyRippleTrimOut } from "../lib/rippleTrim";
 import { extendClipToPlayhead } from "../lib/extendEdit";
+import { slipClip } from "../lib/slipEdit";
 import { clampAudioTrimPatch, effectiveAudioTrim, hasSplitAvTrim } from "../lib/splitAvTrim";
 import { sourceTrimFromMarks } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
@@ -44,7 +45,7 @@ import type {
   TimelineTrackItem,
 } from "../types";
 
-export type TimelineTool = "select" | "razor" | "hand" | "ripple" | "rolling";
+export type TimelineTool = "select" | "razor" | "hand" | "ripple" | "rolling" | "slip";
 
 type ShuttleTap = { direction: -1 | 1; stepIndex: number };
 
@@ -127,6 +128,16 @@ type Action =
       skipHistory?: boolean;
     }
   | { type: "EXTEND_CLIP_TO_PLAYHEAD"; clipId?: string }
+  | {
+      type: "SLIP_EDIT";
+      clipId: string;
+      delta: number;
+      initialTrimIn: number;
+      initialTrimOut: number;
+      initialAudioTrimIn?: number;
+      initialAudioTrimOut?: number;
+      skipHistory?: boolean;
+    }
   | {
       type: "RESTORE_UNDO_SNAPSHOT";
       clips: TimelineTrackItem[];
@@ -604,6 +615,28 @@ function reducer(state: State, action: Action): State {
         playhead: Math.min(state.playhead, timelineDuration),
       };
     }
+    case "SLIP_EDIT": {
+      if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      if (state.selectedClipId !== action.clipId) return state;
+      const idx = state.clips.findIndex((c) => c.id === action.clipId);
+      if (idx < 0) return state;
+      const item = state.clips[idx];
+      if (!isTimelineClip(item)) return state;
+      const srcDur = state.assets.find((a) => a.id === item.assetId)?.duration;
+      const base: TimelineClip = {
+        ...item,
+        trimIn: action.initialTrimIn,
+        trimOut: action.initialTrimOut,
+        audioTrimIn: action.initialAudioTrimIn,
+        audioTrimOut: action.initialAudioTrimOut,
+      };
+      const slipped = slipClip(base, action.delta, srcDur);
+      if (slipped === item) return state;
+      const clips = [...state.clips];
+      clips[idx] = slipped;
+      const a1Clips = syncA1({ ...state, clips }, clips);
+      return { ...state, clips, a1Clips };
+    }
     case "RESTORE_UNDO_SNAPSHOT":
       return {
         ...state,
@@ -684,7 +717,8 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
   if (isUndoableEditorAction(action.type)) {
     const skip =
       (action.type === "UPDATE_CLIP" && action.skipHistory === true) ||
-      (action.type === "ROLLING_EDIT" && action.skipHistory === true);
+      (action.type === "ROLLING_EDIT" && action.skipHistory === true) ||
+      (action.type === "SLIP_EDIT" && action.skipHistory === true);
     if (!skip) {
       const before = snapshotEditorState(
         state.editor.clips,

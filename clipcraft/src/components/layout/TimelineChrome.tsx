@@ -8,7 +8,7 @@ import type { A1TrackItem, DeleteMode, MediaAsset, TimelineClip, TimelineTrackIt
 import type { TimelineTool } from "../../hooks/useEditor";
 import { WaveformStrip } from "./WaveformStrip";
 
-type ToolButton = { id: TimelineTool | "crop" | "text" | "link"; label: string; icon: string };
+type ToolButton = { id: TimelineTool | "crop" | "text"; label: string; icon: string };
 
 const TOOL_BUTTONS: ToolButton[] = [
   { id: "select", label: "Selection", icon: "↖" },
@@ -17,8 +17,8 @@ const TOOL_BUTTONS: ToolButton[] = [
   { id: "crop", label: "Crop", icon: "▭" },
   { id: "ripple", label: "Ripple edit", icon: "⇄" },
   { id: "rolling", label: "Rolling edit", icon: "⫽" },
+  { id: "slip", label: "Slip edit", icon: "⇔" },
   { id: "text", label: "Text", icon: "T" },
-  { id: "link", label: "Link", icon: "🔗" },
 ];
 
 const TRACK_ROW_COMPACT = 48;
@@ -72,6 +72,19 @@ export type TimelineChromeProps = {
     rightTrimIn: number,
     skipHistory?: boolean,
   ) => void;
+  canSlipEdit?: boolean;
+  onBeginSlipGesture?: () => void;
+  onSlipEdit?: (
+    clipId: string,
+    delta: number,
+    initial: {
+      trimIn: number;
+      trimOut: number;
+      audioTrimIn?: number;
+      audioTrimOut?: number;
+    },
+    skipHistory?: boolean,
+  ) => void;
 };
 
 export function TimelineChrome({
@@ -111,6 +124,9 @@ export function TimelineChrome({
   canRollingEdit = false,
   onBeginRollingGesture,
   onRollingEdit,
+  canSlipEdit = false,
+  onBeginSlipGesture,
+  onSlipEdit,
 }: TimelineChromeProps) {
   const clipMenuId = useId();
   const [clipMenu, setClipMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
@@ -137,6 +153,7 @@ export function TimelineChrome({
   const razorMode = activeTool === "razor";
   const handMode = activeTool === "hand";
   const rollingMode = activeTool === "rolling";
+  const slipMode = activeTool === "slip";
   const scrollRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ active: boolean; startX: number; startScroll: number } | null>(null);
   const trimRef = useRef<{
@@ -156,6 +173,14 @@ export function TimelineChrome({
     cutTimeline: number;
     initialLeftTrimOut: number;
     initialRightTrimIn: number;
+  } | null>(null);
+  const slipRef = useRef<{
+    clipId: string;
+    startX: number;
+    initialTrimIn: number;
+    initialTrimOut: number;
+    initialAudioTrimIn?: number;
+    initialAudioTrimOut?: number;
   } | null>(null);
 
   const assetById = useCallback(
@@ -191,6 +216,22 @@ export function TimelineChrome({
       if (pan?.active && scrollEl) {
         const dx = ev.clientX - pan.startX;
         scrollEl.scrollLeft = pan.startScroll - dx;
+        return;
+      }
+      const slip = slipRef.current;
+      if (slip && onSlipEdit && scrollEl) {
+        const delta = (ev.clientX - slip.startX) / pxPerSec;
+        onSlipEdit(
+          slip.clipId,
+          delta,
+          {
+            trimIn: slip.initialTrimIn,
+            trimOut: slip.initialTrimOut,
+            audioTrimIn: slip.initialAudioTrimIn,
+            audioTrimOut: slip.initialAudioTrimOut,
+          },
+          true,
+        );
         return;
       }
       const rolling = rollingRef.current;
@@ -233,6 +274,7 @@ export function TimelineChrome({
       if (panRef.current) panRef.current = null;
       if (trimRef.current) trimRef.current = null;
       rollingRef.current = null;
+      slipRef.current = null;
     };
 
     window.addEventListener("pointermove", onMove);
@@ -243,7 +285,7 @@ export function TimelineChrome({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [maybeSnap, onRollingEdit, onTrimClip, timeFromClientX]);
+  }, [maybeSnap, onRollingEdit, onSlipEdit, onTrimClip, pxPerSec, timeFromClientX]);
 
   const startPan = (clientX: number) => {
     const scroll = scrollRef.current;
@@ -289,7 +331,8 @@ export function TimelineChrome({
               id === "razor" ||
               id === "hand" ||
               id === "ripple" ||
-              id === "rolling";
+              id === "rolling" ||
+              id === "slip";
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -307,7 +350,9 @@ export function TimelineChrome({
                           ? `${tool.label} — ripple trim handles (fixed out on head trim)`
                           : id === "rolling"
                             ? `${tool.label} — drag a cut between two clips`
-                            : `${tool.label} (coming soon)`
+                            : id === "slip"
+                              ? `${tool.label} — drag selected clip to slip source`
+                              : `${tool.label} (coming soon)`
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
@@ -432,12 +477,27 @@ export function TimelineChrome({
                   >
                     <button
                       type="button"
-                      className={`clip-block ${selected ? "selected" : ""}`}
+                      className={`clip-block ${selected ? "selected" : ""}${slipMode && selected ? " clip-block--slip" : ""}`}
                       onContextMenu={(ev) => {
                         if (!onReplaceClipFromSource || !canReplaceFromSource) return;
                         ev.preventDefault();
                         onSelect(clip.id);
                         setClipMenu({ clipId: clip.id, x: ev.clientX, y: ev.clientY });
+                      }}
+                      onPointerDown={(ev) => {
+                        if (!slipMode || !canSlipEdit || !selected || !onSlipEdit) return;
+                        if (ev.button !== 0) return;
+                        ev.stopPropagation();
+                        ev.preventDefault();
+                        onBeginSlipGesture?.();
+                        slipRef.current = {
+                          clipId: clip.id,
+                          startX: ev.clientX,
+                          initialTrimIn: clip.trimIn,
+                          initialTrimOut: clip.trimOut,
+                          initialAudioTrimIn: clip.audioTrimIn,
+                          initialAudioTrimOut: clip.audioTrimOut,
+                        };
                       }}
                       onClick={(ev) => {
                         ev.stopPropagation();
