@@ -5,7 +5,7 @@ const PLACEHOLDER_ITEMS = [
   { id: "placeholder-beach", name: "Beach_01.mp4", kind: "video" as const },
   { id: "placeholder-tropical", name: "Tropical_View.mp4", kind: "video" as const },
   { id: "placeholder-surfing", name: "Surfing.mp4", kind: "video" as const },
-  { id: "placeholder-logo", name: "Logo_Animation.mov", kind: "video" as const },
+  { id: "placeholder-promo", name: "Promo_Sting.mov", kind: "video" as const },
   { id: "placeholder-music", name: "Background_Music.mp3", kind: "audio" as const },
 ];
 

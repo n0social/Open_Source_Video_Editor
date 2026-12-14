@@ -52,6 +52,11 @@ export function SourceMonitor({
     const video = videoRef.current;
     if (!video || !asset?.hasVideo) return;
     const src = mediaSrc(asset.path);
+    if (!src) {
+      video.removeAttribute("src");
+      video.removeAttribute("data-src");
+      return;
+    }
     if (video.getAttribute("data-src") !== src) {
       video.setAttribute("data-src", src);
       video.src = src;

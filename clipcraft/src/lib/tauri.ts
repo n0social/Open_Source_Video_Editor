@@ -26,10 +26,14 @@ export function isTauri(): boolean {
 }
 
 export function mediaSrc(path: string): string {
+  if (!path) return "";
   if (isTauri()) {
     return convertFileSrc(path);
   }
-  return path;
+  if (/^https?:\/\//i.test(path) || path.startsWith("blob:")) {
+    return path;
+  }
+  return "";
 }
 
 export async function probeMedia(path: string): Promise<{

@@ -74,6 +74,11 @@ export function ProgramMonitor({
     if (!video || !context) return;
 
     const src = mediaSrc(context.clip.sourcePath);
+    if (!src) {
+      video.removeAttribute("src");
+      video.removeAttribute("data-src");
+      return;
+    }
     if (video.getAttribute("data-src") !== src) {
       video.setAttribute("data-src", src);
       video.src = src;
