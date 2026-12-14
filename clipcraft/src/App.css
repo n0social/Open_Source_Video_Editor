@@ -336,6 +336,10 @@ body {
   max-width: 16rem;
 }
 
+.relink-dialog__batch {
+  margin-top: 0.75rem;
+}
+
 .relink-dialog__list {
   list-style: none;
   margin: 1rem 0;
