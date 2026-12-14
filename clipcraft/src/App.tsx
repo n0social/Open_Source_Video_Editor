@@ -17,6 +17,8 @@ import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import { RelinkMediaDialog } from "./components/RelinkMediaDialog";
+import { RecoveryRestoreDialog } from "./components/RecoveryRestoreDialog";
 import { defaultExportSavePath, rememberLastExportPath } from "./lib/exportPrefs";
 import {
   loadRecentProjects,
@@ -31,9 +33,20 @@ import {
 import { APP_VERSION_LABEL } from "./lib/appVersion";
 import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
+  AUTOSAVE_INTERVAL_MS,
+  clearRecoverySnapshot,
+  loadRecoveryOffer,
+  loadRecoveryProject,
+  writeRecoverySnapshot,
+  type RecoveryOffer,
+} from "./lib/autosaveRecovery";
+import { relinkAssetToPath } from "./lib/mediaRelink";
+import { recordProjectDiskSave } from "./lib/projectSavePrefs";
+import {
   openProjectFromDialog,
   saveProject,
   saveProjectAs,
+  type LoadedProject,
   type ProjectIoContext,
 } from "./lib/project-io";
 import { frameRatesDiffer } from "./lib/clipTransformPreview";
@@ -58,16 +71,10 @@ import {
   onExportStarted,
   pickExportPath,
   pickMediaFiles,
+  pickRelinkMediaFile,
   probeMedia,
 } from "./lib/tauri";
-import type {
-  A1TrackItem,
-  DeleteMode,
-  ExportProgress,
-  ExportQuality,
-  MediaAsset,
-  TimelineTrackItem,
-} from "./types";
+import type { DeleteMode, ExportProgress, ExportQuality, MediaAsset } from "./types";
 
 const HELP_DOCS_URL = "https://github.com/n0social/Open_Source_Video_Editor/blob/main/docs/FEATURES.md";
 
@@ -178,6 +185,13 @@ export default function App() {
   const appPhaseRef = useRef(appPhase);
   const projectDirtyRef = useRef(projectDirty);
   const projectHydratingRef = useRef(false);
+  const projectIoContextRef = useRef<ProjectIoContext | null>(null);
+  const [relinkMissing, setRelinkMissing] = useState<MediaAsset[]>([]);
+  const [relinkDialogOpen, setRelinkDialogOpen] = useState(false);
+  const [relinkBusyId, setRelinkBusyId] = useState<string | null>(null);
+  const [recoveryOffer, setRecoveryOffer] = useState<RecoveryOffer | null>(null);
+  const [recoveryDialogOpen, setRecoveryDialogOpen] = useState(false);
+  const [recoveryRestoring, setRecoveryRestoring] = useState(false);
   appPhaseRef.current = appPhase;
   projectDirtyRef.current = projectDirty;
 
@@ -211,6 +225,8 @@ export default function App() {
       projectPath,
     ],
   );
+
+  projectIoContextRef.current = projectIoContext;
 
   useEffect(() => {
     if (projectHydratingRef.current) {
@@ -249,6 +265,25 @@ export default function App() {
   useEffect(() => {
     if (appPhase === "welcome") void refreshRecentProjects();
   }, [appPhase, refreshRecentProjects]);
+
+  useEffect(() => {
+    if (appPhase !== "welcome" || !isTauri()) return;
+    void loadRecoveryOffer().then((offer) => {
+      if (offer) {
+        setRecoveryOffer(offer);
+        setRecoveryDialogOpen(true);
+      }
+    });
+  }, [appPhase]);
+
+  useEffect(() => {
+    if (!isTauri() || appPhase !== "editor") return;
+    const id = window.setInterval(() => {
+      if (!projectDirtyRef.current || !projectIoContextRef.current) return;
+      void writeRecoverySnapshot(projectIoContextRef.current);
+    }, AUTOSAVE_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [appPhase]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -498,20 +533,7 @@ export default function App() {
   ]);
 
   const applyLoadedProject = useCallback(
-    (loaded: {
-      title: string;
-      sequence: OseprojSequence;
-      assets: MediaAsset[];
-      clips: TimelineTrackItem[];
-      v2Clips?: TimelineTrackItem[];
-      videoTrackFlags?: import("./types").VideoTrackFlags;
-      a1Clips: A1TrackItem[];
-      a1Solo?: boolean;
-      transitions?: import("./types").TimelineTransition[];
-      markers?: import("./types").SequenceMarker[];
-      exportRange?: import("./types").SequenceExportRange;
-      projectPath: string;
-    }) => {
+    (loaded: LoadedProject, opts?: { markDirty?: boolean }) => {
       projectHydratingRef.current = true;
       dispatch({
         type: "REPLACE_PROJECT",
@@ -529,13 +551,75 @@ export default function App() {
       setProjectTitle(loaded.title);
       setProjectSequence(loaded.sequence);
       setProjectPath(loaded.projectPath);
-      setProjectDirty(false);
+      setProjectDirty(opts?.markDirty === true);
       setAppPhase("editor");
-      void recordRecentProject(loaded.projectPath, loaded.title);
+      if (loaded.projectPath) {
+        void recordRecentProject(loaded.projectPath, loaded.title);
+      }
       void refreshRecentProjects();
+      if (loaded.missingAssets.length > 0) {
+        setRelinkMissing(loaded.missingAssets);
+        setRelinkDialogOpen(true);
+      } else {
+        setRelinkMissing([]);
+        setRelinkDialogOpen(false);
+      }
     },
     [dispatch, refreshRecentProjects],
   );
+
+  const handleProjectTitleChange = useCallback((title: string) => {
+    setProjectTitle(title);
+    setProjectDirty(true);
+  }, []);
+
+  const relinkMissingAsset = useCallback(
+    async (assetId: string) => {
+      const asset = relinkMissing.find((a) => a.id === assetId);
+      if (!asset) return;
+      setRelinkBusyId(assetId);
+      try {
+        const path = await pickRelinkMediaFile();
+        if (!path) return;
+        const updated = await relinkAssetToPath(asset, path);
+        dispatch({ type: "UPDATE_ASSET", asset: updated });
+        setRelinkMissing((prev) => prev.filter((a) => a.id !== assetId));
+        setProjectDirty(true);
+        showBanner(`Relinked ${updated.name}`, "success");
+      } catch (err) {
+        showBanner(err instanceof Error ? err.message : String(err), "error");
+      } finally {
+        setRelinkBusyId(null);
+      }
+    },
+    [dispatch, relinkMissing, showBanner],
+  );
+
+  const dismissRecovery = useCallback(() => {
+    setRecoveryDialogOpen(false);
+    setRecoveryOffer(null);
+    void clearRecoverySnapshot();
+  }, []);
+
+  const restoreRecovery = useCallback(async () => {
+    setRecoveryRestoring(true);
+    try {
+      const loaded = await loadRecoveryProject();
+      if (!loaded) {
+        showBanner("Recovery snapshot is missing or invalid.", "error");
+        dismissRecovery();
+        return;
+      }
+      setRecoveryDialogOpen(false);
+      setRecoveryOffer(null);
+      applyLoadedProject(loaded, { markDirty: true });
+      showBanner("Restored project from recovery snapshot.", "success");
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setRecoveryRestoring(false);
+    }
+  }, [applyLoadedProject, dismissRecovery, showBanner]);
 
   const executePendingExit = useCallback(
     async (pending: PendingExit | null) => {
@@ -674,6 +758,8 @@ export default function App() {
       setProjectPath(result.path);
       setProjectDirty(false);
       await recordRecentProject(result.path, nextTitle);
+      await recordProjectDiskSave(result.path);
+      await clearRecoverySnapshot();
       await refreshRecentProjects();
       showBanner(`Saved project to ${result.path}`, "success");
     } catch (err) {
@@ -690,6 +776,8 @@ export default function App() {
       setProjectPath(result.path);
       setProjectDirty(false);
       await recordRecentProject(result.path, nextTitle);
+      await recordProjectDiskSave(result.path);
+      await clearRecoverySnapshot();
       await refreshRecentProjects();
       showBanner(`Saved project to ${result.path}`, "success");
     } catch (err) {
@@ -707,6 +795,8 @@ export default function App() {
       setProjectPath(result.path);
       setProjectDirty(false);
       await recordRecentProject(result.path, nextTitle);
+      await recordProjectDiskSave(result.path);
+      await clearRecoverySnapshot();
       await refreshRecentProjects();
       const pending = pendingExitRef.current;
       pendingExitRef.current = null;
@@ -1051,6 +1141,13 @@ export default function App() {
           }}
           onSave={() => void confirmUnsavedSave()}
         />
+        <RecoveryRestoreDialog
+          open={recoveryDialogOpen}
+          offer={recoveryOffer}
+          restoring={recoveryRestoring}
+          onRestore={() => void restoreRecovery()}
+          onDismiss={dismissRecovery}
+        />
       </>
     );
   }
@@ -1062,8 +1159,10 @@ export default function App() {
         <TopBar
           ref={exportButtonRef}
           projectTitle={displayProjectTitle(projectTitle, projectPath)}
+          projectMetaTitle={projectTitle}
           projectVersion=".prj v1"
           projectDirty={projectDirty}
+          onProjectTitleChange={handleProjectTitleChange}
           onOpenProject={() => runOpenProject()}
           onSaveProject={() => void runSaveProject()}
           onSaveProjectAs={() => void runSaveProjectAs()}
@@ -1569,6 +1668,14 @@ export default function App() {
           void executePendingExit(pending);
         }}
         onSave={() => void confirmUnsavedSave()}
+      />
+      <RelinkMediaDialog
+        open={relinkDialogOpen}
+        missingAssets={relinkMissing}
+        busyAssetId={relinkBusyId}
+        onRelink={(id) => void relinkMissingAsset(id)}
+        onSkip={(id) => setRelinkMissing((prev) => prev.filter((a) => a.id !== id))}
+        onDone={() => setRelinkDialogOpen(false)}
       />
     </>
   );

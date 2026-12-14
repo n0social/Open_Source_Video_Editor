@@ -14,6 +14,7 @@ import type {
   TimelineTrackItem,
   VideoTrackFlags,
 } from "../types";
+import { pathExists } from "./appStorage";
 import {
   isTauri,
   pickOpenProjectPath,
@@ -23,7 +24,15 @@ import {
   writeTextFile,
 } from "./tauri";
 
-export type LoadedProject = EditorProjectSnapshot & { projectPath: string };
+export type AssetRefreshResult = {
+  assets: MediaAsset[];
+  missingAssets: MediaAsset[];
+};
+
+export type LoadedProject = EditorProjectSnapshot & {
+  projectPath: string | null;
+  missingAssets: MediaAsset[];
+};
 
 export type ProjectIoContext = {
   title: string;
@@ -40,9 +49,23 @@ export type ProjectIoContext = {
   projectPath: string | null;
 };
 
-async function refreshAssetsFromDisk(assets: MediaAsset[]): Promise<MediaAsset[]> {
-  const out: MediaAsset[] = [];
+export async function findMissingAssets(assets: MediaAsset[]): Promise<MediaAsset[]> {
+  const missing: MediaAsset[] = [];
   for (const asset of assets) {
+    if (!(await pathExists(asset.path))) missing.push(asset);
+  }
+  return missing;
+}
+
+async function refreshAssetsFromDisk(assets: MediaAsset[]): Promise<AssetRefreshResult> {
+  const out: MediaAsset[] = [];
+  const missingAssets: MediaAsset[] = [];
+  for (const asset of assets) {
+    if (!(await pathExists(asset.path))) {
+      missingAssets.push(asset);
+      out.push(asset);
+      continue;
+    }
     try {
       const probe = await probeMedia(asset.path);
       out.push({
@@ -50,14 +73,25 @@ async function refreshAssetsFromDisk(assets: MediaAsset[]): Promise<MediaAsset[]
         duration: probe.duration_secs,
         width: probe.width,
         height: probe.height,
+        sourceFps: probe.video_fps,
+        rotationDeg: probe.rotation_deg,
         hasAudio: probe.has_audio,
         hasVideo: probe.has_video,
       });
     } catch {
+      missingAssets.push(asset);
       out.push(asset);
     }
   }
-  return out;
+  return { assets: out, missingAssets };
+}
+
+export async function snapshotFromOseprojJson(
+  parsed: unknown,
+): Promise<EditorProjectSnapshot & { missingAssets: MediaAsset[] }> {
+  const snapshot = oseprojToEditorSnapshot(parseOseprojDocument(parsed));
+  const refreshed = await refreshAssetsFromDisk(snapshot.assets);
+  return { ...snapshot, assets: refreshed.assets, missingAssets: refreshed.missingAssets };
 }
 
 export async function openProjectFromDialog(): Promise<LoadedProject | null> {
@@ -74,9 +108,18 @@ export async function openProjectFile(path: string): Promise<LoadedProject> {
   } catch {
     throw new Error("Project file is not valid JSON.");
   }
-  const snapshot = oseprojToEditorSnapshot(parseOseprojDocument(parsed));
-  snapshot.assets = await refreshAssetsFromDisk(snapshot.assets);
-  return { ...snapshot, projectPath: path };
+  const snapshot = await snapshotFromOseprojJson(parsed);
+  const { missingAssets, ...rest } = snapshot;
+  return { ...rest, projectPath: path, missingAssets };
+}
+
+export async function loadProjectFromRecoveryDocument(
+  parsed: unknown,
+  projectPath: string | null,
+): Promise<LoadedProject> {
+  const snapshot = await snapshotFromOseprojJson(parsed);
+  const { missingAssets, ...rest } = snapshot;
+  return { ...rest, projectPath, missingAssets };
 }
 
 export async function saveProjectAs(ctx: ProjectIoContext): Promise<{ path: string } | null> {

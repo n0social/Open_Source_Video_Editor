@@ -35,3 +35,9 @@ export async function pathExists(path: string): Promise<boolean> {
   if (!isTauri()) return false;
   return invoke<boolean>("path_exists", { path });
 }
+
+export async function pathModifiedTimeMs(path: string): Promise<number | null> {
+  if (!isTauri()) return null;
+  const ms = await invoke<number | null>("path_modified_time_ms", { path });
+  return ms ?? null;
+}

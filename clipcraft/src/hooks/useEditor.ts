@@ -133,6 +133,7 @@ function mainTimelineDuration(state: State): number {
 
 type Action =
   | { type: "ADD_ASSET"; asset: MediaAsset }
+  | { type: "UPDATE_ASSET"; asset: MediaAsset }
   | { type: "ADD_CLIP"; clip: TimelineClip }
   | { type: "SELECT_CLIP"; id: string | null }
   | { type: "SELECT_TRANSITION"; id: string | null }
@@ -444,6 +445,11 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "ADD_ASSET":
       return { ...state, assets: [...state.assets, action.asset] };
+    case "UPDATE_ASSET":
+      return {
+        ...state,
+        assets: state.assets.map((a) => (a.id === action.asset.id ? action.asset : a)),
+      };
     case "ADD_CLIP": {
       const asset = state.assets.find((a) => a.id === action.clip.assetId);
       const clip = withDefaultAudioLink(action.clip, asset);

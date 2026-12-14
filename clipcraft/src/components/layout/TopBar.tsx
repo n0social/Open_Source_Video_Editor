@@ -1,10 +1,13 @@
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import type { RecentProjectEntry } from "../../lib/recentProjects";
+import { isDefaultNewTitle } from "../../lib/projectTitle";
 
 export type TopBarProps = {
   projectTitle?: string;
+  projectMetaTitle?: string;
   projectVersion?: string;
   projectDirty?: boolean;
+  onProjectTitleChange?: (title: string) => void;
   onOpenProject?: () => void;
   onSaveProject?: () => void;
   onSaveProjectAs?: () => void;
@@ -20,8 +23,10 @@ export type TopBarProps = {
 export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar(
   {
     projectTitle = "Untitled",
+    projectMetaTitle,
     projectVersion = "v1",
     projectDirty = false,
+    onProjectTitleChange,
     onOpenProject,
     onSaveProject,
     onSaveProjectAs,
@@ -37,8 +42,30 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
 ) {
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [titleEditing, setTitleEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const hasFileActions = onOpenProject || onSaveProject || onSaveProjectAs;
+  const metaTitle = projectMetaTitle ?? projectTitle;
+
+  const commitTitleEdit = () => {
+    setTitleEditing(false);
+    if (!onProjectTitleChange) return;
+    const next = titleDraft.trim();
+    onProjectTitleChange(next.length > 0 ? next : metaTitle);
+  };
+
+  const startTitleEdit = () => {
+    if (!onProjectTitleChange || menuOpen) return;
+    const seed = isDefaultNewTitle(metaTitle) ? projectTitle : metaTitle;
+    setTitleDraft(seed);
+    setTitleEditing(true);
+  };
+
+  useEffect(() => {
+    if (titleEditing) titleInputRef.current?.select();
+  }, [titleEditing]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -59,11 +86,60 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
       </div>
       <div className="top-bar__project-wrap" ref={menuRef}>
         {hasFileActions ? (
-          <button type="button" className="top-bar__project top-bar__project--menu" aria-label="Project menu" aria-expanded={menuOpen} aria-haspopup="menu" aria-controls={menuId} onClick={() => setMenuOpen((o) => !o)}>
-            <span className="top-bar__project-name">{projectTitle}{projectDirty ? <span className="top-bar__dirty" title="Unsaved changes"> •</span> : null}</span>
-            <span className="top-bar__project-version">{projectVersion}</span>
-            <span className="top-bar__project-chevron" aria-hidden>▾</span>
-          </button>
+          <div className="top-bar__project-row">
+            {titleEditing && onProjectTitleChange ? (
+              <input
+                ref={titleInputRef}
+                className="top-bar__title-input"
+                aria-label="Project title"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => commitTitleEdit()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitTitleEdit();
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setTitleEditing(false);
+                  }
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="top-bar__title-edit"
+                title="Click to rename project (saved in .prj meta, not the file name)"
+                disabled={!onProjectTitleChange}
+                onClick={startTitleEdit}
+              >
+                <span className="top-bar__project-name">
+                  {projectTitle}
+                  {projectDirty ? (
+                    <span className="top-bar__dirty" title="Unsaved changes">
+                      {" "}
+                      •
+                    </span>
+                  ) : null}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="top-bar__project top-bar__project--menu"
+              aria-label="Project menu"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-controls={menuId}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <span className="top-bar__project-version">{projectVersion}</span>
+              <span className="top-bar__project-chevron" aria-hidden>
+                ▾
+              </span>
+            </button>
+          </div>
         ) : (
           <div className="top-bar__project" aria-label="Current project">
             <span className="top-bar__project-name">{projectTitle}</span>
