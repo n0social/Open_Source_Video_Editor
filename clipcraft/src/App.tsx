@@ -15,6 +15,7 @@ import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
 import { SaveBeforeExportDialog } from "./components/SaveBeforeExportDialog";
@@ -24,8 +25,12 @@ import {
   defaultExportSavePath,
   markExportSessionEnded,
   markExportSessionStarted,
+  readExportDefaults,
   rememberLastExportPath,
+  writeExportDefaults,
 } from "./lib/exportPrefs";
+import { FAQ_BLOB_URL } from "./lib/repoLinks";
+import { openInSystemBrowser } from "./lib/openExternal";
 import {
   loadRecentProjects,
   openRecentProjectFile,
@@ -96,7 +101,6 @@ import {
 } from "./lib/tauri";
 import type { DeleteMode, ExportProgress, ExportQuality, MediaAsset } from "./types";
 
-const HELP_DOCS_URL = "https://github.com/n0social/Open_Source_Video_Editor/blob/main/docs/FEATURES.md";
 
 const EXPORT_QUALITY_HINT: Record<ExportQuality, string> = {
   high: "CRF 18 — best quality, slower encode; keeps source resolution.",
@@ -190,6 +194,7 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [lastExportSummary, setLastExportSummary] = useState<string | null>(null);
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   const [autosaveIntervalMinutes, setAutosaveIntervalMinutes] =
     useState<AutosaveIntervalMinutes>(2);
@@ -314,6 +319,11 @@ export default function App() {
   useEffect(() => {
     if (!isTauri()) return;
     void readAutosaveIntervalMinutes().then(setAutosaveIntervalMinutes);
+    void readExportDefaults().then((defaults) => {
+      setQuality(defaults.quality);
+      setExportNormalizePeak(defaults.normalizePeak);
+      setExportWriteChapters(defaults.writeChapters);
+    });
   }, []);
 
   useEffect(() => {
@@ -488,6 +498,11 @@ export default function App() {
         setExportStatus(summary);
         setLastExportSummary(summary);
         void rememberLastExportPath(p.output_path);
+        void writeExportDefaults({
+          quality,
+          normalizePeak: exportNormalizePeak,
+          writeChapters: exportWriteChapters,
+        });
         showBanner(
           `Export finished. Your video was saved to ${p.output_path}`,
           "success",
@@ -526,6 +541,11 @@ export default function App() {
         const summary = `Export finished — ${fileLabel}`;
         setLastExportSummary(summary);
         void rememberLastExportPath(output);
+        void writeExportDefaults({
+          quality,
+          normalizePeak: exportNormalizePeak,
+          writeChapters: exportWriteChapters,
+        });
         showBanner(`Export finished. Your video was saved to ${output}`, "success", output);
       }
     } catch (err) {
@@ -1361,9 +1381,9 @@ export default function App() {
           onOpenRecentProject={openRecentProject}
           onExport={openExportDialog}
           exporting={exporting}
-          onSettings={() => setAboutDialogOpen(true)}
+          onSettings={() => setSettingsDialogOpen(true)}
           onHelp={() => {
-            window.open(HELP_DOCS_URL, "_blank", "noopener,noreferrer");
+            void openInSystemBrowser(FAQ_BLOB_URL);
           }}
           onCloseToWelcome={returnToWelcome}
         />
@@ -1707,12 +1727,26 @@ export default function App() {
         />
       }
     />
-      {aboutDialogOpen && (
-        <AboutDialog
-          ffmpegLabel={ffmpegLabel}
-          onClose={() => setAboutDialogOpen(false)}
+      {settingsDialogOpen && (
+        <SettingsDialog
+          defaultDeleteMode={defaultDeleteMode}
+          onDefaultDeleteModeChange={(mode) => {
+            setDefaultDeleteMode(mode);
+            writeDefaultDeleteMode(mode);
+          }}
+          exportQuality={quality}
+          onExportQualityChange={setQuality}
+          exportNormalizePeak={exportNormalizePeak}
+          onExportNormalizePeakChange={setExportNormalizePeak}
+          exportWriteChapters={exportWriteChapters}
+          onExportWriteChaptersChange={setExportWriteChapters}
           onAutosaveIntervalChange={setAutosaveIntervalMinutes}
+          onOpenAbout={() => setAboutDialogOpen(true)}
+          onClose={() => setSettingsDialogOpen(false)}
         />
+      )}
+      {aboutDialogOpen && (
+        <AboutDialog ffmpegLabel={ffmpegLabel} onClose={() => setAboutDialogOpen(false)} />
       )}
       {exportDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={closeExportDialog}>
