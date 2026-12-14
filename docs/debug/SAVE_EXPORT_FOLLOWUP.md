@@ -1,11 +1,11 @@
-# Save / export UX follow-up (deferred)
+# Save / export UX follow-up
 
-**Status:** Out of scope for RenderEdit rebrand + welcome + `.prj` extension work.
+**Status:** Wave 1–2 shipped on MVP. Deferred / next work is tracked in **[`SAVE_EXPORT_SYSTEM.md`](../SAVE_EXPORT_SYSTEM.md)** § *Wave 3+ / further improvements*.
 
-Separate task items:
+Quick pointers:
 
-- Clarify **Save project** (`.prj`) vs **Export** (delivered media) in menus, shortcuts, and onboarding copy.
-- Export format options beyond MP4 (codec presets, audio-only, markers/EDL) stay on the media/export train.
-- Autosave, recovery, and recent-project list are persistence train (S5), not this change set.
+- Save vs export copy, unsaved guards, recent — **done** (W1).
+- Relink, autosave/recovery, editable title — **done** (W2).
+- Next prioritized items: save-before-export guard, relink batch, export presets/queue, project bundles.
 
-Track in `BUILD_QUEUE.md` / `BUILDSET.md` under persistence and release gates.
+Export codecs beyond MP4 remain on the media/export train. Update `BUILD_QUEUE.md` when pulling SE-W3+ items into a build.
