@@ -17,6 +17,7 @@ import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
 import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import { SaveBeforeExportDialog } from "./components/SaveBeforeExportDialog";
 import { RelinkMediaDialog } from "./components/RelinkMediaDialog";
 import { RecoveryRestoreDialog } from "./components/RecoveryRestoreDialog";
 import { defaultExportSavePath, rememberLastExportPath } from "./lib/exportPrefs";
@@ -104,6 +105,8 @@ type PendingExit =
   | { kind: "open-recent"; path: string }
   | { kind: "close-app" };
 
+type PendingExportAction = "open-dialog" | "run-export";
+
 async function destroyAppWindow(): Promise<void> {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   await getCurrentWindow().destroy();
@@ -181,7 +184,10 @@ export default function App() {
   const [recentProjects, setRecentProjects] = useState<RecentProjectEntry[]>([]);
   const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false);
   const [unsavedSaving, setUnsavedSaving] = useState(false);
+  const [saveBeforeExportOpen, setSaveBeforeExportOpen] = useState(false);
+  const [saveBeforeExportSaving, setSaveBeforeExportSaving] = useState(false);
   const pendingExitRef = useRef<PendingExit | null>(null);
+  const pendingExportRef = useRef<PendingExportAction | null>(null);
   const appPhaseRef = useRef(appPhase);
   const projectDirtyRef = useRef(projectDirty);
   const projectHydratingRef = useRef(false);
@@ -389,7 +395,7 @@ export default function App() {
   const importClips = useCallback(() => openImportDialog("timeline"), [openImportDialog]);
   const importToBinOnly = useCallback(() => openImportDialog("bin"), [openImportDialog]);
 
-  const runExport = useCallback(async () => {
+  const runExportCore = useCallback(async () => {
     if (!isTauri()) {
       showBanner("Export requires the RenderEdit Studio desktop app.", "error");
       return;
@@ -815,6 +821,27 @@ export default function App() {
     showBanner,
   ]);
 
+  const proceedOpenExportDialog = useCallback(() => {
+    setExportDialogOpen(true);
+  }, []);
+
+  const continuePendingExport = useCallback(
+    (pending: PendingExportAction | null) => {
+      if (pending === "open-dialog") proceedOpenExportDialog();
+      else if (pending === "run-export") void runExportCore();
+    },
+    [proceedOpenExportDialog, runExportCore],
+  );
+
+  const requestRunExport = useCallback(() => {
+    if (projectDirty) {
+      pendingExportRef.current = "run-export";
+      setSaveBeforeExportOpen(true);
+      return;
+    }
+    void runExportCore();
+  }, [projectDirty, runExportCore]);
+
   const openExportDialog = useCallback(() => {
     if (!isTauri()) {
       showBanner("Export requires the RenderEdit Studio desktop app.", "error");
@@ -824,8 +851,44 @@ export default function App() {
       showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
-    setExportDialogOpen(true);
-  }, [state.a1Clips, state.clips]);
+    if (projectDirty) {
+      pendingExportRef.current = "open-dialog";
+      setSaveBeforeExportOpen(true);
+      return;
+    }
+    proceedOpenExportDialog();
+  }, [proceedOpenExportDialog, projectDirty, showBanner, state.a1Clips, state.clips]);
+
+  const confirmSaveBeforeExport = useCallback(async () => {
+    setSaveBeforeExportSaving(true);
+    try {
+      const result = await saveProject(projectIoContext);
+      if (!result) return;
+      const nextTitle = titleAfterSave(projectTitle, result.path);
+      setProjectTitle(nextTitle);
+      setProjectPath(result.path);
+      setProjectDirty(false);
+      await recordRecentProject(result.path, nextTitle);
+      await recordProjectDiskSave(result.path);
+      await clearRecoverySnapshot();
+      await refreshRecentProjects();
+      showBanner(`Saved project to ${result.path}`, "success");
+      const pending = pendingExportRef.current;
+      pendingExportRef.current = null;
+      setSaveBeforeExportOpen(false);
+      continuePendingExport(pending);
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setSaveBeforeExportSaving(false);
+    }
+  }, [
+    continuePendingExport,
+    projectIoContext,
+    projectTitle,
+    refreshRecentProjects,
+    showBanner,
+  ]);
 
   const splitAtPlayhead = useCallback(() => {
     dispatch({ type: "SPLIT_AT_PLAYHEAD" });
@@ -1587,7 +1650,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn--export"
-                onClick={() => void runExport()}
+                onClick={() => requestRunExport()}
                 aria-label="Choose export save location"
               >
                 Choose location…
@@ -1668,6 +1731,21 @@ export default function App() {
           void executePendingExit(pending);
         }}
         onSave={() => void confirmUnsavedSave()}
+      />
+      <SaveBeforeExportDialog
+        open={saveBeforeExportOpen}
+        saving={saveBeforeExportSaving}
+        onCancel={() => {
+          pendingExportRef.current = null;
+          setSaveBeforeExportOpen(false);
+        }}
+        onExportAnyway={() => {
+          const pending = pendingExportRef.current;
+          pendingExportRef.current = null;
+          setSaveBeforeExportOpen(false);
+          continuePendingExport(pending);
+        }}
+        onSave={() => void confirmSaveBeforeExport()}
       />
       <RelinkMediaDialog
         open={relinkDialogOpen}
