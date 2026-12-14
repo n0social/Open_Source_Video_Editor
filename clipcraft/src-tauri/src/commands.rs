@@ -155,3 +155,39 @@ pub fn write_text_file(path: String, contents: String) -> Result<(), String> {
   }
   std::fs::write(&path, contents).map_err(|e| format!("Write {}: {e}", path))
 }
+
+fn app_data_file_path(app: &AppHandle, name: &str) -> Result<std::path::PathBuf, String> {
+  if name.is_empty()
+    || name.contains('/')
+    || name.contains('\\')
+    || name.contains("..")
+  {
+    return Err("Invalid app data file name.".to_string());
+  }
+  let dir = app
+    .path()
+    .app_data_dir()
+    .map_err(|e| format!("App data dir: {e}"))?;
+  std::fs::create_dir_all(&dir).map_err(|e| format!("Create app data dir: {e}"))?;
+  Ok(dir.join(name))
+}
+
+#[tauri::command]
+pub fn path_exists(path: String) -> bool {
+  std::path::Path::new(&path).is_file()
+}
+
+#[tauri::command]
+pub fn read_app_data_file(app: AppHandle, name: String) -> Result<String, String> {
+  let path = app_data_file_path(&app, &name)?;
+  if !path.is_file() {
+    return Ok(String::new());
+  }
+  std::fs::read_to_string(&path).map_err(|e| format!("Read {}: {e}", path.display()))
+}
+
+#[tauri::command]
+pub fn write_app_data_file(app: AppHandle, name: String, contents: String) -> Result<(), String> {
+  let path = app_data_file_path(&app, &name)?;
+  std::fs::write(&path, contents).map_err(|e| format!("Write {}: {e}", path.display()))
+}

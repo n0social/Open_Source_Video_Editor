@@ -4,8 +4,10 @@ mod ffmpeg;
 
 use commands::{
   export_project, ffmpeg_audio_peaks, ffmpeg_clip_thumbnail, ffmpeg_probe, ffmpeg_version_info,
-  read_text_file, write_text_file, ExportGuard,
+  path_exists, read_app_data_file, read_text_file, write_app_data_file, write_text_file,
+  ExportGuard,
 };
+use tauri::{Emitter, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,7 +23,16 @@ pub fn run() {
       export_project,
       read_text_file,
       write_text_file,
+      path_exists,
+      read_app_data_file,
+      write_app_data_file,
     ])
+    .on_window_event(|window, event| {
+      if let WindowEvent::CloseRequested { api, .. } = event {
+        api.prevent_close();
+        let _ = window.emit("app-close-requested", ());
+      }
+    })
     .run(tauri::generate_context!())
     .expect("error while running tauri application");
 }

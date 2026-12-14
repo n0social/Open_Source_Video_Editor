@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import "./App.css";
 import { EditorLayout } from "./components/layout/EditorLayout";
 import { InspectorPanel } from "./components/layout/InspectorPanel";
@@ -14,6 +16,18 @@ import { formatExportError } from "./lib/exportError";
 import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
+import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import { defaultExportSavePath, rememberLastExportPath } from "./lib/exportPrefs";
+import {
+  loadRecentProjects,
+  openRecentProjectFile,
+  recordRecentProject,
+  type RecentProjectEntry,
+} from "./lib/recentProjects";
+import {
+  displayProjectTitle,
+  titleAfterSave,
+} from "./lib/projectTitle";
 import { APP_VERSION_LABEL } from "./lib/appVersion";
 import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
@@ -74,8 +88,19 @@ function basename(path: string): string {
 }
 
 type BannerKind = "info" | "success" | "error";
-type BannerState = { message: string; kind: BannerKind };
+type BannerState = { message: string; kind: BannerKind; revealPath?: string };
 type AppPhase = "welcome" | "editor";
+
+type PendingExit =
+  | { kind: "welcome" }
+  | { kind: "open-project" }
+  | { kind: "open-recent"; path: string }
+  | { kind: "close-app" };
+
+async function destroyAppWindow(): Promise<void> {
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  await getCurrentWindow().destroy();
+}
 
 export default function App() {
   const {
@@ -146,7 +171,15 @@ export default function App() {
   const [projectDirty, setProjectDirty] = useState(false);
   const [shortcutOverlayOpen, setShortcutOverlayOpen] = useState(false);
   const [appPhase, setAppPhase] = useState<AppPhase>("welcome");
+  const [recentProjects, setRecentProjects] = useState<RecentProjectEntry[]>([]);
+  const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false);
+  const [unsavedSaving, setUnsavedSaving] = useState(false);
+  const pendingExitRef = useRef<PendingExit | null>(null);
+  const appPhaseRef = useRef(appPhase);
+  const projectDirtyRef = useRef(projectDirty);
   const projectHydratingRef = useRef(false);
+  appPhaseRef.current = appPhase;
+  projectDirtyRef.current = projectDirty;
 
   const projectIoContext: ProjectIoContext = useMemo(
     () => ({
@@ -201,8 +234,42 @@ export default function App() {
     dispatch({ type: "SET_SEQUENCE_FPS", fps: projectSequence.fps });
   }, [dispatch, projectSequence.fps]);
 
-  const showBanner = useCallback((message: string, kind: BannerKind = "info") => {
-    setBanner({ message, kind });
+  const showBanner = useCallback(
+    (message: string, kind: BannerKind = "info", revealPath?: string) => {
+      setBanner(revealPath ? { message, kind, revealPath } : { message, kind });
+    },
+    [],
+  );
+
+  const refreshRecentProjects = useCallback(async () => {
+    if (!isTauri()) return;
+    setRecentProjects(await loadRecentProjects());
+  }, []);
+
+  useEffect(() => {
+    if (appPhase === "welcome") void refreshRecentProjects();
+  }, [appPhase, refreshRecentProjects]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: UnlistenFn | undefined;
+    void listen("app-close-requested", () => {
+      if (appPhaseRef.current === "welcome") {
+        void destroyAppWindow();
+        return;
+      }
+      if (projectDirtyRef.current) {
+        pendingExitRef.current = { kind: "close-app" };
+        setUnsavedDialogOpen(true);
+        return;
+      }
+      void destroyAppWindow();
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      void unlisten?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -296,7 +363,8 @@ export default function App() {
       showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
-    const output = await pickExportPath();
+    const exportDefaultPath = await defaultExportSavePath();
+    const output = await pickExportPath(exportDefaultPath);
     if (!output) return;
 
     setExportDialogOpen(false);
@@ -319,7 +387,12 @@ export default function App() {
         const summary = `Export finished — ${fileLabel}`;
         setExportStatus(summary);
         setLastExportSummary(summary);
-        showBanner(`Export finished. Your video was saved to ${p.output_path}`, "success");
+        void rememberLastExportPath(p.output_path);
+        showBanner(
+          `Export finished. Your video was saved to ${p.output_path}`,
+          "success",
+          p.output_path,
+        );
       }),
     ]);
 
@@ -352,7 +425,8 @@ export default function App() {
         const fileLabel = basename(output);
         const summary = `Export finished — ${fileLabel}`;
         setLastExportSummary(summary);
-        showBanner(`Export finished. Your video was saved to ${output}`, "success");
+        void rememberLastExportPath(output);
+        showBanner(`Export finished. Your video was saved to ${output}`, "success", output);
       }
     } catch (err) {
       showBanner(formatExportError(err), "error");
@@ -457,8 +531,65 @@ export default function App() {
       setProjectPath(loaded.projectPath);
       setProjectDirty(false);
       setAppPhase("editor");
+      void recordRecentProject(loaded.projectPath, loaded.title);
+      void refreshRecentProjects();
     },
-    [dispatch],
+    [dispatch, refreshRecentProjects],
+  );
+
+  const executePendingExit = useCallback(
+    async (pending: PendingExit | null) => {
+      if (!pending) return;
+      switch (pending.kind) {
+        case "welcome":
+          setAppPhase("welcome");
+          await refreshRecentProjects();
+          showBanner("Welcome hub — start a new project or open a .prj file.", "info");
+          return;
+        case "open-project": {
+          if (!isTauri()) {
+            showBanner("Open project requires the RenderEdit Studio desktop app.", "error");
+            return;
+          }
+          try {
+            const loaded = await openProjectFromDialog();
+            if (!loaded) return;
+            applyLoadedProject(loaded);
+            showBanner(`Opened ${loaded.projectPath}`, "success");
+          } catch (err) {
+            showBanner(err instanceof Error ? err.message : String(err), "error");
+          }
+          return;
+        }
+        case "open-recent": {
+          if (!isTauri()) return;
+          try {
+            const loaded = await openRecentProjectFile(pending.path);
+            applyLoadedProject(loaded);
+            showBanner(`Opened ${loaded.projectPath}`, "success");
+          } catch (err) {
+            showBanner(err instanceof Error ? err.message : String(err), "error");
+          }
+          return;
+        }
+        case "close-app":
+          await destroyAppWindow();
+          return;
+      }
+    },
+    [applyLoadedProject, refreshRecentProjects, showBanner],
+  );
+
+  const guardEditorExit = useCallback(
+    (pending: PendingExit) => {
+      if (appPhase === "editor" && projectDirty) {
+        pendingExitRef.current = pending;
+        setUnsavedDialogOpen(true);
+        return;
+      }
+      void executePendingExit(pending);
+    },
+    [appPhase, executePendingExit, projectDirty],
   );
 
   const applyEmptyProject = useCallback(() => {
@@ -500,49 +631,99 @@ export default function App() {
     }
   }, [applyLoadedProject, showBanner]);
 
-  const returnToWelcome = useCallback(() => {
-    setAppPhase("welcome");
-    showBanner("Welcome hub — start a new project or open a .prj file.", "info");
-  }, [showBanner]);
+  const openRecentProject = useCallback(
+    (path: string) => {
+      if (!isTauri()) return;
+      guardEditorExit({ kind: "open-recent", path });
+    },
+    [guardEditorExit],
+  );
 
-  const runOpenProject = useCallback(async () => {
+  const openRecentFromWelcome = useCallback(
+    async (path: string) => {
+      if (!isTauri()) return;
+      try {
+        const loaded = await openRecentProjectFile(path);
+        applyLoadedProject(loaded);
+        showBanner(`Opened ${loaded.projectPath}`, "success");
+      } catch (err) {
+        showBanner(err instanceof Error ? err.message : String(err), "error");
+      }
+    },
+    [applyLoadedProject, showBanner],
+  );
+
+  const returnToWelcome = useCallback(() => {
+    guardEditorExit({ kind: "welcome" });
+  }, [guardEditorExit]);
+
+  const runOpenProject = useCallback(() => {
     if (!isTauri()) {
       showBanner("Open project requires the RenderEdit Studio desktop app.", "error");
       return;
     }
-    try {
-      const loaded = await openProjectFromDialog();
-      if (!loaded) return;
-      applyLoadedProject(loaded);
-      showBanner(`Opened ${loaded.projectPath}`, "success");
-    } catch (err) {
-      showBanner(err instanceof Error ? err.message : String(err), "error");
-    }
-  }, [applyLoadedProject, showBanner]);
+    guardEditorExit({ kind: "open-project" });
+  }, [guardEditorExit, showBanner]);
 
   const runSaveProject = useCallback(async () => {
     try {
       const result = await saveProject(projectIoContext);
       if (!result) return;
+      const nextTitle = titleAfterSave(projectTitle, result.path);
+      setProjectTitle(nextTitle);
       setProjectPath(result.path);
       setProjectDirty(false);
-      showBanner(`Saved to ${result.path}`, "success");
+      await recordRecentProject(result.path, nextTitle);
+      await refreshRecentProjects();
+      showBanner(`Saved project to ${result.path}`, "success");
     } catch (err) {
       showBanner(err instanceof Error ? err.message : String(err), "error");
     }
-  }, [projectIoContext, showBanner]);
+  }, [projectIoContext, projectTitle, refreshRecentProjects, showBanner]);
 
   const runSaveProjectAs = useCallback(async () => {
     try {
       const result = await saveProjectAs(projectIoContext);
       if (!result) return;
+      const nextTitle = titleAfterSave(projectTitle, result.path);
+      setProjectTitle(nextTitle);
       setProjectPath(result.path);
       setProjectDirty(false);
-      showBanner(`Saved to ${result.path}`, "success");
+      await recordRecentProject(result.path, nextTitle);
+      await refreshRecentProjects();
+      showBanner(`Saved project to ${result.path}`, "success");
     } catch (err) {
       showBanner(err instanceof Error ? err.message : String(err), "error");
     }
-  }, [projectIoContext, showBanner]);
+  }, [projectIoContext, projectTitle, refreshRecentProjects, showBanner]);
+
+  const confirmUnsavedSave = useCallback(async () => {
+    setUnsavedSaving(true);
+    try {
+      const result = await saveProject(projectIoContext);
+      if (!result) return;
+      const nextTitle = titleAfterSave(projectTitle, result.path);
+      setProjectTitle(nextTitle);
+      setProjectPath(result.path);
+      setProjectDirty(false);
+      await recordRecentProject(result.path, nextTitle);
+      await refreshRecentProjects();
+      const pending = pendingExitRef.current;
+      pendingExitRef.current = null;
+      setUnsavedDialogOpen(false);
+      await executePendingExit(pending);
+    } catch (err) {
+      showBanner(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setUnsavedSaving(false);
+    }
+  }, [
+    executePendingExit,
+    projectIoContext,
+    projectTitle,
+    refreshRecentProjects,
+    showBanner,
+  ]);
 
   const openExportDialog = useCallback(() => {
     if (!isTauri()) {
@@ -847,11 +1028,30 @@ export default function App() {
 
   if (appPhase === "welcome") {
     return (
-      <WelcomeScreen
-        onStartNewProject={startNewProjectFromWelcome}
-        onOpenExistingProject={() => void openProjectFromWelcome()}
-        desktopOnly={!isTauri()}
-      />
+      <>
+        <WelcomeScreen
+          onStartNewProject={startNewProjectFromWelcome}
+          onOpenExistingProject={() => void openProjectFromWelcome()}
+          recentProjects={recentProjects}
+          onOpenRecentProject={(path) => void openRecentFromWelcome(path)}
+          desktopOnly={!isTauri()}
+        />
+        <UnsavedChangesDialog
+          open={unsavedDialogOpen}
+          saving={unsavedSaving}
+          onCancel={() => {
+            pendingExitRef.current = null;
+            setUnsavedDialogOpen(false);
+          }}
+          onDiscard={() => {
+            const pending = pendingExitRef.current;
+            pendingExitRef.current = null;
+            setUnsavedDialogOpen(false);
+            void executePendingExit(pending);
+          }}
+          onSave={() => void confirmUnsavedSave()}
+        />
+      </>
     );
   }
 
@@ -861,12 +1061,14 @@ export default function App() {
       topBar={
         <TopBar
           ref={exportButtonRef}
-          projectTitle={projectTitle}
+          projectTitle={displayProjectTitle(projectTitle, projectPath)}
           projectVersion=".prj v1"
           projectDirty={projectDirty}
-          onOpenProject={() => void runOpenProject()}
+          onOpenProject={() => runOpenProject()}
           onSaveProject={() => void runSaveProject()}
           onSaveProjectAs={() => void runSaveProjectAs()}
+          recentProjects={recentProjects}
+          onOpenRecentProject={openRecentProject}
           onExport={openExportDialog}
           exporting={exporting}
           onSettings={() => setAboutDialogOpen(true)}
@@ -883,10 +1085,21 @@ export default function App() {
               className={`banner banner--${banner.kind}`}
               role={banner.kind === "error" ? "alert" : "status"}
             >
-              {banner.message}
-              <button type="button" className="banner-dismiss" onClick={() => setBanner(null)}>
-                ×
-              </button>
+              <span className="banner__message">{banner.message}</span>
+              <span className="banner__actions">
+                {banner.revealPath && isTauri() ? (
+                  <button
+                    type="button"
+                    className="btn banner__reveal"
+                    onClick={() => void revealItemInDir(banner.revealPath!)}
+                  >
+                    Reveal in folder
+                  </button>
+                ) : null}
+                <button type="button" className="banner-dismiss" onClick={() => setBanner(null)}>
+                  ×
+                </button>
+              </span>
             </div>
           )}
         </>
@@ -1219,6 +1432,10 @@ export default function App() {
               Export video
             </h2>
             <p id="export-dialog-desc" className="muted small">
+              Exports an MP4 video file. Use <strong>Save project</strong> in the project menu to keep your timeline
+              as a <code>.prj</code> file.
+            </p>
+            <p className="muted small">
               {timelineClipsOnly(state.clips).length} clip
               {timelineClipsOnly(state.clips).length === 1 ? "" : "s"} ·{" "}
               {exportSpan
@@ -1338,6 +1555,21 @@ export default function App() {
         </div>
       )}
       <ShortcutOverlay open={shortcutOverlayOpen} onClose={() => setShortcutOverlayOpen(false)} />
+      <UnsavedChangesDialog
+        open={unsavedDialogOpen}
+        saving={unsavedSaving}
+        onCancel={() => {
+          pendingExitRef.current = null;
+          setUnsavedDialogOpen(false);
+        }}
+        onDiscard={() => {
+          const pending = pendingExitRef.current;
+          pendingExitRef.current = null;
+          setUnsavedDialogOpen(false);
+          void executePendingExit(pending);
+        }}
+        onSave={() => void confirmUnsavedSave()}
+      />
     </>
   );
 }

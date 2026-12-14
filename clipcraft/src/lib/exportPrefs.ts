@@ -1,0 +1,31 @@
+import { readAppDataJson, writeAppDataJson } from "./appStorage";
+
+const PREFS_FILE = "prefs.json";
+
+type ExportPrefs = {
+  lastExportPath?: string;
+};
+
+function parentDir(filePath: string): string | null {
+  const idx = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
+  if (idx <= 0) return null;
+  return filePath.slice(0, idx);
+}
+
+export async function defaultExportSavePath(): Promise<string> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  const last = prefs.lastExportPath;
+  if (last) {
+    const dir = parentDir(last);
+    if (dir) {
+      const sep = last.includes("\\") ? "\\" : "/";
+      return `${dir}${sep}renderedit-export.mp4`;
+    }
+  }
+  return "renderedit-export.mp4";
+}
+
+export async function rememberLastExportPath(outputPath: string): Promise<void> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  await writeAppDataJson(PREFS_FILE, { ...prefs, lastExportPath: outputPath });
+}

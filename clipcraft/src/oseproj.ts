@@ -594,7 +594,7 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
   };
 }
 
-export function defaultProjectSnapshot(title = "Untitled Project"): EditorProjectSnapshot {
+export function defaultProjectSnapshot(title = "Untitled"): EditorProjectSnapshot {
   return {
     title,
     sequence: { ...DEFAULT_SEQUENCE, id: crypto.randomUUID() },

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
+import type { RecentProjectEntry } from "../../lib/recentProjects";
 
 export type TopBarProps = {
   projectTitle?: string;
@@ -7,22 +8,25 @@ export type TopBarProps = {
   onOpenProject?: () => void;
   onSaveProject?: () => void;
   onSaveProjectAs?: () => void;
+  recentProjects?: RecentProjectEntry[];
+  onOpenRecentProject?: (path: string) => void;
   onExport?: () => void;
   exporting?: boolean;
   onSettings?: () => void;
   onHelp?: () => void;
-  /** Stub: return to welcome hub (unsaved changes not blocked yet). */
   onCloseToWelcome?: () => void;
 };
 
 export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar(
   {
-    projectTitle = "Untitled Project",
+    projectTitle = "Untitled",
     projectVersion = "v1",
     projectDirty = false,
     onOpenProject,
     onSaveProject,
     onSaveProjectAs,
+    recentProjects = [],
+    onOpenRecentProject,
     onExport,
     exporting = false,
     onSettings,
@@ -68,9 +72,72 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
         )}
         {menuOpen && hasFileActions ? (
           <ul id={menuId} className="top-bar__menu" role="menu">
-            {onOpenProject ? <li role="none"><button type="button" role="menuitem" className="top-bar__menu-item" onClick={() => { setMenuOpen(false); onOpenProject(); }}>Open project…</button></li> : null}
-            {onSaveProject ? <li role="none"><button type="button" role="menuitem" className="top-bar__menu-item" onClick={() => { setMenuOpen(false); onSaveProject(); }}>Save project</button></li> : null}
-            {onSaveProjectAs ? <li role="none"><button type="button" role="menuitem" className="top-bar__menu-item" onClick={() => { setMenuOpen(false); onSaveProjectAs(); }}>Save project as…</button></li> : null}
+            {onOpenProject ? (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="top-bar__menu-item"
+                  title="Open a .prj project file from disk"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenProject();
+                  }}
+                >
+                  Open project…
+                </button>
+              </li>
+            ) : null}
+            {recentProjects.length > 0 && onOpenRecentProject
+              ? recentProjects.map((entry) => (
+                  <li key={entry.path} role="none" className="top-bar__menu-recent">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="top-bar__menu-item top-bar__menu-item--recent"
+                      title={entry.path}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpenRecentProject(entry.path);
+                      }}
+                    >
+                      {entry.title}
+                    </button>
+                  </li>
+                ))
+              : null}
+            {onSaveProject ? (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="top-bar__menu-item"
+                  title="Save timeline and settings to a .prj file (not a video export)"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSaveProject();
+                  }}
+                >
+                  Save project
+                </button>
+              </li>
+            ) : null}
+            {onSaveProjectAs ? (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="top-bar__menu-item"
+                  title="Save a copy of the project as a new .prj file"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSaveProjectAs();
+                  }}
+                >
+                  Save project as…
+                </button>
+              </li>
+            ) : null}
             {onCloseToWelcome ? (
               <li role="none">
                 <button
@@ -90,7 +157,17 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
         ) : null}
       </div>
       <div className="top-bar__actions">
-        <button ref={exportButtonRef} type="button" className="btn btn--export" onClick={onExport} disabled={exporting}>{exporting ? "Exporting…" : "Export"}</button>
+        <button
+          ref={exportButtonRef}
+          type="button"
+          className="btn btn--export"
+          onClick={onExport}
+          disabled={exporting}
+          title="Export video (MP4) — renders your timeline; does not save the .prj project"
+          aria-label={exporting ? "Exporting video" : "Export video (MP4)"}
+        >
+          {exporting ? "Exporting…" : "Export video"}
+        </button>
         <button
           type="button"
           className="btn btn--icon"
