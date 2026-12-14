@@ -1,6 +1,5 @@
 # B-1.20-08: Tag- or manual-triggered Tauri release builds (Win / macOS / Linux).
-# Bundled FFmpeg (B-1.20-01) and tauri.conf.json resource wiring are owned by Worker D;
-# this workflow runs `clipcraft/scripts/bundle-ffmpeg.sh` when present (no-op stub today).
+# B-1.20-01: bundle FFmpeg into src-tauri/binaries/<triple>/ before tauri build (bundle.resources).
 name: ClipCraft Release
 
 on:
@@ -98,13 +97,13 @@ jobs:
         working-directory: .
         env:
           TARGET: ${{ matrix.rust_target }}
-        run: |
-          if [ -x clipcraft/scripts/bundle-ffmpeg.sh ]; then
-            clipcraft/scripts/bundle-ffmpeg.sh "${{ matrix.rust_target }}"
-          else
-            echo "bundle-ffmpeg.sh missing; skipping (PATH fallback only in dev)"
-          fi
         shell: bash
+        run: clipcraft/scripts/bundle-ffmpeg.sh "${{ matrix.rust_target }}"
+
+      - name: Verify staged FFmpeg binaries (B-1.20-01)
+        working-directory: .
+        shell: bash
+        run: clipcraft/scripts/verify-bundled-ffmpeg.sh staged "${{ matrix.rust_target }}"
 
       - name: Build Tauri bundles
         env:
@@ -117,6 +116,12 @@ jobs:
       - name: Verify bundle artifact paths (B-0-02)
         working-directory: .
         run: clipcraft/scripts/collect-bundle-artifacts.sh "${{ matrix.rust_target }}"
+
+      - name: Verify bundled FFmpeg in installer (B-1.20-01)
+        if: matrix.platform == 'linux'
+        working-directory: .
+        shell: bash
+        run: clipcraft/scripts/verify-bundled-ffmpeg.sh installer "${{ matrix.rust_target }}"
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4

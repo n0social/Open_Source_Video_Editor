@@ -337,7 +337,8 @@ _Last pass before we call the 1.x line “full basics parity” with NLEs._
 - [ ] **Accessibility**: focus order, screen reader labels on transport, high-contrast mode
 - [ ] **Crash recovery** from autosave
 - [ ] Documented **keyboard map** PDF in repo
-- [x] GitHub **release workflow** for Win/macOS/Linux ([`clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml); draft release on `v*` tag — **bundled FFmpeg in installers** still B-1.20-01 / Worker D)
+- [x] GitHub **release workflow** for Win/macOS/Linux ([`clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml); draft release on `v*` tag)
+- [x] **Bundled FFmpeg in installers** (B-1.20-01 — `bundle-ffmpeg.sh`, `bundle.resources`, CI verify; see [`FFMPEG.md`](FFMPEG.md))
 
 ---
 

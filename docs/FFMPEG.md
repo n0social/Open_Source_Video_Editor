@@ -25,6 +25,19 @@ Example triples: `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, `aarch64-
 
 See `bundled_binary_candidates()` in `ffmpeg.rs` for the exact search list.
 
+## Development vs shipped installers
+
+| Path | When | FFmpeg source | What you run |
+|------|------|----------------|--------------|
+| **Local dev** (`tauri dev`, `cargo test`) | Day-to-day editing | System **`PATH`** (apt/brew/choco) is enough; bundling optional | `npm run tauri dev` |
+| **CI checks** (`build-and-check` job) | Every PR | **`PATH`** only — no `bundle-ffmpeg.sh` | `cargo test`, `cargo check` |
+| **CI ship smoke** (`linux-tauri-smoke`) | PRs touching bundler / Tauri | Staged under `src-tauri/binaries/<triple>/` → **`bundle.resources`** → `.deb` | `bundle-ffmpeg.sh` → `tauri build` → `verify-bundled-ffmpeg.sh` |
+| **Release matrix** (`clipcraft-release.yml`) | Tags / manual release | Same as ship smoke per OS triple | OS FFmpeg → `bundle-ffmpeg.sh` with `TARGET=<triple>` → `tauri build` |
+
+**Ship path (installers):** never commit binaries. CI/release copies FFmpeg into `src-tauri/binaries/<triple>/` immediately before `tauri build`. Tauri copies `binaries/` into the app bundle (e.g. Linux `.deb`: `usr/lib/ClipCraft/binaries/<triple>/`). At runtime the Rust resolver checks bundled locations (including `TAURI_RESOURCE_DIR`) before `PATH`.
+
+**Dev path:** install FFmpeg on the host; optional `./clipcraft/scripts/bundle-ffmpeg.sh` to mimic packaged layout under `src-tauri/binaries/<host-triple>/`.
+
 ## Populating binaries (`bundle-ffmpeg.sh`)
 
 Release and local smoke builds copy FFmpeg into `src-tauri/binaries/<triple>/` before `tauri build`.
@@ -51,6 +64,13 @@ FFMPEG_SRC=/path/to/staged/bin ./clipcraft/scripts/bundle-ffmpeg.sh aarch64-appl
 | `FFMPEG_DOWNLOAD_URL` | Reserved; not implemented — download in CI and set `FFMPEG_SRC` |
 
 `tauri.conf.json` includes `"resources": ["binaries/"]` so anything under `src-tauri/binaries/` (for the built triple) is copied into the installer bundle.
+
+Verify staging or installer contents:
+
+```bash
+clipcraft/scripts/verify-bundled-ffmpeg.sh staged [TARGET_TRIPLE]
+clipcraft/scripts/verify-bundled-ffmpeg.sh installer [TARGET_TRIPLE] [path-to-.deb-or-bundle-dir]
+```
 
 ## Build / CI notes
 

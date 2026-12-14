@@ -29,7 +29,7 @@ ClipCraft ships as a **serial editor-core** pipeline with **bounded parallelism*
 | **B-0-01** CI toolchain | **done** | |
 | **B-0-02** Linux `tauri build` smoke + artifacts | **partial** | CI smoke + release paths; tagged upload validates completion |
 | **B-1.20-08** Release workflow | **done** | `cursor/release-inf-f-8a33` |
-| **B-1.20-01** Bundled FFmpeg in installers | **partial/advanced** | Work on `cursor/fix-bundle-ship-8a33`; coordinate with release tag |
+| **B-1.20-01** Bundled FFmpeg in installers | **done** | `bundle.resources`, `bundle-ffmpeg.sh`, `verify-bundled-ffmpeg.sh`, CI/release smoke |
 | **Research PRs** (#17–#21) | **done (docs only)** | Color decision: **Edit tab only** — no Color page |
 | **Templates tab** | **stub** | Functional content **post–V1.2** (separate agent; not blocking trains B–G) |
 
@@ -86,7 +86,7 @@ ClipCraft ships as a **serial editor-core** pipeline with **bounded parallelism*
 
 | Agent ID | Type | Owns BUILD IDs / scope | Hot files | Notes |
 |----------|------|------------------------|-----------|--------|
-| **Agent-Platform** | Solo | **B-0-01**, **B-0-02**, **B-1.20-01**, **B-1.20-08** | CI workflows, `tauri.conf.json`, bundle scripts | Partial: workflow landed; artifact smoke + bundle on tag |
+| **Agent-Platform** | Solo | **B-0-01**, **B-0-02**, **B-1.20-01**, **B-1.20-08** | CI workflows, `tauri.conf.json`, bundle scripts | B-1.20-01 landed; B-0-02 completes on tagged release upload |
 | **Agent-UI-Shell** | Solo | **B-1.0-01…B-1.0-10** (done); future layout for **B-1.1-01**, **B-1.2-03**, **B-1.2-07** | `App.tsx`, layout components, `tokens.css` | No `useEditor` logic |
 | **Agent-Editor-Core** | Solo (exclusive) | **B-1.0-12…14** (done); **B-1.1-02…08**; **B-1.4-07**; **B-1.5-xx**; **B-1.6-xx**; **B-1.9-xx**; **B-1.10-xx**; **B-1.14-01**, **B-1.14-04**; **B-1.19-01**, **B-1.19-02** | `useEditor.ts`, timeline types, command stack | **Gatekeeper** for S3 |
 | **Agent-Schema** | Solo / Group Lead | **B-1.2-01…06**; **B-1.7-01**; **B-1.13-01**; **B-1.15-01**; **B-1.16-01** | project JSON schema, clip extensions | Merges before Workers on same version |

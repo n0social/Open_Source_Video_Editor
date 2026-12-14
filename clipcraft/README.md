@@ -6,7 +6,7 @@ Tauri 2 + React + TypeScript desktop app. See repo root [`README.md`](../README.
 
 - **Node.js** 20+ (22 in CI)
 - **Rust** — pinned in [`rust-toolchain.toml`](./rust-toolchain.toml) (currently **1.94**; Tauri 2.13 core supports ≥ 1.92, current plugins require ≥ 1.94)
-- **FFmpeg** on `PATH` for local import/export (`ffmpeg` + `ffprobe`). Bundling is planned for V1.20 — see [`docs/FFMPEG.md`](../docs/FFMPEG.md).
+- **FFmpeg** on `PATH` for local dev (`ffmpeg` + `ffprobe`). **Shipped installers** bundle FFmpeg via `bundle-ffmpeg.sh` + `tauri.conf.json` `bundle.resources` — see [`docs/FFMPEG.md`](../docs/FFMPEG.md).
 
 ### Linux (Tauri dev / `cargo check`)
 
@@ -42,8 +42,10 @@ Local installer smoke (matches CI):
 
 ```bash
 ./scripts/bundle-ffmpeg.sh
+./scripts/verify-bundled-ffmpeg.sh staged
 npm run tauri build -- --bundles deb
 ./scripts/collect-bundle-artifacts.sh
+./scripts/verify-bundled-ffmpeg.sh installer
 ```
 
 ## IDE

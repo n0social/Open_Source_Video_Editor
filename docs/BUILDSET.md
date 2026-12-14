@@ -331,7 +331,7 @@ flowchart LR
 | B-1.20-07 | DOC | Keyboard map PDF in repo | keyboard PDF | B-1.3-06 |
 | B-1.20-08 | INF | Release builds all platforms on tag | releases | B-0-02 |
 
-**Worker F (release / infra) — landed on `cursor/release-inf-f-8a33`:** B-1.20-08 workflow [`.github/workflows/clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml) (matrix: Ubuntu / macOS / Windows; tag `v*` or `workflow_dispatch`). **B-0-02** stays **partial** until a tagged release run uploads installers. **B-1.20-01** (bundled FFmpeg + `tauri.conf.json` resources) remains **Worker D** — run `bundle-ffmpeg.sh` before `tauri build` on the release tag that includes D’s merge.
+**Worker F (release / infra) — landed on `cursor/release-inf-f-8a33`:** B-1.20-08 workflow [`.github/workflows/clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml) (matrix: Ubuntu / macOS / Windows; tag `v*` or `workflow_dispatch`). **B-1.20-01** (bundled FFmpeg + `bundle.resources` + CI verify) — run `bundle-ffmpeg.sh` and `verify-bundled-ffmpeg.sh` before/after `tauri build` (see [`FFMPEG.md`](FFMPEG.md)). **B-0-02** stays **partial** until a tagged release run uploads installers successfully.
 
 ---
 
