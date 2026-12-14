@@ -26,6 +26,7 @@ export type InspectorPanelProps = {
   canEditAudio?: boolean;
   onAudioChange?: (patch: Partial<ClipAudioMix>) => void;
   hasLinkedAudio?: boolean;
+  slipToolActive?: boolean;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -49,6 +50,7 @@ export function InspectorPanel({
   canEditAudio = false,
   onAudioChange,
   hasLinkedAudio = false,
+  slipToolActive = false,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
 
@@ -165,6 +167,7 @@ export function InspectorPanel({
               <Inspector
                 clip={clip}
                 canEditClip={canEditClip}
+                slipToolActive={slipToolActive}
                 sourceDurationSecs={sourceDurationSecs}
                 onChange={onChange}
                 onDelete={onDelete}

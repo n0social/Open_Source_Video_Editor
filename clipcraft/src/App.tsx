@@ -798,6 +798,20 @@ export default function App() {
               skipHistory,
             })
           }
+          canSlipEdit={canEditClip}
+          onBeginSlipGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
+          onSlipEdit={(clipId, delta, initial, skipHistory) =>
+            dispatch({
+              type: "SLIP_EDIT",
+              clipId,
+              delta,
+              initialTrimIn: initial.trimIn,
+              initialTrimOut: initial.trimOut,
+              initialAudioTrimIn: initial.audioTrimIn,
+              initialAudioTrimOut: initial.audioTrimOut,
+              skipHistory,
+            })
+          }
         />
       }
       inspector={
@@ -854,6 +868,7 @@ export default function App() {
               selectedClip.audioLink !== "off"
             )
           }
+          slipToolActive={state.timelineTool === "slip"}
         />
       }
       statusBar={

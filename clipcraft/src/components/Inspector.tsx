@@ -4,6 +4,7 @@ import type { TimelineClip } from "../types";
 type Props = {
   clip: TimelineClip | null;
   canEditClip?: boolean;
+  slipToolActive?: boolean;
   sourceDurationSecs?: number;
   onChange: (patch: Partial<TimelineClip>) => void;
   onDelete: () => void;
@@ -16,6 +17,7 @@ type Props = {
 export function Inspector({
   clip,
   canEditClip = true,
+  slipToolActive = false,
   sourceDurationSecs,
   onChange,
   onDelete,
@@ -40,7 +42,12 @@ export function Inspector({
   return (
     <aside className="inspector">
       <h2 className="panel-title">{clip.label}</h2>
-      <div className="field">
+      {slipToolActive && (
+        <p className="inspector-slip-live muted small" role="status">
+          Slip edit — source in/out (drag clip on timeline)
+        </p>
+      )}
+      <div className={`field${slipToolActive ? " field--slip-live" : ""}`}>
         <label>
           Trim in
           <input
@@ -59,7 +66,7 @@ export function Inspector({
         </label>
         <span className="field-hint">{formatTime(clip.trimIn)}</span>
       </div>
-      <div className="field">
+      <div className={`field${slipToolActive ? " field--slip-live" : ""}`}>
         <label>
           Trim out
           <input

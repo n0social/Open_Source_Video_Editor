@@ -45,11 +45,11 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **V1.7** A1 + waveforms — **Group-Audio-D** (`cursor/v17-audio-a1-8a33`)
 - [x] **V1.8** Gain, mute, meters — **Group-Audio-D** (**#44** → mvp)
 - [x] **V1.9** Replace & ripple overwrite — **Agent-Editor-Core** (**#46** → mvp)
-- [x] **V1.10** Rolling / extend / split A-V — **Agent-Trim-Suite**
+- [x] **V1.10** Rolling / extend / split A-V — **Agent-Trim-Suite** (**#47** → mvp)
 
 ### Wave 5 — Train E
 
-- [ ] **V1.11** Slip — **Agent-Trim-Suite**
+- [x] **V1.11** Slip — **Agent-Trim-Suite**
 - [ ] **V1.12** Slide — **Agent-Trim-Suite**
 - [ ] **V1.13** Sequence settings + inspector transform/video — **Group-Inspector-E**
 - [x] **B-1.13-07** Color (Edit tab only) — **Agent-Color** (after schema lead)
@@ -132,7 +132,13 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.10 | B-1.10-01…03 | `cursor/v110-trim-suite-8a33` | done (branch pushed) |
+| V1.10 | B-1.10-01…03 | `cursor/v110-trim-suite-8a33` | done (**#47** → mvp `490970f`) |
+
+## V1.11 slip edit (Train E / Trim-Suite)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.11 | B-1.11-01…02 | `cursor/v11-slip-8a33` | done (branch pushed) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
