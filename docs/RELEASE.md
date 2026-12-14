@@ -55,7 +55,7 @@ CI/release upload steps glob both `target/<triple>/release/bundle/**` and `targe
 
 1. Merge integration branch `cursor/clipcraft-mvp-8a33`.
 2. Ensure **ClipCraft CI** is green (includes Linux Tauri smoke).
-3. Tag from the commit to ship, e.g. `v0.1.0` or `clipcraft-v0.1.0`.
+3. Tag from the commit to ship, e.g. `v0.20.0-mvp` (MVP integration — see [`SHIP_V1.20.md`](./SHIP_V1.20.md)) or `clipcraft/scripts/tag-mvp-release.sh`.
 4. Watch **ClipCraft Release** — matrix artifacts upload to the draft release on tag push.
 5. Publish the draft after smoke-testing one installer per platform.
 

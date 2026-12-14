@@ -335,7 +335,7 @@ _Premiere: Rate Stretch / Speed-Duration; Resolve: Fit to Fill._
 
 _Last pass before we call the 1.x line “full basics parity” with NLEs._
 
-- [ ] **Bundled FFmpeg** in all installers (no PATH setup)
+- [x] **Bundled FFmpeg** in all installers (no PATH setup) — B-1.20-01; see [`FFMPEG.md`](./FFMPEG.md)
 - [ ] **Hardware encoding** when available (NVENC, QSV, VideoToolbox)
 - [ ] **Proxy media** — generate half-res offline copies; toggle use proxies
 - [ ] **Undo history** depth setting; performance on long timelines
@@ -343,7 +343,7 @@ _Last pass before we call the 1.x line “full basics parity” with NLEs._
 - [ ] **Crash recovery** from autosave
 - [ ] Documented **keyboard map** PDF in repo
 - [x] GitHub **release workflow** for Win/macOS/Linux ([`clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml); draft release on `v*` tag)
-- [x] **Bundled FFmpeg in installers** (B-1.20-01 — `bundle-ffmpeg.sh`, `bundle.resources`, CI verify; see [`FFMPEG.md`](FFMPEG.md))
+- [x] **Ship polish (0.20.0)** — about dialog, footer version, export success copy, [`SHIP_V1.20.md`](./SHIP_V1.20.md), smoke checklist
 
 ---
 

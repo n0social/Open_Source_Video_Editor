@@ -91,7 +91,15 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
       </div>
       <div className="top-bar__actions">
         <button ref={exportButtonRef} type="button" className="btn btn--export" onClick={onExport} disabled={exporting}>{exporting ? "Exporting…" : "Export"}</button>
-        <button type="button" className="btn btn--icon" aria-label="Settings" onClick={onSettings}>⚙</button>
+        <button
+          type="button"
+          className="btn btn--icon"
+          aria-label="About RenderEdit Studio"
+          title="About"
+          onClick={onSettings}
+        >
+          ⚙
+        </button>
         <button type="button" className="btn btn--icon" aria-label="Help" onClick={onHelp}>?</button>
       </div>
     </header>

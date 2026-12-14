@@ -12,7 +12,9 @@ import { useClipThumbnails } from "./hooks/useClipThumbnails";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { ShortcutOverlay } from "./components/ShortcutOverlay";
+import { AboutDialog } from "./components/AboutDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
+import { APP_VERSION_LABEL } from "./lib/appVersion";
 import { handleEditorShortcutKey, type EditorShortcutActions } from "./lib/shortcuts";
 import {
   openProjectFromDialog,
@@ -131,6 +133,8 @@ export default function App() {
   const [mediaSearch, setMediaSearch] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [lastExportSummary, setLastExportSummary] = useState<string | null>(null);
+  const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
@@ -311,8 +315,11 @@ export default function App() {
       }),
       onExportFinished((p) => {
         sawExportFinished = true;
-        setExportStatus("Export complete");
-        showBanner(`Saved to ${p.output_path}`, "success");
+        const fileLabel = basename(p.output_path);
+        const summary = `Export finished — ${fileLabel}`;
+        setExportStatus(summary);
+        setLastExportSummary(summary);
+        showBanner(`Export finished. Your video was saved to ${p.output_path}`, "success");
       }),
     ]);
 
@@ -342,7 +349,10 @@ export default function App() {
         await writeTextFile(chapterPath, youtubeChaptersText(state.markers));
       }
       if (!sawExportFinished) {
-        showBanner(`Saved to ${output}`, "success");
+        const fileLabel = basename(output);
+        const summary = `Export finished — ${fileLabel}`;
+        setLastExportSummary(summary);
+        showBanner(`Export finished. Your video was saved to ${output}`, "success");
       }
     } catch (err) {
       showBanner(formatExportError(err), "error");
@@ -859,9 +869,7 @@ export default function App() {
           onSaveProjectAs={() => void runSaveProjectAs()}
           onExport={openExportDialog}
           exporting={exporting}
-          onSettings={() =>
-            showBanner("Project settings are coming soon.", "info")
-          }
+          onSettings={() => setAboutDialogOpen(true)}
           onHelp={() => {
             window.open(HELP_DOCS_URL, "_blank", "noopener,noreferrer");
           }}
@@ -1188,10 +1196,14 @@ export default function App() {
         <StatusBar
           playhead={state.playhead}
           ffmpegLabel={ffmpegLabel}
-          exportStatus={exportStatus}
+          exportStatus={exportStatus ?? lastExportSummary}
+          appVersionLabel={APP_VERSION_LABEL}
         />
       }
     />
+      {aboutDialogOpen && (
+        <AboutDialog ffmpegLabel={ffmpegLabel} onClose={() => setAboutDialogOpen(false)} />
+      )}
       {exportDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={() => setExportDialogOpen(false)}>
           <div

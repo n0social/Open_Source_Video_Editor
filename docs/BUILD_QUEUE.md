@@ -68,7 +68,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 ### Wave 7 — Train G + parallel
 
 - [x] **V1.19** Markers & export range
-- [ ] **V1.20** Ship polish + tagged release (**B-0-02** complete)
+- [ ] **V1.20** Ship polish + tagged release (**B-0-02** completes on first tagged installer upload)
 - [ ] **Agent-Templates** templates tab content (post–V1.2, non-blocking)
 
 ---
@@ -200,7 +200,22 @@ CI: **build-and-check** + **linux-tauri-smoke** green on rebased heads (`1195e66
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.19 | B-1.19-01…04 | `cursor/v119-markers-8a33` | in PR |
+| V1.19 | B-1.19-01…04 | `cursor/v119-markers-8a33` | done (**#62** → mvp `ea60c27`) |
+
+## RenderEdit rebrand + walkthrough (2026-12-14, parallel → mvp)
+
+| Order | PR | Topic | Status |
+|-------|-----|--------|--------|
+| 1 | **#59** | walkthrough / debug videos index | merged → mvp `f6554bb` |
+| 2 | **#60** | RenderEdit rebrand, welcome, `.prj` | merged → mvp `6e60eec` |
+| 3 | **#61** | welcome logo + Envato title | merged → mvp `0acf610` |
+| 4 | **#62** | V1.19 markers / export range | merged → mvp `ea60c27` |
+
+## V1.20 ship polish (Train G)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.20 | B-1.20 ship docs, version, UI polish | `cursor/v120-ship-polish-8a33` | in PR |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 

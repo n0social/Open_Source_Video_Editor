@@ -1801,8 +1801,25 @@ body {
   color: var(--cc-text-disabled);
 }
 
+.status-bar__version {
+  font-size: 0.75rem;
+  color: var(--cc-text-muted);
+  flex-shrink: 0;
+}
+
 .status-bar__timecode {
   font-variant-numeric: tabular-nums;
+}
+
+.about-dialog__version {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+
+.about-dialog__ffmpeg {
+  margin-top: 0.5rem;
+  word-break: break-word;
 }
 
 .status-bar__export {
