@@ -23,8 +23,8 @@ Build the web UI only: `npm run dev`
 - Rust is pinned in [`clipcraft/rust-toolchain.toml`](clipcraft/rust-toolchain.toml) (≥ 1.92 for Tauri 2.13; **1.94** with current plugins).
 - Linux GTK/WebKit packages are required for `cargo check` / `tauri dev` — see [`clipcraft/README.md`](clipcraft/README.md).
 - **CI:** [`.github/workflows/clipcraft-ci.yml`](.github/workflows/clipcraft-ci.yml) runs `npm run build` and `cargo check` on Ubuntu for `clipcraft/`.
-- **Releases:** [`.github/workflows/clipcraft-release.yml`](.github/workflows/clipcraft-release.yml) builds Tauri installers on **Ubuntu, macOS, and Windows** when you push a `v*` tag (or via **Actions → ClipCraft Release → Run workflow**). Artifacts upload per OS; tagged runs open a **draft** GitHub Release with bundles attached. Unsigned builds (no Apple/Microsoft signing secrets). Installers still expect **FFmpeg on PATH** until **B-1.20-01** bundling lands — see [`docs/FFMPEG.md`](docs/FFMPEG.md).
-- **FFmpeg:** development uses system `PATH`; installer bundling is documented in [`docs/FFMPEG.md`](docs/FFMPEG.md).
+- **Releases:** [`.github/workflows/clipcraft-release.yml`](.github/workflows/clipcraft-release.yml) builds Tauri installers on **Ubuntu, macOS, and Windows** when you push a `v*` tag (or via **Actions → ClipCraft Release → Run workflow**). Each matrix job runs `bundle-ffmpeg.sh` before `tauri build` so **FFmpeg ships inside installers** (B-1.20-01). Artifacts upload per OS; tagged runs open a **draft** GitHub Release with bundles attached. Unsigned builds (no Apple/Microsoft signing secrets).
+- **FFmpeg:** local dev uses system `PATH`; shipped builds bundle via [`docs/FFMPEG.md`](docs/FFMPEG.md) (dev vs ship table).
 
 ### Release notes (V1.0 train — in progress)
 
@@ -33,7 +33,7 @@ Build the web UI only: `npm run dev`
 | **Platform** | Tauri 2 app, pinned Rust 1.94, PR CI (`clipcraft-ci.yml`) |
 | **Shell** | Mockup layout (media / program+timeline / inspector), top bar, tabs, timeline chrome |
 | **Editor wiring** | Import, append, trim, slice, lift delete, reorder, preview transport, MP4 export |
-| **Release infra** | Multi-OS `clipcraft-release.yml` (tag or manual); **not** yet bundled FFmpeg in installers |
+| **Release infra** | Multi-OS `clipcraft-release.yml` + bundled FFmpeg in installers (B-1.20-01) |
 
 ## Color palette
 

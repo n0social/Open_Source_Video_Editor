@@ -191,14 +191,26 @@ pub fn bundled_binary_candidates(tool: &str) -> Vec<PathBuf> {
       }
 
       if let Some(prefix) = dir.parent().and_then(|p| p.parent()) {
+        let lib_root = prefix.join("lib");
         paths.push(
-          prefix
-            .join("lib")
+          lib_root
             .join("clipcraft")
             .join("binaries")
             .join(triple)
             .join(&file_name),
         );
+        #[cfg(target_os = "linux")]
+        if let Ok(entries) = std::fs::read_dir(&lib_root) {
+          for entry in entries.flatten() {
+            paths.push(
+              entry
+                .path()
+                .join("binaries")
+                .join(triple)
+                .join(&file_name),
+            );
+          }
+        }
       }
     }
   }

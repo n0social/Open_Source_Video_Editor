@@ -10,14 +10,23 @@
 ## Before `tauri build`
 
 1. `npm ci` and `npm run build` (or let Tauri run `beforeBuildCommand`).
-2. Stage bundled FFmpeg for the **same triple** as the app build:
+2. Stage bundled FFmpeg for the **same triple** as the app build (`TARGET` must match `tauri build --target` when cross-compiling):
 
    ```bash
    # Linux CI / release (ffmpeg from apt)
    clipcraft/scripts/bundle-ffmpeg.sh x86_64-unknown-linux-gnu
+   clipcraft/scripts/verify-bundled-ffmpeg.sh staged x86_64-unknown-linux-gnu
    ```
 
 3. Build installers. Release matrix passes `--target <triple>`; PR smoke uses the native host triple (no `--target`).
+
+4. On Linux CI/release, confirm FFmpeg landed in the `.deb`:
+
+   ```bash
+   clipcraft/scripts/verify-bundled-ffmpeg.sh installer x86_64-unknown-linux-gnu
+   ```
+
+See [`docs/FFMPEG.md`](FFMPEG.md) for **development vs shipped** paths.
 
 ## Installer output paths (Tauri 2)
 
