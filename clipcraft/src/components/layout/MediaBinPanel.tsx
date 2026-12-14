@@ -18,7 +18,10 @@ export type MediaBinPanelProps = {
   onImport?: () => void;
   /** Import files into the bin without appending timeline clips. */
   onImportToBinOnly?: () => void;
+  draggableAssetIds?: string[];
 };
+
+export const BIN_ASSET_DRAG_MIME = "application/x-clipcraft-asset-id";
 
 export function MediaBinPanel({
   assets = [],
@@ -28,7 +31,9 @@ export function MediaBinPanel({
   onSearchChange,
   onImport,
   onImportToBinOnly,
+  draggableAssetIds,
 }: MediaBinPanelProps) {
+  const draggableSet = new Set(draggableAssetIds ?? []);
   const [tab, setTab] = useState<"media" | "templates">("media");
   const [localQuery, setLocalQuery] = useState("");
   const query = controlledQuery ?? localQuery;
@@ -128,14 +133,16 @@ export function MediaBinPanel({
               items.map((item) => {
                 const selectable = !showPlaceholders && !!onSelectAsset;
                 const selected = selectable && selectedAssetId === item.id;
+                const draggable = selectable && draggableSet.has(item.id);
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""} ${selected ? "media-card--selected" : ""}`}
+                    className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""} ${selected ? "media-card--selected" : ""} ${draggable ? "media-card--draggable" : ""}`}
                     role="listitem"
                     disabled={!selectable}
                     aria-pressed={selectable ? selected : undefined}
+                    draggable={draggable}
                     title={
                       selectable
                         ? `${item.name} — click to load source monitor`
@@ -146,6 +153,11 @@ export function MediaBinPanel({
                     }}
                     onClick={() => {
                       if (selectable) onSelectAsset(item.id);
+                    }}
+                    onDragStart={(ev) => {
+                      if (!draggable) return;
+                      ev.dataTransfer.setData(BIN_ASSET_DRAG_MIME, item.id);
+                      ev.dataTransfer.effectAllowed = "copy";
                     }}
                   >
                     <div

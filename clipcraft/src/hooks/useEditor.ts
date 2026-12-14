@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { canEditClip as computeCanEditClip } from "../lib/editGate";
+import {
+  insertClipAtPlayhead,
+  overwriteClipAtPlayhead,
+  timelineClipFromAsset,
+} from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
 import { clipDuration, totalTimelineDuration } from "../lib/time";
 import type { ActiveMonitor, MediaAsset, SourceIoMarks, TimelineClip } from "../types";
@@ -35,7 +40,10 @@ type Action =
   | { type: "SET_SOURCE_PLAYHEAD"; time: number }
   | { type: "SET_SOURCE_PLAYING"; playing: boolean }
   | { type: "SET_SOURCE_MARK_IN" }
-  | { type: "SET_SOURCE_MARK_OUT" };
+  | { type: "SET_SOURCE_MARK_OUT" }
+  | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
+  | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
+  | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" };
 
 function newId(): string {
   return crypto.randomUUID();
@@ -63,6 +71,36 @@ function focusSource(state: State, assetId: string): State {
     activeMonitor: "source",
     isPlaying: false,
   };
+}
+
+
+function marksForAssetPlacement(state: State, assetId: string): SourceIoMarks {
+  if (state.sourceAssetId === assetId) return state.sourceMarks;
+  return { markIn: null, markOut: null };
+}
+
+function placeClipOnTimeline(
+  state: State,
+  asset: MediaAsset,
+  marks: SourceIoMarks,
+  mode: "insert" | "overwrite" | "append" | "at_playhead",
+): State {
+  const clip = timelineClipFromAsset(asset, marks, newId());
+  if (clipDuration(clip) <= 0) return state;
+  if (mode === "append") {
+    return focusProgram({
+      ...state,
+      clips: [...state.clips, clip],
+      selectedClipId: clip.id,
+      playhead: totalTimelineDuration(state.clips),
+    });
+  }
+  const at = state.playhead;
+  const nextClips =
+    mode === "overwrite"
+      ? overwriteClipAtPlayhead(state.clips, at, clip, newId)
+      : insertClipAtPlayhead(state.clips, at, clip, newId);
+  return focusProgram({ ...state, clips: nextClips, selectedClipId: clip.id, playhead: at });
 }
 
 function splitAtTimelineTime(state: State, time: number): State {
@@ -115,6 +153,24 @@ function reducer(state: State, action: Action): State {
       return { ...state, sourceMarks: { ...state.sourceMarks, markIn: state.sourcePlayhead } };
     case "SET_SOURCE_MARK_OUT":
       return { ...state, sourceMarks: { ...state.sourceMarks, markOut: state.sourcePlayhead } };
+    case "INSERT_SOURCE_AT_PLAYHEAD": {
+      const asset = state.sourceAssetId ? state.assets.find((a) => a.id === state.sourceAssetId) : undefined;
+      return asset ? placeClipOnTimeline(state, asset, state.sourceMarks, "insert") : state;
+    }
+    case "OVERWRITE_SOURCE_AT_PLAYHEAD": {
+      const asset = state.sourceAssetId ? state.assets.find((a) => a.id === state.sourceAssetId) : undefined;
+      return asset ? placeClipOnTimeline(state, asset, state.sourceMarks, "overwrite") : state;
+    }
+    case "PLACE_ASSET_ON_TIMELINE": {
+      const asset = state.assets.find((a) => a.id === action.assetId);
+      if (!asset) return state;
+      return placeClipOnTimeline(
+        state,
+        asset,
+        marksForAssetPlacement(state, action.assetId),
+        action.mode === "append" ? "append" : "at_playhead",
+      );
+    }
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
       const clips = state.clips.map((c) => {

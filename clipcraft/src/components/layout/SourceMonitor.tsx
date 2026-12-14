@@ -135,7 +135,7 @@ export function SourceMonitor({
           </span>
         </div>
         <p className="source-io-bar__hint muted small">
-          Marks stub — <kbd>I</kbd> / <kbd>O</kbd> with source focused (insert/overwrite in later PRs).
+          <kbd>I</kbd> / <kbd>O</kbd> marks · <kbd>,</kbd> insert · <kbd>.</kbd> overwrite at program playhead
         </p>
       </div>
       <TransportBar

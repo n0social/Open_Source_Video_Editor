@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { clipDuration } from "../../lib/time";
 import type { TimelineClip } from "../../types";
 
@@ -29,6 +30,7 @@ export type TimelineChromeProps = {
   /** Split at a timeline time (razor + click on clip). */
   onSliceAtTime?: (time: number) => void;
   canSliceAtTime?: (time: number) => boolean;
+  onDropBinAsset?: (assetId: string, dropTime: number) => void;
 };
 
 export function TimelineChrome({
@@ -42,6 +44,7 @@ export function TimelineChrome({
   canSlice = false,
   onSliceAtTime,
   canSliceAtTime,
+  onDropBinAsset,
 }: TimelineChromeProps) {
   const [activeToolId, setActiveToolId] = useState<string>("select");
   const width = Math.max(duration * PX_PER_SEC, 480);
@@ -121,7 +124,27 @@ export function TimelineChrome({
             style={{ width, minHeight: TRACK_ROW_H * 4 + 12 }}
           >
             <div className="track-lane track-lane--dim" style={{ height: TRACK_ROW_H }} />
-            <div className="track-lane track-lane--active" style={{ height: TRACK_ROW_H }}>
+            <div
+              className="track-lane track-lane--active"
+              style={{ height: TRACK_ROW_H }}
+              onDragOver={(ev) => {
+                if (!onDropBinAsset || !ev.dataTransfer.types.includes(BIN_ASSET_DRAG_MIME)) return;
+                ev.preventDefault();
+                ev.dataTransfer.dropEffect = "copy";
+              }}
+              onDrop={(ev) => {
+                if (!onDropBinAsset) return;
+                const assetId = ev.dataTransfer.getData(BIN_ASSET_DRAG_MIME);
+                if (!assetId) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                const scrollEl = ev.currentTarget.parentElement?.parentElement;
+                const rect = ev.currentTarget.getBoundingClientRect();
+                const scrollLeft = scrollEl?.scrollLeft ?? 0;
+                const x = ev.clientX - rect.left + scrollLeft;
+                onDropBinAsset(assetId, x / PX_PER_SEC);
+              }}
+            >
               {blocks.map(({ clip, left, w, timelineOffset, len }) => (
                 <button
                   key={clip.id}

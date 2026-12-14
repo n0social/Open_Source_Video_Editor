@@ -307,19 +307,29 @@ export default function App() {
         setSourcePlaying(!state.sourceIsPlaying);
       }
       if (
-        state.activeMonitor === "source" &&
         sourceAsset &&
         !e.metaKey &&
         !e.ctrlKey &&
-        !e.altKey
+        !e.altKey &&
+        (state.activeMonitor === "source" || state.activeMonitor === "program")
       ) {
-        if (e.key === "i" || e.key === "I") {
-          e.preventDefault();
-          dispatch({ type: "SET_SOURCE_MARK_IN" });
+        if (state.activeMonitor === "source") {
+          if (e.key === "i" || e.key === "I") {
+            e.preventDefault();
+            dispatch({ type: "SET_SOURCE_MARK_IN" });
+          }
+          if (e.key === "o" || e.key === "O") {
+            e.preventDefault();
+            dispatch({ type: "SET_SOURCE_MARK_OUT" });
+          }
         }
-        if (e.key === "o" || e.key === "O") {
+        if (e.key === ",") {
           e.preventDefault();
-          dispatch({ type: "SET_SOURCE_MARK_OUT" });
+          dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" });
+        }
+        if (e.key === ".") {
+          e.preventDefault();
+          dispatch({ type: "OVERWRITE_SOURCE_AT_PLAYHEAD" });
         }
       }
       if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "I")) {
@@ -347,6 +357,18 @@ export default function App() {
     state.isPlaying,
     state.sourceIsPlaying,
   ]);
+
+  const placeBinAssetOnTimeline = useCallback(
+    (assetId: string, dropTime: number) => {
+      const nearPlayhead = Math.abs(dropTime - state.playhead) <= 1;
+      dispatch({
+        type: "PLACE_ASSET_ON_TIMELINE",
+        assetId,
+        mode: nearPlayhead ? "at_playhead" : "append",
+      });
+    },
+    [dispatch, state.playhead],
+  );
 
   const scrubTo = (t: number) => {
     dispatch({ type: "SET_PLAYING", playing: false });
@@ -399,6 +421,7 @@ export default function App() {
           onImportToBinOnly={importToBinOnly}
           selectedAssetId={state.sourceAssetId}
           onSelectAsset={(id) => dispatch({ type: "LOAD_SOURCE_ASSET", assetId: id })}
+          draggableAssetIds={state.assets.map((a) => a.id)}
         />
       }
       sourceMonitor={
@@ -452,6 +475,7 @@ export default function App() {
           canSlice={canSplit}
           onSliceAtTime={canEditClip ? splitAtTime : undefined}
           canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
+          onDropBinAsset={placeBinAssetOnTimeline}
         />
       }
       inspector={

@@ -350,6 +350,10 @@ body {
   background: rgba(82, 109, 130, 0.12);
 }
 
+.media-card--draggable {
+  cursor: grab;
+}
+
 .media-card--selected {
   border-color: var(--cc-accent-blue);
   box-shadow: 0 0 0 1px var(--cc-accent-blue);
@@ -418,6 +422,10 @@ body {
 
 .source-io-bar__hint {
   margin: 0.25rem 0 0;
+}
+
+.media-card--draggable {
+  cursor: grab;
 }
 
 .media-card--selected {
