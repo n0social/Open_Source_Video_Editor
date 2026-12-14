@@ -36,7 +36,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 ### Wave 3 — Train C
 
-- [x] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C** (`cursor/v14-timeline-ux-8a33`, PR # TBD)
+- [x] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C** (`cursor/v14-timeline-ux-8a33`, **#40**)
 - [ ] **V1.5** Lift / ripple delete — **Agent-Editor-Core**
 - [ ] **V1.6** Ripple trim tool — **Agent-Editor-Core**
 
