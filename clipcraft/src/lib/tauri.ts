@@ -106,10 +106,10 @@ export async function pickMediaFiles(): Promise<string[]> {
   return [selected];
 }
 
-export async function pickExportPath(): Promise<string | null> {
+export async function pickExportPath(defaultPath = "renderedit-export.mp4"): Promise<string | null> {
   const path = await save({
     filters: [{ name: "MP4 video", extensions: ["mp4"] }],
-    defaultPath: "renderedit-export.mp4",
+    defaultPath,
   });
   if (path === null) return null;
   return path;

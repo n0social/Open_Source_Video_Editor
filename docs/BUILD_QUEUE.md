@@ -75,7 +75,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 Recommended order: **Save/Export UX → Effects** (rationale in roadmap doc).
 
-- [ ] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · follow-up [`debug/SAVE_EXPORT_FOLLOWUP.md`](./debug/SAVE_EXPORT_FOLLOWUP.md)
+- [ ] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · [`SAVE_EXPORT_SYSTEM.md`](./SAVE_EXPORT_SYSTEM.md) · **Wave 1 in PR `cursor/save-export-ux-8a33`** (unsaved guard, recent, Save vs Export copy, reveal in folder, default title); Wave 2: relink + autosave
 - [ ] **Post-MVP-FX** Effects tab / FX badges (real stack UI + export) — §1 · research [`research/effects.md`](./research/effects.md)
 - ~~**Post-MVP-TPL** Templates tab~~ — **cancelled** (out of scope; see roadmap §2)
 

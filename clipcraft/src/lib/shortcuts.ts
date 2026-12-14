@@ -173,14 +173,14 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
   {
     id: "save-project",
     category: "Project",
-    label: "Save project",
+    label: "Save project (.prj on disk)",
     keysWin: [mod, "S"],
     keysMac: ["⌘", "S"],
   },
   {
     id: "save-as",
     category: "Project",
-    label: "Save project as",
+    label: "Save project as…",
     keysWin: [mod, "Shift", "S"],
     keysMac: ["⌘", "Shift", "S"],
   },
