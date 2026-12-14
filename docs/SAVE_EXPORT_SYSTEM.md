@@ -138,7 +138,7 @@ Implementation map:
 ### Wave 2 limits (documented)
 
 - One recovery snapshot per install (overwritten on each autosave while dirty).
-- Autosave interval: 2 minutes; only while the editor is open and `projectDirty`.
+- Autosave interval: configurable in About (`prefs.json` → `autosaveIntervalMinutes`, default 2; `0` = off); only while the editor is open and `projectDirty`.
 - Recovery is cleared on successful **Save project**; discard clears the snapshot.
 - Relink updates bin `path` + probe metadata; skipped items stay offline until relinked.
 
