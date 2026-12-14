@@ -223,7 +223,7 @@ export default function App() {
       showBanner("Export requires the ClipCraft desktop app.", "error");
       return;
     }
-    if (state.clips.length === 0) {
+    if (timelineClipsOnly(state.clips).length === 0) {
       showBanner("Add at least one clip before exporting.", "error");
       return;
     }
@@ -379,12 +379,12 @@ export default function App() {
       showBanner("Export requires the ClipCraft desktop app.", "error");
       return;
     }
-    if (state.clips.length === 0) {
+    if (timelineClipsOnly(state.clips).length === 0) {
       showBanner("Add at least one clip before exporting.", "error");
       return;
     }
     setExportDialogOpen(true);
-  }, [state.clips.length]);
+  }, [state.clips]);
 
   const splitAtPlayhead = useCallback(() => {
     dispatch({ type: "SPLIT_AT_PLAYHEAD" });
