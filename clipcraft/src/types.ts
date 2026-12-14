@@ -18,6 +18,9 @@ export interface MediaAsset {
   hasVideo: boolean;
 }
 
+/** How V1 clip audio relates to A1 (V1.7). */
+export type ClipAudioLink = "linked" | "detached" | "off";
+
 export interface TimelineClip {
   id: string;
   assetId: string;
@@ -30,7 +33,24 @@ export interface TimelineClip {
   transform?: ClipTransform;
   color?: ClipColor;
   effects?: ClipEffectStub[];
+  /** V1.7: linked audio on A1; detached = independent A1 copy; off = no A1 from this clip. */
+  audioLink?: ClipAudioLink;
 }
+
+/** Clip on audio track A1 (mirrors or extends V1). */
+export interface A1TimelineClip {
+  id: string;
+  assetId: string;
+  sourcePath: string;
+  label: string;
+  trimIn: number;
+  trimOut: number;
+  /** Set when this row mirrors a V1 clip. */
+  linkedVideoClipId?: string;
+  linkState?: "linked" | "detached" | "standalone";
+}
+
+export type A1TrackItem = A1TimelineClip | TimelineGap;
 
 /** Empty span after lift delete (Premiere-style). */
 export type TimelineGap = {

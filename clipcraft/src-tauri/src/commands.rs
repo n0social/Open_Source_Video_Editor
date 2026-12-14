@@ -1,6 +1,6 @@
 use crate::ffmpeg::{
-  ensure_clip_thumbnail, export_timeline, ffmpeg_version, probe_media, ExportClip, ExportProgress,
-  ExportQuality, MediaProbe,
+  ensure_audio_peaks, ensure_clip_thumbnail, export_timeline, ffmpeg_version, probe_media,
+  ExportClip, ExportProgress, ExportQuality, MediaProbe,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -105,6 +105,15 @@ pub fn export_project(
   }
 
   result
+}
+
+#[tauri::command]
+pub fn ffmpeg_audio_peaks(app: AppHandle, path: String) -> Result<Vec<f32>, String> {
+  let cache_root = app
+    .path()
+    .app_cache_dir()
+    .map_err(|e| format!("App cache dir: {e}"))?;
+  ensure_audio_peaks(&path, &cache_root.join("audio_peaks"))
 }
 
 #[tauri::command]

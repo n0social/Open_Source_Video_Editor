@@ -6,7 +6,7 @@ import {
   type EditorProjectSnapshot,
   type OseprojSequence,
 } from "../oseproj";
-import type { MediaAsset, TimelineTrackItem } from "../types";
+import type { A1TrackItem, MediaAsset, TimelineTrackItem } from "../types";
 import {
   isTauri,
   pickOpenOseprojPath,
@@ -23,6 +23,7 @@ export type ProjectIoContext = {
   sequence: OseprojSequence;
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
+  a1Clips: A1TrackItem[];
   projectPath: string | null;
 };
 
@@ -85,6 +86,7 @@ async function writeProjectToPath(ctx: ProjectIoContext, path: string): Promise<
     sequence: ctx.sequence,
     assets: ctx.assets,
     clips: ctx.clips,
+    a1Clips: ctx.a1Clips,
   });
   await writeTextFile(path, serializeOseproj(doc));
 }

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef } from "react";
 import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
+import { isA1Clip } from "../../lib/a1Track";
 import { isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
-import type { DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
+import type { A1TrackItem, DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
+import { WaveformStrip } from "./WaveformStrip";
 
 type ToolButton = { id: TimelineTool | "crop" | "text" | "link"; label: string; icon: string };
 
@@ -18,10 +20,14 @@ const TOOL_BUTTONS: ToolButton[] = [
   { id: "link", label: "Link", icon: "🔗" },
 ];
 
-const TRACK_ROW_H = 48;
+const TRACK_ROW_COMPACT = 48;
+const TRACK_ROW_AUDIO_EXPANDED = 88;
 
 export type TimelineChromeProps = {
   clips: TimelineTrackItem[];
+  a1Clips: A1TrackItem[];
+  a1Expanded: boolean;
+  onA1ExpandedChange: (expanded: boolean) => void;
   assets: MediaAsset[];
   selectedId: string | null;
   playhead: number;
@@ -41,6 +47,7 @@ export type TimelineChromeProps = {
   onSliceAtTime?: (time: number) => void;
   canSliceAtTime?: (time: number) => boolean;
   onDropBinAsset?: (assetId: string, dropTime: number) => void;
+  onDropBinAssetOnA1?: (assetId: string, dropTime: number) => void;
   onBeginTrimGesture?: () => void;
   onTrimClip?: (
     id: string,
@@ -55,6 +62,9 @@ export type TimelineChromeProps = {
 
 export function TimelineChrome({
   clips,
+  a1Clips,
+  a1Expanded,
+  onA1ExpandedChange,
   assets,
   selectedId,
   playhead,
@@ -74,6 +84,7 @@ export function TimelineChrome({
   onSliceAtTime,
   canSliceAtTime,
   onDropBinAsset,
+  onDropBinAssetOnA1,
   onBeginTrimGesture,
   onTrimClip,
   clipThumbnails,
@@ -82,6 +93,8 @@ export function TimelineChrome({
 }: TimelineChromeProps) {
   const pxPerSec = pxPerSecFromZoomPercent(zoomPercent);
   const width = Math.max(duration * pxPerSec, 480);
+  const trackRowH = TRACK_ROW_COMPACT;
+  const a1RowH = a1Expanded ? TRACK_ROW_AUDIO_EXPANDED : TRACK_ROW_COMPACT;
   const razorMode = activeTool === "razor";
   const handMode = activeTool === "hand";
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -184,12 +197,22 @@ export function TimelineChrome({
   };
 
   let offset = 0;
-  const blocks = clips.map((item) => {
+  const v1Blocks = clips.map((item) => {
     const len = trackItemDuration(item);
     const left = offset * pxPerSec;
     const w = Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24);
     const timelineOffset = offset;
     offset += len;
+    return { item, left, w, timelineOffset, len };
+  });
+
+  let a1Offset = 0;
+  const a1Blocks = a1Clips.map((item) => {
+    const len = trackItemDuration(item);
+    const left = a1Offset * pxPerSec;
+    const w = Math.max(len * pxPerSec, isTimelineGap(item) ? 12 : 24);
+    const timelineOffset = a1Offset;
+    a1Offset += len;
     return { item, left, w, timelineOffset, len };
   });
 
@@ -242,10 +265,18 @@ export function TimelineChrome({
 
       <div className="timeline-chrome__tracks">
         <div className="track-headers" aria-label="Track headers">
-          <TrackHeader id="V2" type="video" muted label="Video 2" />
-          <TrackHeader id="V1" type="video" active label="Video 1 — primary" />
-          <TrackHeader id="A1" type="audio" disabled label="Audio 1 (V1.7)" />
-          <TrackHeader id="A2" type="audio" disabled muted label="Audio 2 (V1.7)" />
+          <TrackHeader id="V2" type="video" muted label="Video 2" rowHeight={trackRowH} />
+          <TrackHeader id="V1" type="video" active label="Video 1 — primary" rowHeight={trackRowH} />
+          <TrackHeader
+            id="A1"
+            type="audio"
+            active
+            label="Audio 1"
+            rowHeight={a1RowH}
+            expanded={a1Expanded}
+            onToggleExpand={() => onA1ExpandedChange(!a1Expanded)}
+          />
+          <TrackHeader id="A2" type="audio" disabled muted label="Audio 2" rowHeight={trackRowH} />
         </div>
         <div
           ref={scrollRef}
@@ -266,12 +297,12 @@ export function TimelineChrome({
         >
           <div
             className="timeline-chrome__lanes"
-            style={{ width, minHeight: TRACK_ROW_H * 4 + 12 }}
+            style={{ width, minHeight: trackRowH * 2 + a1RowH * 2 + 12 }}
           >
-            <div className="track-lane track-lane--dim" style={{ height: TRACK_ROW_H }} />
+            <div className="track-lane track-lane--dim" style={{ height: trackRowH }} />
             <div
               className="track-lane track-lane--active"
-              style={{ height: TRACK_ROW_H }}
+              style={{ height: trackRowH }}
               onDragOver={(ev) => {
                 if (!onDropBinAsset || !ev.dataTransfer.types.includes(BIN_ASSET_DRAG_MIME)) return;
                 ev.preventDefault();
@@ -291,7 +322,7 @@ export function TimelineChrome({
                 onDropBinAsset(assetId, t);
               }}
             >
-              {blocks.map(({ item, left, w, timelineOffset, len }) => {
+              {v1Blocks.map(({ item, left, w, timelineOffset, len }) => {
                 const selected = selectedId === item.id;
                 if (isTimelineGap(item)) {
                   return (
@@ -413,11 +444,86 @@ export function TimelineChrome({
               )}
             </div>
             <div
-              className="track-lane track-lane--disabled"
-              style={{ height: TRACK_ROW_H }}
-              aria-label="A1 disabled"
-            />
-            <div className="track-lane track-lane--dim" style={{ height: TRACK_ROW_H }} />
+              className="track-lane track-lane--audio"
+              style={{ height: a1RowH }}
+              aria-label="Audio track A1"
+              onDragOver={(ev) => {
+                if (!onDropBinAssetOnA1 || !ev.dataTransfer.types.includes(BIN_ASSET_DRAG_MIME)) {
+                  return;
+                }
+                ev.preventDefault();
+                ev.dataTransfer.dropEffect = "copy";
+              }}
+              onDrop={(ev) => {
+                if (!onDropBinAssetOnA1) return;
+                const assetId = ev.dataTransfer.getData(BIN_ASSET_DRAG_MIME);
+                if (!assetId) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                const scrollEl = scrollRef.current;
+                const rect = ev.currentTarget.getBoundingClientRect();
+                const scrollLeft = scrollEl?.scrollLeft ?? 0;
+                const x = ev.clientX - rect.left + scrollLeft;
+                const t = maybeSnap(x / pxPerSec);
+                onDropBinAssetOnA1(assetId, t);
+              }}
+            >
+              {a1Blocks.map(({ item, left, w, len }) => {
+                const selected = selectedId === item.id;
+                if (isTimelineGap(item)) {
+                  return (
+                    <div
+                      key={item.id}
+                      className={`gap-block-wrap gap-block-wrap--audio ${selected ? "gap-block-wrap--selected" : ""}`}
+                      style={{ left, width: w, top: 6 }}
+                    >
+                      <button
+                        type="button"
+                        className={`gap-block ${selected ? "selected" : ""}`}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onSelect(item.id);
+                        }}
+                        title={`Gap ${item.duration.toFixed(2)}s`}
+                      >
+                        <span className="gap-block__label">Gap</span>
+                      </button>
+                    </div>
+                  );
+                }
+                if (!isA1Clip(item)) return null;
+                const clip = item;
+                const asset = assetById(clip.assetId);
+                return (
+                  <div
+                    key={clip.id}
+                    className={`clip-block-wrap clip-block-wrap--audio ${selected ? "clip-block-wrap--selected" : ""}`}
+                    style={{ left, width: w, top: 4, height: a1RowH - 8 }}
+                  >
+                    <button
+                      type="button"
+                      className={`clip-block clip-block--audio ${selected ? "selected" : ""}`}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onSelect(clip.id);
+                      }}
+                      title={clip.label}
+                    >
+                      <WaveformStrip
+                        sourcePath={clip.sourcePath}
+                        sourceDurationSecs={asset?.duration ?? len}
+                        trimIn={clip.trimIn}
+                        trimOut={clip.trimOut}
+                        widthPx={Math.max(w - 4, 8)}
+                        heightPx={a1RowH - 12}
+                      />
+                      <span className="clip-label clip-label--audio">{clip.label}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="track-lane track-lane--dim" style={{ height: trackRowH }} />
           </div>
         </div>
       </div>
@@ -483,6 +589,9 @@ function TrackHeader({
   muted,
   active,
   label,
+  expanded,
+  onToggleExpand,
+  rowHeight = TRACK_ROW_COMPACT,
 }: {
   id: string;
   type: "video" | "audio";
@@ -490,13 +599,29 @@ function TrackHeader({
   muted?: boolean;
   active?: boolean;
   label?: string;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
+  rowHeight?: number;
 }) {
   return (
     <div
       className={`track-header ${disabled ? "track-header--disabled" : ""} ${muted ? "track-header--dim" : ""} ${active ? "track-header--active" : ""}`}
       title={label ?? id}
+      style={{ height: rowHeight }}
     >
       <span className="track-header__id">{id}</span>
+      {onToggleExpand && (
+        <button
+          type="button"
+          className="track-header__expand"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Collapse track height" : "Expand track height"}
+          title={expanded ? "Collapse waveform height" : "Expand waveform height"}
+          onClick={onToggleExpand}
+        >
+          {expanded ? "▾" : "▸"}
+        </button>
+      )}
       <span className="track-header__icons">
         <button
           type="button"

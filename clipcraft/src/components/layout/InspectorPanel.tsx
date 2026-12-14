@@ -17,6 +17,8 @@ export type InspectorPanelProps = {
   onMove: (dir: -1 | 1) => void;
   onSplit: () => void;
   canSplit: boolean;
+  canDetachAudio?: boolean;
+  onDetachAudio?: () => void;
 };
 
 type InspectorTab = "edit" | "effects" | "transitions";
@@ -34,6 +36,8 @@ export function InspectorPanel({
   onMove,
   onSplit,
   canSplit,
+  canDetachAudio = false,
+  onDetachAudio,
 }: InspectorPanelProps) {
   const [tab, setTab] = useState<InspectorTab>("edit");
 
@@ -88,6 +92,11 @@ export function InspectorPanel({
                 <p className="inspector-chrome__meta">
                   <strong>{clip.label}</strong>
                 </p>
+                {canDetachAudio && onDetachAudio && (
+                  <button type="button" className="btn btn--compact" onClick={onDetachAudio}>
+                    Detach audio to A1
+                  </button>
+                )}
                 <InspectorStubSections clip={clip} onChange={onChange} />
               </div>
             )}
