@@ -37,8 +37,8 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 ### Wave 3 — Train C
 
 - [x] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C** (`cursor/v14-timeline-ux-8a33`, **#40**)
-- [ ] **V1.5** Lift / ripple delete — **Agent-Editor-Core** (`cursor/v15-delete-modes-8a33`, PR **#41**)
-- [ ] **V1.6** Ripple trim tool — **Agent-Editor-Core**
+- [x] **V1.5** Lift / ripple delete — **Agent-Editor-Core** (`cursor/v15-delete-modes-8a33`, **#41**)
+- [x] **V1.6** Ripple trim tool — **Agent-Editor-Core** (`cursor/v16-ripple-trim-8a33`)
 
 ### Wave 4 — Train D
 
@@ -101,7 +101,13 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.5 | B-1.5-01…04 | `cursor/v15-delete-modes-8a33` | PR **#41** (pending merge) |
+| V1.5 | B-1.5-01…04 | `cursor/v15-delete-modes-8a33` | done (**#41** → mvp `35e5104`) |
+
+## V1.6 ripple trim (Train C)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.6 | B-1.6-01…03 | `cursor/v16-ripple-trim-8a33` | done (PR pending) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 

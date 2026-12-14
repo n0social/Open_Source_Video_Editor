@@ -98,7 +98,7 @@ Future: `onAssetDragStart`, drag-to-timeline, template import.
 | `canSliceAtTime?` | `(time: number) => boolean` | Validate razor click split |
 | `zoomPercent`, `onZoomChange` | number, callback | Horizontal timeline zoom (B-1.4-01) |
 | `snapEnabled`, `onSnapChange` | boolean, callback | Snap toggle (shortcut `S`) |
-| `activeTool`, `onActiveToolChange` | `select \| razor \| hand` | Timeline tools |
+| `activeTool`, `onActiveToolChange` | `select \| razor \| hand \| ripple` | Timeline tools |
 | `onBeginTrimGesture?`, `onTrimClip?` | callbacks | Drag trim handles (single undo per gesture) |
 | `clipThumbnails?` | map assetId → URL | First-frame thumbs when Tauri/ffmpeg available |
 

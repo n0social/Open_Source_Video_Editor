@@ -672,8 +672,14 @@ export default function App() {
           canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
           onDropBinAsset={placeBinAssetOnTimeline}
           onBeginTrimGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
-          onTrimClip={(id, patch, skipHistory) =>
-            dispatch({ type: "UPDATE_CLIP", id, patch, skipHistory })
+          onTrimClip={(id, patch, skipHistory, options) =>
+            dispatch({
+              type: "UPDATE_CLIP",
+              id,
+              patch,
+              skipHistory,
+              rippleTrim: options?.rippleTrim,
+            })
           }
           clipThumbnails={clipThumbnails}
           defaultDeleteMode={defaultDeleteMode}

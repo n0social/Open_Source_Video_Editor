@@ -6,7 +6,7 @@ import { isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import type { DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 
-type ToolButton = { id: TimelineTool | "crop" | "ripple" | "text" | "link"; label: string; icon: string };
+type ToolButton = { id: TimelineTool | "crop" | "text" | "link"; label: string; icon: string };
 
 const TOOL_BUTTONS: ToolButton[] = [
   { id: "select", label: "Selection", icon: "↖" },
@@ -42,7 +42,12 @@ export type TimelineChromeProps = {
   canSliceAtTime?: (time: number) => boolean;
   onDropBinAsset?: (assetId: string, dropTime: number) => void;
   onBeginTrimGesture?: () => void;
-  onTrimClip?: (id: string, patch: Partial<TimelineClip>, skipHistory?: boolean) => void;
+  onTrimClip?: (
+    id: string,
+    patch: Partial<TimelineClip>,
+    skipHistory?: boolean,
+    options?: { rippleTrim?: boolean },
+  ) => void;
   clipThumbnails?: Record<string, string | null>;
   defaultDeleteMode?: DeleteMode;
   onDefaultDeleteModeChange?: (mode: DeleteMode) => void;
@@ -89,6 +94,8 @@ export function TimelineChrome({
     initialTrimIn: number;
     initialTrimOut: number;
     len: number;
+    rippleTrim: boolean;
+    timelineOutFixed: number;
   } | null>(null);
 
   const assetById = useCallback(
@@ -130,14 +137,21 @@ export function TimelineChrome({
       if (!trim || !onTrimClip || !scrollEl) return;
       let t = timeFromClientX(ev.clientX, scrollEl);
       t = maybeSnap(t, trim.clipId);
-      if (trim.edge === "in") {
+      const rippleOpts = trim.rippleTrim ? { rippleTrim: true as const } : undefined;
+      if (trim.edge === "in" && trim.rippleTrim) {
+        const timelineOut = trim.timelineOutFixed;
+        const newTimelineIn = Math.min(t, timelineOut - 0.1);
+        const newDuration = timelineOut - newTimelineIn;
+        const newTrimIn = trim.initialTrimOut - newDuration;
+        onTrimClip(trim.clipId, { trimIn: newTrimIn }, true, rippleOpts);
+      } else if (trim.edge === "in") {
         const delta = t - trim.timelineOffset;
         const newTrimIn = trim.initialTrimIn + delta;
         onTrimClip(trim.clipId, { trimIn: newTrimIn }, true);
       } else {
         const delta = t - (trim.timelineOffset + trim.len);
         const newTrimOut = trim.initialTrimOut + delta;
-        onTrimClip(trim.clipId, { trimOut: newTrimOut }, true);
+        onTrimClip(trim.clipId, { trimOut: newTrimOut }, true, rippleOpts);
       }
     };
 
@@ -185,7 +199,8 @@ export function TimelineChrome({
         <div className="timeline-tools" role="toolbar" aria-label="Timeline tools">
           {TOOL_BUTTONS.map((tool) => {
             const id = tool.id;
-            const isCoreTool = id === "select" || id === "razor" || id === "hand";
+            const isCoreTool =
+              id === "select" || id === "razor" || id === "hand" || id === "ripple";
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -199,7 +214,9 @@ export function TimelineChrome({
                       ? `${tool.label} — drag to pan · middle-mouse drag`
                       : id === "select"
                         ? `${tool.label} — drag trim handles on selected clip`
-                        : `${tool.label} (coming soon)`
+                        : id === "ripple"
+                          ? `${tool.label} — ripple trim handles (fixed out on head trim)`
+                          : `${tool.label} (coming soon)`
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
@@ -339,7 +356,10 @@ export function TimelineChrome({
                         </span>
                       )}
                     </button>
-                    {selected && canTrim && activeTool === "select" && onTrimClip && (
+                    {selected &&
+                      canTrim &&
+                      (activeTool === "select" || activeTool === "ripple") &&
+                      onTrimClip && (
                       <>
                         <span
                           className="clip-trim-handle clip-trim-handle--in"
@@ -357,6 +377,8 @@ export function TimelineChrome({
                               initialTrimIn: clip.trimIn,
                               initialTrimOut: clip.trimOut,
                               len,
+                              rippleTrim: activeTool === "ripple",
+                              timelineOutFixed: timelineOffset + len,
                             };
                           }}
                         />
@@ -376,6 +398,8 @@ export function TimelineChrome({
                               initialTrimIn: clip.trimIn,
                               initialTrimOut: clip.trimOut,
                               len,
+                              rippleTrim: activeTool === "ripple",
+                              timelineOutFixed: timelineOffset + len,
                             };
                           }}
                         />

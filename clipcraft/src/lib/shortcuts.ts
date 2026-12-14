@@ -43,6 +43,12 @@ export const SHORTCUT_CATALOG: ShortcutEntry[] = [
   { id: "toggle-snap", category: "Editing", label: "Toggle timeline snap", keysWin: ["S"] },
   { id: "hand-tool", category: "Editing", label: "Hand tool (pan)", keysWin: ["H"] },
   {
+    id: "ripple-trim-tool",
+    category: "Editing",
+    label: "Ripple trim tool",
+    keysWin: ["B"],
+  },
+  {
     id: "lift-delete",
     category: "Editing",
     label: "Lift delete (default)",
@@ -144,7 +150,7 @@ export type EditorShortcutActions = {
   splitAtPlayhead: () => void;
   canSplit: boolean;
   toggleSnap: () => void;
-  setTimelineTool: (tool: "select" | "hand" | "razor") => void;
+  setTimelineTool: (tool: "select" | "hand" | "razor" | "ripple") => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -235,6 +241,18 @@ export function handleEditorShortcutKey(
   if (!isMod(e) && !e.altKey && lower === "h") {
     e.preventDefault();
     actions.setTimelineTool("hand");
+    return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "b") {
+    e.preventDefault();
+    actions.setTimelineTool("ripple");
+    return true;
+  }
+
+  if (!isMod(e) && !e.altKey && lower === "v") {
+    e.preventDefault();
+    actions.setTimelineTool("select");
     return true;
   }
 
