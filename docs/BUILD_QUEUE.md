@@ -164,13 +164,13 @@ Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.16 | B-1.16-01…04 | `cursor/v116-v2-track-8a33` | done (PR pending) |
+| V1.16 | B-1.16-01…04 | `cursor/v116-v2-track-8a33` | done (**#53** → mvp `b1aa7fe`) |
 
 ## V1.15 titles (Train F / Group-Compositing-F)
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.15 | B-1.15-01…04 | `cursor/v115-titles-8a33` | done (PR pending; base `cursor/v116-v2-track-8a33`) |
+| V1.15 | B-1.15-01…04 | `cursor/v115-titles-8a33` | done (**#54** → mvp `6c0206d`) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
