@@ -63,13 +63,21 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 - [x] **V1.15** titles — **Group-Compositing-F** (`cursor/v115-titles-8a33`, stacks on V1.16)
 - [x] **V1.17** PiP — **Agent-Effects** + Rust (`cursor/v117-pip-8a33`, **#55**)
 - [x] **V1.18** speed — **Agent-Effects** + Rust (`cursor/v118-speed-8a33`)
-- [ ] Effects tab / fx badges (post–V1.14)
+- [ ] Effects tab / fx badges (post–V1.14) — see [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §1
 
 ### Wave 7 — Train G + parallel
 
 - [x] **V1.19** Markers & export range
-- [ ] **V1.20** Ship polish + tagged release (**B-0-02** completes on first tagged installer upload)
-- [ ] **Agent-Templates** templates tab content (post–V1.2, non-blocking)
+- [x] **V1.20** Ship polish (`214e8ec` on mvp; tagged release / **B-0-02** installer upload still coordinator **1c**)
+- [ ] **Agent-Templates** templates tab content (post–V1.2) — see [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §2
+
+### Wave 8 — Post-MVP (serialize; Sky one-by-one)
+
+Recommended order: **Save/Export UX → Effects → Templates** (rationale in roadmap doc).
+
+- [ ] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · follow-up [`debug/SAVE_EXPORT_FOLLOWUP.md`](./debug/SAVE_EXPORT_FOLLOWUP.md)
+- [ ] **Post-MVP-FX** Effects tab / FX badges (real stack UI + export) — §1 · research [`research/effects.md`](./research/effects.md)
+- [ ] **Post-MVP-TPL** Templates tab (starter projects) — §2 · research [`research/templates.md`](./research/templates.md)
 
 ---
 
@@ -215,7 +223,7 @@ CI: **build-and-check** + **linux-tauri-smoke** green on rebased heads (`1195e66
 
 | Step | BUILD IDs / PR | Branch | Status |
 |------|----------------|--------|--------|
-| V1.20 | B-1.20 ship docs, version, UI polish | `cursor/v120-ship-polish-8a33` | in PR |
+| V1.20 | B-1.20 ship docs, version, UI polish | `cursor/v120-ship-polish-8a33` | done (fast-forward → mvp `214e8ec`; PR **#63** not opened — merged via integration push) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 
