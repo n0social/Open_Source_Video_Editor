@@ -9,6 +9,8 @@ pub struct MediaProbe {
   pub duration_secs: f64,
   pub width: Option<u32>,
   pub height: Option<u32>,
+  pub video_fps: Option<f64>,
+  pub rotation_deg: Option<i32>,
   pub has_audio: bool,
   pub has_video: bool,
 }
@@ -22,11 +24,19 @@ pub struct ExportClip {
   pub transform: ClipTransform,
   pub color: ClipColor,
   #[serde(default)]
+  pub opacity_percent: f64,
+  #[serde(default = "default_blend_mode")]
+  pub blend_mode: String,
+  #[serde(default)]
   pub effects: Vec<ClipEffectStub>,
   #[serde(default)]
   pub audio_gain_db: f64,
   #[serde(default)]
   pub audio_muted: bool,
+}
+
+fn default_blend_mode() -> String {
+  "normal".into()
 }
 
 impl Default for ExportClip {
@@ -37,9 +47,29 @@ impl Default for ExportClip {
       trim_out_secs: 0.0,
       transform: ClipTransform::default(),
       color: ClipColor::default(),
+      opacity_percent: 100.0,
+      blend_mode: default_blend_mode(),
       effects: Vec::new(),
       audio_gain_db: 0.0,
       audio_muted: false,
+    }
+  }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ExportSequenceSettings {
+  pub width: u32,
+  pub height: u32,
+  pub fps: f64,
+}
+
+impl Default for ExportSequenceSettings {
+  fn default() -> Self {
+    Self {
+      width: 1920,
+      height: 1080,
+      fps: 30.0,
     }
   }
 }
@@ -113,8 +143,108 @@ fn clip_color_filter_fragment(color: &ClipColor) -> Option<String> {
   }
 }
 
-fn segment_video_filter_chain(clip: &ExportClip, _quality: &ExportQuality) -> Option<String> {
-  clip_color_filter_fragment(&clip.color)
+fn parse_frame_rate(raw: &str) -> Option<f64> {
+  let raw = raw.trim();
+  if raw.is_empty() {
+    return None;
+  }
+  if let Some((num, den)) = raw.split_once('/') {
+    let n: f64 = num.parse().ok()?;
+    let d: f64 = den.parse().ok()?;
+    if d.abs() < 1e-9 {
+      return None;
+    }
+    return Some(n / d);
+  }
+  raw.parse().ok()
+}
+
+fn clip_transform_is_neutral(transform: &ClipTransform) -> bool {
+  (transform.scale_percent - 100.0).abs() < 1e-6
+    && transform.position_x.abs() < 1e-6
+    && transform.position_y.abs() < 1e-6
+    && transform.rotation_deg.abs() < 1e-6
+}
+
+fn clip_transform_filter_fragment(
+  transform: &ClipTransform,
+  seq_w: u32,
+  seq_h: u32,
+) -> Option<String> {
+  if seq_w == 0 || seq_h == 0 {
+    return None;
+  }
+
+  let mut parts: Vec<String> = Vec::new();
+  if transform.rotation_deg.abs() >= 1e-6 {
+    let rad = transform.rotation_deg * std::f64::consts::PI / 180.0;
+    parts.push(format!(
+      "rotate={}:fillcolor=black@0.0",
+      filter_float(rad)
+    ));
+  }
+
+  let scale = transform.scale_percent / 100.0;
+  if (scale - 1.0).abs() >= 1e-6 || !clip_transform_is_neutral(transform) {
+    parts.push(format!(
+      "scale=iw*{}:ih*{}",
+      filter_float(scale),
+      filter_float(scale)
+    ));
+  }
+
+  let x = format!(
+    "(ow-iw)/2+{}",
+    filter_float(transform.position_x)
+  );
+  let y = format!(
+    "(oh-ih)/2+{}",
+    filter_float(transform.position_y)
+  );
+  parts.push(format!("pad={seq_w}:{seq_h}:{x}:{y}:black"));
+  Some(parts.join(","))
+}
+
+fn clip_opacity_filter_fragment(opacity_percent: f64) -> Option<String> {
+  if (opacity_percent - 100.0).abs() < 1e-6 {
+    return None;
+  }
+  let a = (opacity_percent / 100.0).clamp(0.0, 1.0);
+  Some(format!(
+    "format=yuva420p,colorchannelmixer=aa={}:ab=0:ac=0:ad=0,format=yuv420p",
+    filter_float(a)
+  ))
+}
+
+fn segment_video_filter_chain(
+  clip: &ExportClip,
+  sequence: &ExportSequenceSettings,
+) -> Option<String> {
+  let mut chain: Vec<String> = Vec::new();
+
+  if let Some(xform) = clip_transform_filter_fragment(&clip.transform, sequence.width, sequence.height)
+  {
+    chain.push(xform);
+  } else if sequence.width > 0 && sequence.height > 0 {
+    chain.push(format!(
+      "scale={}:{}:force_original_aspect_ratio=decrease,pad={}:{}:(ow-iw)/2:(oh-ih)/2:black",
+      sequence.width, sequence.height, sequence.width, sequence.height
+    ));
+  }
+
+  if let Some(opacity) = clip_opacity_filter_fragment(clip.opacity_percent) {
+    chain.push(opacity);
+  }
+
+  if let Some(color) = clip_color_filter_fragment(&clip.color) {
+    chain.push(color);
+  }
+
+  if chain.is_empty() {
+    None
+  } else {
+    Some(chain.join(","))
+  }
 }
 
 fn quality_scale_filter(quality: &ExportQuality) -> Option<&'static str> {
@@ -124,10 +254,14 @@ fn quality_scale_filter(quality: &ExportQuality) -> Option<&'static str> {
   }
 }
 
-fn segment_export_video_filter(clip: &ExportClip, quality: &ExportQuality) -> Option<String> {
+fn segment_export_video_filter(
+  clip: &ExportClip,
+  quality: &ExportQuality,
+  sequence: &ExportSequenceSettings,
+) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
-  if let Some(color) = segment_video_filter_chain(clip, quality) {
-    chain.push(color);
+  if let Some(vf) = segment_video_filter_chain(clip, sequence) {
+    chain.push(vf);
   }
   if let Some(scale) = quality_scale_filter(quality) {
     chain.push(scale.to_string());
@@ -457,6 +591,8 @@ pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
 
   let mut width = None;
   let mut height = None;
+  let mut video_fps = None;
+  let mut rotation_deg = None;
   let mut has_audio = false;
   let mut has_video = false;
 
@@ -473,6 +609,21 @@ pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
           .get("height")
           .and_then(|v| v.as_u64())
           .map(|v| v as u32);
+        if let Some(rate) = stream
+          .get("avg_frame_rate")
+          .and_then(|v| v.as_str())
+          .and_then(parse_frame_rate)
+        {
+          video_fps = Some(rate);
+        }
+        if let Some(rot) = stream
+          .get("tags")
+          .and_then(|t| t.get("rotate"))
+          .and_then(|v| v.as_str())
+          .and_then(|s| s.parse::<i32>().ok())
+        {
+          rotation_deg = Some(rot);
+        }
       }
       "audio" => has_audio = true,
       _ => {}
@@ -483,6 +634,8 @@ pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
     duration_secs,
     width,
     height,
+    video_fps,
+    rotation_deg,
     has_audio,
     has_video,
   })
@@ -568,13 +721,19 @@ fn export_segment(
   clip: &ExportClip,
   dest: &Path,
   quality: &ExportQuality,
+  sequence: &ExportSequenceSettings,
   probe: &MediaProbe,
 ) -> Result<(), String> {
   let trim_in = clip.trim_in_secs;
   let trim_out = clip.trim_out_secs;
   let source = clip.source_path.as_str();
   let duration = (trim_out - trim_in).max(0.05);
-  let video_filter = segment_export_video_filter(clip, quality);
+  let video_filter = segment_export_video_filter(clip, quality, sequence);
+  let out_fps = if sequence.fps > 1e-6 {
+    filter_float(sequence.fps)
+  } else {
+    "30".into()
+  };
   let dest_s = dest.to_string_lossy().into_owned();
   let mut tail = quality_args(quality);
   tail.extend([
@@ -605,6 +764,8 @@ fn export_segment(
       args.push("-vf".into());
       args.push(vf.clone());
     }
+    args.push("-r".into());
+    args.push(out_fps.clone());
     args
   } else {
     // Audio-only: synthetic black video + trimmed audio (see policy above).
@@ -613,7 +774,12 @@ fn export_segment(
       "-f".into(),
       "lavfi".into(),
       "-i".into(),
-      format!("color=c=black:s=1280x720:r=30:d={duration:.3}"),
+      format!(
+        "color=c=black:s={}x{}:r={}:d={duration:.3}",
+        sequence.width.max(1280),
+        sequence.height.max(720),
+        out_fps
+      ),
       "-ss".into(),
       format!("{trim_in:.3}"),
       "-i".into(),
@@ -667,6 +833,7 @@ pub fn export_timeline<F>(
   clips: &[ExportClip],
   output_path: &str,
   quality: ExportQuality,
+  sequence: ExportSequenceSettings,
   normalize_peak: bool,
   mut on_progress: F,
 ) -> Result<(), String>
@@ -708,7 +875,7 @@ where
     });
 
     let seg_path = temp_dir.path().join(format!("seg_{index:04}.mp4"));
-    export_segment(clip, &seg_path, &quality, &clip_probes[index])?;
+    export_segment(clip, &seg_path, &quality, &sequence, &clip_probes[index])?;
     segment_paths.push(seg_path);
   }
 
@@ -910,6 +1077,7 @@ mod tests {
       }],
       out.to_str().expect("out"),
       ExportQuality::Balanced,
+      ExportSequenceSettings::default(),
       false,
       |_| {},
     )
@@ -994,7 +1162,8 @@ mod tests {
   #[test]
   fn segment_video_filter_chain_neutral_is_none() {
     let clip = ExportClip::default();
-    assert!(segment_video_filter_chain(&clip, &ExportQuality::Balanced).is_none());
+    let seq = ExportSequenceSettings::default();
+    assert!(segment_video_filter_chain(&clip, &seq).is_some());
   }
 
   #[test]
@@ -1009,7 +1178,7 @@ mod tests {
       },
       ..Default::default()
     };
-    let vf = segment_video_filter_chain(&clip, &ExportQuality::Balanced).expect("filter chain");
+    let vf = segment_video_filter_chain(&clip, &ExportSequenceSettings::default()).expect("filter chain");
     assert!(vf.contains("eq="), "{vf}");
     assert!(vf.contains("colorbalance="), "{vf}");
   }
@@ -1023,7 +1192,9 @@ mod tests {
       },
       ..Default::default()
     };
-    let vf = segment_export_video_filter(&clip, &ExportQuality::Compact).expect("vf");
+    let vf =
+      segment_export_video_filter(&clip, &ExportQuality::Compact, &ExportSequenceSettings::default())
+        .expect("vf");
     assert!(vf.contains("eq="), "{vf}");
     assert!(vf.contains("scale="), "{vf}");
   }

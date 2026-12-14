@@ -3,6 +3,14 @@
  * See `CLIP_SCHEMA.md`. Inspector UI and FFmpeg filters ship in B-1.13-06…08.
  */
 
+export type ClipBlendMode = "normal" | "multiply" | "screen" | "overlay";
+
+export interface ClipVideo {
+  /** 0–100; 100 = fully opaque. */
+  opacityPercent: number;
+  blendMode: ClipBlendMode;
+}
+
 export interface ClipTransform {
   /** Uniform scale; 100 = neutral (identity). */
   scalePercent: number;
@@ -43,6 +51,11 @@ export const NEUTRAL_CLIP_TRANSFORM: ClipTransform = {
   anchorY: 0.5,
 };
 
+export const NEUTRAL_CLIP_VIDEO: ClipVideo = {
+  opacityPercent: 100,
+  blendMode: "normal",
+};
+
 export const NEUTRAL_CLIP_COLOR: ClipColor = {
   exposure: 0,
   contrast: 100,
@@ -53,16 +66,18 @@ export const NEUTRAL_CLIP_COLOR: ClipColor = {
 export type ClipVideoFields = {
   transform?: Partial<ClipTransform>;
   color?: Partial<ClipColor>;
+  video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
 };
 
 export function withClipVideoDefaults<T extends ClipVideoFields & object>(
   clip: T,
-): T & { transform: ClipTransform; color: ClipColor } {
+): T & { transform: ClipTransform; color: ClipColor; video: ClipVideo } {
   return {
     ...clip,
     transform: { ...NEUTRAL_CLIP_TRANSFORM, ...clip.transform },
     color: { ...NEUTRAL_CLIP_COLOR, ...clip.color },
+    video: { ...NEUTRAL_CLIP_VIDEO, ...clip.video },
   };
 }
 
@@ -87,6 +102,8 @@ export interface ExportClipWire {
     saturation: number;
     temperature: number;
   };
+  opacity_percent: number;
+  blend_mode: string;
   effects?: Array<{
     id: string;
     kind: string;
@@ -102,9 +119,10 @@ export function timelineClipToExportWire(clip: {
   audioMuted?: boolean;
   transform?: Partial<ClipTransform>;
   color?: Partial<ClipColor>;
+  video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
 }): ExportClipWire {
-  const { transform, color, effects } = withClipVideoDefaults(clip);
+  const { transform, color, video, effects } = withClipVideoDefaults(clip);
   return {
     source_path: clip.sourcePath,
     trim_in_secs: clip.trimIn,
@@ -125,6 +143,8 @@ export function timelineClipToExportWire(clip: {
       saturation: color.saturation,
       temperature: color.temperature,
     },
+    opacity_percent: video.opacityPercent,
+    blend_mode: video.blendMode,
     effects: effects?.length
       ? effects.map((e) => ({
           id: e.id,

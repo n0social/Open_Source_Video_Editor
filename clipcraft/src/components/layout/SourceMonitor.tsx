@@ -110,7 +110,15 @@ export function SourceMonitor({
     >
       <header className="monitor-panel__header">
         <span className="monitor-panel__title">Source</span>
-        {asset && <span className="monitor-panel__subtitle muted small">{asset.name}</span>}
+        {asset && (
+          <span className="monitor-panel__subtitle muted small">
+            {asset.name}
+            {asset.sourceFps != null ? ` · ${asset.sourceFps.toFixed(2)} fps` : ""}
+            {asset.rotationDeg != null && asset.rotationDeg !== 0
+              ? ` · ${asset.rotationDeg}° rotation (metadata)`
+              : ""}
+          </span>
+        )}
       </header>
       <div className="source-monitor__stage monitor-panel__stage">
         {asset?.hasVideo ? (

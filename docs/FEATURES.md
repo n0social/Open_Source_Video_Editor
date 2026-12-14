@@ -259,10 +259,11 @@ _Premiere Slide `U`._
 
 ## V1.13 — Sequence settings
 
-- [ ] Sequence preset: resolution, fps (display + export respect)
-- [ ] Safe margin overlay (title safe / action safe)
-- [ ] Mixed frame rate warning on import (auto conform strategy documented)
-- [ ] Rotation metadata read (display only until export rotate in V1.18)
+- [x] Sequence preset: resolution, fps (display + export respect)
+- [x] Safe margin overlay (title safe / action safe)
+- [x] Mixed frame rate warning on import (auto conform strategy documented)
+- [x] Rotation metadata read (display only until export rotate in V1.18)
+- [x] Inspector transform + video (opacity/blend) live on Edit tab (B-1.13-06, B-1.13-08)
 
 ---
 

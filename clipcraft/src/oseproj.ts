@@ -1,5 +1,6 @@
 /** ClipCraft `.oseproj` v1 — see `docs/OSEPROJ.md`. */
-import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
+import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
+import type { ProgramMonitorFit } from "./lib/sequenceSettings";
 import { withClipVideoDefaults } from "./clip-schema";
 import { isTimelineGap } from "./lib/timelineTrack";
 import type {
@@ -20,6 +21,8 @@ export type OseprojSequence = {
   fps: number;
   width: number;
   height: number;
+  programFit?: ProgramMonitorFit;
+  showSafeMargins?: boolean;
 };
 export type OseprojBinAsset = {
   id: string;
@@ -30,6 +33,8 @@ export type OseprojBinAsset = {
   height?: number;
   hasAudio: boolean;
   hasVideo: boolean;
+  sourceFps?: number;
+  rotationDeg?: number;
 };
 export type OseprojTimelineClip = {
   id: string;
@@ -46,6 +51,7 @@ export type OseprojTimelineClip = {
   audioMuted?: boolean;
   transform?: Partial<ClipTransform>;
   color?: Partial<ClipColor>;
+  video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
 };
 export type OseprojA1Clip = {
@@ -127,6 +133,14 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
       fps: asNumber(sequence.fps, "sequence.fps"),
       width: asNumber(sequence.width, "sequence.width"),
       height: asNumber(sequence.height, "sequence.height"),
+      programFit:
+        sequence.programFit === undefined
+          ? undefined
+          : (asString(sequence.programFit, "sequence.programFit") as ProgramMonitorFit),
+      showSafeMargins:
+        sequence.showSafeMargins === undefined
+          ? undefined
+          : asBool(sequence.showSafeMargins, "sequence.showSafeMargins"),
     },
     bin: {
       assets: raw.bin.assets.map((a, i) => {
@@ -140,6 +154,9 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
           height: a.height === undefined ? undefined : asNumber(a.height, "height"),
           hasAudio: asBool(a.hasAudio, "hasAudio"),
           hasVideo: asBool(a.hasVideo, "hasVideo"),
+          sourceFps: a.sourceFps === undefined ? undefined : asNumber(a.sourceFps, "sourceFps"),
+          rotationDeg:
+            a.rotationDeg === undefined ? undefined : asNumber(a.rotationDeg, "rotationDeg"),
         };
       }),
     },
@@ -171,6 +188,7 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
           audioMuted: c.audioMuted === undefined ? undefined : asBool(c.audioMuted, "audioMuted"),
           transform: c.transform as Partial<ClipTransform> | undefined,
           color: c.color as Partial<ClipColor> | undefined,
+          video: c.video as Partial<ClipVideo> | undefined,
           effects: c.effects as ClipEffectStub[] | undefined,
         };
       }),
@@ -240,6 +258,7 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
       audioMuted: c.audioMuted,
       transform: c.transform,
       color: c.color,
+      video: c.video,
       effects: c.effects,
     });
   });
@@ -284,8 +303,17 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
         if (isTimelineGap(c)) {
           return { id: c.id, kind: "gap" as const, duration: c.duration };
         }
-        const { transform, color, effects, audioLink, audioGainDb, audioMuted, audioTrimIn, audioTrimOut } =
-          withClipVideoDefaults(c);
+        const {
+          transform,
+          color,
+          video,
+          effects,
+          audioLink,
+          audioGainDb,
+          audioMuted,
+          audioTrimIn,
+          audioTrimOut,
+        } = withClipVideoDefaults(c);
         return {
           id: c.id,
           assetId: c.assetId,
@@ -294,6 +322,7 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
           trimOut: c.trimOut,
           transform,
           color,
+          video,
           ...(audioTrimIn !== undefined ? { audioTrimIn } : {}),
           ...(audioTrimOut !== undefined ? { audioTrimOut } : {}),
           ...(audioLink ? { audioLink } : {}),

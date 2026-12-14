@@ -19,6 +19,8 @@ import {
   saveProjectAs,
   type ProjectIoContext,
 } from "./lib/project-io";
+import { frameRatesDiffer } from "./lib/clipTransformPreview";
+import { programFitFromSequence, safeMarginsFromSequence } from "./lib/sequenceSettings";
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
 import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
 import type { ClipAudioMix } from "./lib/audioLevels";
@@ -173,9 +175,17 @@ export default function App() {
             duration: probe.duration_secs,
             width: probe.width,
             height: probe.height,
+            sourceFps: probe.video_fps,
+            rotationDeg: probe.rotation_deg,
             hasAudio: probe.has_audio,
             hasVideo: probe.has_video,
           };
+          if (frameRatesDiffer(asset.sourceFps, projectSequence.fps)) {
+            showBanner(
+              `"${asset.name}" is ~${asset.sourceFps?.toFixed(2)} fps; sequence is ${projectSequence.fps} fps. ClipCraft uses sequence fps on export (conform).`,
+              "info",
+            );
+          }
           dispatch({ type: "ADD_ASSET", asset });
           if (appendToTimeline) {
             dispatch({
@@ -195,7 +205,7 @@ export default function App() {
         showBanner(err instanceof Error ? err.message : String(err), "error");
       }
     },
-    [dispatch, showBanner],
+    [dispatch, projectSequence.fps, showBanner],
   );
 
   const openImportDialog = useCallback(
@@ -252,7 +262,17 @@ export default function App() {
     ]);
 
     try {
-      await exportTimeline(state.clips, output, quality, exportNormalizePeak);
+      await exportTimeline(
+        state.clips,
+        output,
+        quality,
+        {
+          width: projectSequence.width,
+          height: projectSequence.height,
+          fps: projectSequence.fps,
+        },
+        exportNormalizePeak,
+      );
       if (!sawExportFinished) {
         showBanner(`Saved to ${output}`, "success");
       }
@@ -263,7 +283,15 @@ export default function App() {
       setExporting(false);
       setExportStatus(null);
     }
-  }, [exportNormalizePeak, quality, showBanner, state.clips]);
+  }, [
+    exportNormalizePeak,
+    projectSequence.height,
+    projectSequence.fps,
+    projectSequence.width,
+    quality,
+    showBanner,
+    state.clips,
+  ]);
 
   const inspectorAudio = useMemo((): {
     mix: ClipAudioMix;
@@ -733,6 +761,10 @@ export default function App() {
             onRewind: () => scrubTo(Math.max(0, state.playhead - 5)),
             onFastForward: () => scrubTo(Math.min(duration, state.playhead + 5)),
           }}
+          sequenceWidth={projectSequence.width}
+          sequenceHeight={projectSequence.height}
+          programFit={programFitFromSequence(projectSequence)}
+          showSafeMargins={safeMarginsFromSequence(projectSequence)}
         />
       }
       timeline={
@@ -750,6 +782,11 @@ export default function App() {
           playhead={state.playhead}
           duration={duration}
           sequenceFps={sequenceFps}
+          sequence={projectSequence}
+          onSequenceChange={(next) => {
+            setProjectSequence(next);
+            setProjectDirty(true);
+          }}
           zoomPercent={state.timelineZoomPercent}
           onZoomChange={(percent) => dispatch({ type: "SET_TIMELINE_ZOOM", percent })}
           snapEnabled={state.snapEnabled}

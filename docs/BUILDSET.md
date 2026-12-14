@@ -242,14 +242,14 @@ flowchart LR
 
 | ID | Type | Task | FEATURES.md | Deps |
 |----|------|------|-------------|------|
-| B-1.13-01 | FE | Sequence resolution + fps | sequence | S3 |
-| B-1.13-02 | UI | Timeline dropdowns **16:9**, **Full** wired to settings | mockup chrome | B-1.13-01 |
-| B-1.13-03 | UI | Safe margin overlay on program | safe margins | B-1.13-01 |
-| B-1.13-04 | FE | Mixed fps import warning | conform | B-1.0-15 |
-| B-1.13-05 | FE | Read rotation metadata (display) | rotation | B-1.0-15 |
-| B-1.13-06 | UI | Inspector **Transform** sliders live (scale, position, rotation) | mockup inspector | B-1.13-01 |
-| B-1.13-07 | UI | Inspector **Color** sliders live (brightness, contrast, saturation) | mockup inspector | RS color filter |
-| B-1.13-08 | UI | Inspector **Video** opacity + blend mode | mockup inspector | B-1.13-06 |
+| B-1.13-01 | FE | Sequence resolution + fps | sequence | S3 | done |
+| B-1.13-02 | UI | Timeline dropdowns **16:9**, **Full** wired to settings | mockup chrome | B-1.13-01 | done |
+| B-1.13-03 | UI | Safe margin overlay on program | safe margins | B-1.13-01 | done |
+| B-1.13-04 | FE | Mixed fps import warning | conform | B-1.0-15 | done |
+| B-1.13-05 | FE | Read rotation metadata (display) | rotation | B-1.0-15 | done |
+| B-1.13-06 | UI | Inspector **Transform** sliders live (scale, position, rotation) | mockup inspector | B-1.13-01 | done |
+| B-1.13-07 | UI | Inspector **Color** sliders live (brightness, contrast, saturation) | mockup inspector | RS color filter | done |
+| B-1.13-08 | UI | Inspector **Video** opacity + blend mode | mockup inspector | B-1.13-06 | done |
 
 ---
 

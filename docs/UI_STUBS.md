@@ -21,10 +21,10 @@ Timeline trim, color sliders, and future stacks follow [`editGate.ts`](../clipcr
 
 | Section | Schema / defaults | Ships |
 |---------|-------------------|--------|
-| Transform | `withClipVideoDefaults(clip).transform` neutrals from [`clip-schema.ts`](../clipcraft/src/clip-schema.ts) | B-1.13-06 |
+| Transform | Live `clip.transform` + program preview | B-1.13-06 (shipped) |
 | Color sliders | Live `clip.color` | B-1.13-07 (shipped) |
 | Look (LUT) | Disabled select, always None | Post-V1.20 |
-| Video (opacity / blend) | Read-only 100% / Normal | B-1.13-08 |
+| Video (opacity / blend) | Live `clip.video`; blend export on V2+ | B-1.13-08 (shipped) |
 
 Controls are disabled or read-only; hints cite the planned BUILD id.
 

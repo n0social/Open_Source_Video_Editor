@@ -8,6 +8,8 @@ import { isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/time
 import type { A1TrackItem, DeleteMode, MediaAsset, TimelineClip, TimelineTrackItem } from "../../types";
 import type { TimelineTool } from "../../hooks/useEditor";
 import { WaveformStrip } from "./WaveformStrip";
+import type { OseprojSequence } from "../../oseproj";
+import { SequenceChromeMenus } from "./SequenceChromeMenus";
 
 type ToolButton = { id: TimelineTool | "crop" | "text"; label: string; icon: string };
 
@@ -38,6 +40,8 @@ export type TimelineChromeProps = {
   playhead: number;
   duration: number;
   sequenceFps: number;
+  sequence?: OseprojSequence;
+  onSequenceChange?: (next: OseprojSequence) => void;
   zoomPercent: number;
   onZoomChange: (percent: number) => void;
   snapEnabled: boolean;
@@ -111,6 +115,8 @@ export function TimelineChrome({
   playhead,
   duration,
   sequenceFps,
+  sequence,
+  onSequenceChange,
   zoomPercent,
   onZoomChange,
   snapEnabled,
@@ -414,14 +420,18 @@ export function TimelineChrome({
             );
           })}
         </div>
-        <div className="timeline-chrome__options">
-          <button type="button" className="btn btn--compact" disabled>
-            16:9 ▾
-          </button>
-          <button type="button" className="btn btn--compact" disabled>
-            Full ▾
-          </button>
-        </div>
+        {sequence && onSequenceChange ? (
+          <SequenceChromeMenus sequence={sequence} onSequenceChange={onSequenceChange} />
+        ) : (
+          <div className="timeline-chrome__options">
+            <button type="button" className="btn btn--compact" disabled>
+              16:9 ▾
+            </button>
+            <button type="button" className="btn btn--compact" disabled>
+              Full ▾
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="timeline-chrome__tracks">

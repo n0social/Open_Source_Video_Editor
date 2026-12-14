@@ -124,7 +124,7 @@ Future: multi-track placement polish.
 | `onSplit` | `() => void` | Split at playhead |
 | `canSplit` | `boolean` | Enable split |
 
-**Edit tab:** trim + color sliders are live when `canEditClip`. Transform, Video (opacity/blend), and Look (LUT) are read-only stubs tied to [`clip-schema.ts`](./clip-schema.ts) neutrals — see [`docs/UI_STUBS.md`](../../docs/UI_STUBS.md).
+**Edit tab:** trim, transform, color, and video (opacity/blend) are live when `canEditClip`. Look (LUT) stays disabled until post-V1.20 — see [`docs/UI_STUBS.md`](../../docs/UI_STUBS.md).
 
 **Effects / Transitions tabs:** clickable; empty states reference V1.14+ stacks and respect the same edit gate as trim.
 

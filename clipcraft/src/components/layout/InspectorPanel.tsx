@@ -110,7 +110,7 @@ export function InspectorPanel({
                     Detach audio to A1
                   </button>
                 )}
-                <InspectorStubSections clip={clip} onChange={onChange} />
+                <InspectorStubSections clip={clip} disabled={!canEditClip} onChange={onChange} />
               </div>
             )}
 

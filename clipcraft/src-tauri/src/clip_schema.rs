@@ -1,5 +1,5 @@
 //! Shared timeline clip video schema (v1). See `clipcraft/src/CLIP_SCHEMA.md`.
-//! FFmpeg application is deferred to B-1.13-06/07 (Agent-Effects / Agent-Color).
+//! Transform / opacity export wiring: B-1.13-06 / B-1.13-08 (see `ffmpeg.rs`).
 
 use serde::{Deserialize, Serialize};
 
