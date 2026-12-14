@@ -109,22 +109,27 @@ export async function pickMediaFiles(): Promise<string[]> {
 export async function pickExportPath(): Promise<string | null> {
   const path = await save({
     filters: [{ name: "MP4 video", extensions: ["mp4"] }],
-    defaultPath: "clipcraft-export.mp4",
+    defaultPath: "renderedit-export.mp4",
   });
   if (path === null) return null;
   return path;
 }
 
-const OSEPROJ_FILTER = {
-  name: "ClipCraft project",
+const PRJ_FILTER = {
+  name: "RenderEdit Studio project",
+  extensions: ["prj"],
+};
+
+const LEGACY_OSEPROJ_FILTER = {
+  name: "Legacy project (.oseproj)",
   extensions: ["oseproj"],
 };
 
-export async function pickOpenOseprojPath(): Promise<string | null> {
+export async function pickOpenProjectPath(): Promise<string | null> {
   const selected = await open({
     multiple: false,
     directory: false,
-    filters: [OSEPROJ_FILTER],
+    filters: [PRJ_FILTER, LEGACY_OSEPROJ_FILTER],
   });
   if (selected === null) return null;
   if (Array.isArray(selected)) {
@@ -134,16 +139,22 @@ export async function pickOpenOseprojPath(): Promise<string | null> {
   return selected;
 }
 
-export async function pickSaveOseprojPath(
+/** @deprecated Use {@link pickOpenProjectPath} */
+export const pickOpenOseprojPath = pickOpenProjectPath;
+
+export async function pickSaveProjectPath(
   defaultPath?: string,
 ): Promise<string | null> {
   const path = await save({
-    filters: [OSEPROJ_FILTER],
-    defaultPath: defaultPath ?? "untitled.oseproj",
+    filters: [PRJ_FILTER],
+    defaultPath: defaultPath ?? "untitled.prj",
   });
   if (path === null) return null;
-  return path.endsWith(".oseproj") ? path : `${path}.oseproj`;
+  return path.endsWith(".prj") ? path : `${path}.prj`;
 }
+
+/** @deprecated Use {@link pickSaveProjectPath} */
+export const pickSaveOseprojPath = pickSaveProjectPath;
 
 export async function readTextFile(path: string): Promise<string> {
   return invoke<string>("read_text_file", { path });

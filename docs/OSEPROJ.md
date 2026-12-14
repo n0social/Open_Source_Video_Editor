@@ -1,4 +1,4 @@
-# ClipCraft project format (`.oseproj`)
+# RenderEdit Studio project format (`.prj`)
 
 Version **1** — **V1.2** / `B-1.2-01`. UTF-8 JSON; media is referenced by path, not embedded.
 
@@ -6,8 +6,10 @@ Version **1** — **V1.2** / `B-1.2-01`. UTF-8 JSON; media is referenced by path
 
 | Field | Value |
 |-------|--------|
-| Extension | `.oseproj` |
-| `schema` | `clipcraft.oseproj` |
+| Extension (primary) | `.prj` |
+| Extension (legacy) | `.oseproj` (same JSON) |
+| `schema` (save) | `renderedit.prj` |
+| `schema` (legacy read) | `clipcraft.oseproj` |
 | `version` | `1` (integer) |
 
 Unknown `schema` or unsupported `version` must be rejected on load.
@@ -16,7 +18,7 @@ Unknown `schema` or unsupported `version` must be rejected on load.
 
 ```json
 {
-  "schema": "clipcraft.oseproj",
+  "schema": "renderedit.prj",
   "version": 1,
   "meta": { "title": "Untitled Project", "savedAt": "2026-12-13T20:00:00.000Z" },
   "sequence": { "id": "…", "name": "Sequence 1", "fps": 30, "width": 1920, "height": 1080 },

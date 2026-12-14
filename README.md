@@ -6,7 +6,7 @@ A lightweight **offline** desktop video editor — no ads, no watermarks, no req
 - **[Build order](docs/BUILD_ORDER.md)** (immediate V1.0 sprint)
 - **[Feature list](docs/FEATURES.md)** (what we are building, by version)
 - [Full product & design spec](docs/CLIPCRAFT_PRODUCT_SPEC.md)
-- App source: [`clipcraft/`](clipcraft/) (temporary folder name; **product name TBD**)
+- App source: [`clipcraft/`](clipcraft/) — **RenderEdit Studio** (folder name unchanged)
 
 ## Quick start
 

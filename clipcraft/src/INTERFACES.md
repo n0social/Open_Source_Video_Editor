@@ -1,4 +1,4 @@
-# ClipCraft layout component props (Worker C)
+# RenderEdit Studio layout component props (Worker C)
 
 Shell components under `src/components/layout/`. Wire editor state through these props; avoid reaching into child DOM.
 

@@ -1,4 +1,4 @@
-# ClipCraft Tauri backend
+# RenderEdit Studio Tauri backend
 
 Rust commands for media probe, timeline export, and FFmpeg resolution.
 

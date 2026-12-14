@@ -11,6 +11,8 @@ export type TopBarProps = {
   exporting?: boolean;
   onSettings?: () => void;
   onHelp?: () => void;
+  /** Stub: return to welcome hub (unsaved changes not blocked yet). */
+  onCloseToWelcome?: () => void;
 };
 
 export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar(
@@ -25,6 +27,7 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
     exporting = false,
     onSettings,
     onHelp,
+    onCloseToWelcome,
   },
   exportButtonRef,
 ) {
@@ -48,7 +51,7 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
         <span className="top-bar__logo" aria-hidden>
           ▶
         </span>
-        <span className="top-bar__app-name">ClipCraft</span>
+        <span className="top-bar__app-name">RenderEdit Studio</span>
       </div>
       <div className="top-bar__project-wrap" ref={menuRef}>
         {hasFileActions ? (
@@ -68,6 +71,21 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
             {onOpenProject ? <li role="none"><button type="button" role="menuitem" className="top-bar__menu-item" onClick={() => { setMenuOpen(false); onOpenProject(); }}>Open project…</button></li> : null}
             {onSaveProject ? <li role="none"><button type="button" role="menuitem" className="top-bar__menu-item" onClick={() => { setMenuOpen(false); onSaveProject(); }}>Save project</button></li> : null}
             {onSaveProjectAs ? <li role="none"><button type="button" role="menuitem" className="top-bar__menu-item" onClick={() => { setMenuOpen(false); onSaveProjectAs(); }}>Save project as…</button></li> : null}
+            {onCloseToWelcome ? (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="top-bar__menu-item top-bar__menu-item--muted"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onCloseToWelcome();
+                  }}
+                >
+                  Back to welcome…
+                </button>
+              </li>
+            ) : null}
           </ul>
         ) : null}
       </div>

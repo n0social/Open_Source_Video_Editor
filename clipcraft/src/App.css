@@ -18,6 +18,78 @@ body {
   font-family: inherit;
 }
 
+/* —— Welcome hub —— */
+.welcome-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: radial-gradient(ellipse at 30% 20%, #27374d55, transparent 55%), var(--cc-bg-app);
+}
+
+.welcome-screen__card {
+  max-width: 28rem;
+  width: 100%;
+  padding: 2.25rem 2rem;
+  border: 1px solid var(--cc-border-subtle);
+  border-radius: 12px;
+  background: var(--cc-bg-panel);
+  box-shadow: 0 12px 40px #00000040;
+}
+
+.welcome-screen__eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cc-text-muted);
+}
+
+.welcome-screen__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.welcome-screen__lead {
+  margin: 0 0 1.5rem;
+  color: var(--cc-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.welcome-screen__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.welcome-screen__btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.welcome-screen__hint {
+  margin: 1.25rem 0 0;
+}
+
+.btn--primary {
+  background: var(--cc-accent, #526d82);
+  border-color: var(--cc-accent, #526d82);
+  color: #fff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.top-bar__menu-item--muted {
+  color: var(--cc-text-muted);
+  border-top: 1px solid var(--cc-border-subtle);
+}
+
 /* —— Shell grid (B-1.0-01) —— */
 .editor-shell {
   height: 100%;

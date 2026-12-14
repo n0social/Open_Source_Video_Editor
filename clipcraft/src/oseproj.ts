@@ -1,4 +1,4 @@
-/** ClipCraft `.oseproj` v1 — see `docs/OSEPROJ.md`. */
+/** RenderEdit Studio project JSON — `.prj` (see `docs/OSEPROJ.md`). Legacy `.oseproj` uses the same body with schema `clipcraft.oseproj`. */
 import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
 import type { ProgramMonitorFit } from "./lib/sequenceSettings";
 import { withClipVideoDefaults } from "./clip-schema";
@@ -14,8 +14,22 @@ import {
   type VideoTrackFlags,
 } from "./types";
 
-export const OSEPROJ_SCHEMA_ID = "clipcraft.oseproj" as const;
+export const PRJ_SCHEMA_ID = "renderedit.prj" as const;
+/** Legacy on-disk extension `.oseproj`; same JSON shape as `.prj`. */
+export const LEGACY_OSEPROJ_SCHEMA_ID = "clipcraft.oseproj" as const;
+export const OSEPROJ_SCHEMA_ID = LEGACY_OSEPROJ_SCHEMA_ID;
 export const OSEPROJ_VERSION = 1 as const;
+
+export type ProjectSchemaId = typeof PRJ_SCHEMA_ID | typeof LEGACY_OSEPROJ_SCHEMA_ID;
+
+const SUPPORTED_SCHEMAS: ReadonlySet<string> = new Set([PRJ_SCHEMA_ID, LEGACY_OSEPROJ_SCHEMA_ID]);
+
+function assertSupportedSchema(schema: unknown): ProjectSchemaId {
+  if (typeof schema !== "string" || !SUPPORTED_SCHEMAS.has(schema)) {
+    throw new Error("Unsupported or invalid project file (.prj)");
+  }
+  return schema as ProjectSchemaId;
+}
 
 export type OseprojMeta = { title: string; savedAt?: string };
 export type OseprojSequence = {
@@ -83,7 +97,7 @@ export type OseprojA1Clip = {
 };
 
 export type OseprojDocument = {
-  schema: typeof OSEPROJ_SCHEMA_ID;
+  schema: ProjectSchemaId;
   version: typeof OSEPROJ_VERSION;
   meta: OseprojMeta;
   sequence: OseprojSequence;
@@ -124,15 +138,15 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function asString(v: unknown, field: string): string {
-  if (typeof v !== "string" || !v.length) throw new Error(`Invalid .oseproj: ${field}`);
+  if (typeof v !== "string" || !v.length) throw new Error(`Invalid project file: ${field}`);
   return v;
 }
 function asNumber(v: unknown, field: string): number {
-  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid .oseproj: ${field}`);
+  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid project file: ${field}`);
   return v;
 }
 function asBool(v: unknown, field: string): boolean {
-  if (typeof v !== "boolean") throw new Error(`Invalid .oseproj: ${field}`);
+  if (typeof v !== "boolean") throw new Error(`Invalid project file: ${field}`);
   return v;
 }
 
@@ -232,18 +246,19 @@ function mapOseprojClipsToRuntime(
 }
 
 export function parseOseprojDocument(raw: unknown): OseprojDocument {
-  if (!isRecord(raw) || raw.schema !== OSEPROJ_SCHEMA_ID || raw.version !== OSEPROJ_VERSION) {
-    throw new Error("Unsupported or invalid .oseproj file");
+  if (!isRecord(raw) || raw.version !== OSEPROJ_VERSION) {
+    throw new Error("Unsupported or invalid project file (.prj)");
   }
+  const schema = assertSupportedSchema(raw.schema);
   if (!isRecord(raw.meta) || !isRecord(raw.sequence) || !isRecord(raw.bin) || !isRecord(raw.timeline)) {
-    throw new Error("Invalid .oseproj: missing sections");
+    throw new Error("Invalid project file: missing sections");
   }
   if (!Array.isArray(raw.bin.assets) || !Array.isArray(raw.timeline.clips)) {
-    throw new Error("Invalid .oseproj: assets/clips must be arrays");
+    throw new Error("Invalid project file: assets/clips must be arrays");
   }
   const sequence = raw.sequence;
   const doc: OseprojDocument = {
-    schema: OSEPROJ_SCHEMA_ID,
+    schema,
     version: OSEPROJ_VERSION,
     meta: {
       title: asString(raw.meta.title, "meta.title"),
@@ -464,7 +479,7 @@ function runtimeClipToOseproj(c: TimelineTrackItem): OseprojTimelineClip {
 export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): OseprojDocument {
   const flags = snapshot.videoTrackFlags;
   return {
-    schema: OSEPROJ_SCHEMA_ID,
+    schema: PRJ_SCHEMA_ID,
     version: OSEPROJ_VERSION,
     meta: { title: snapshot.title, savedAt: new Date().toISOString() },
     sequence: snapshot.sequence,
