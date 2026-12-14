@@ -1,7 +1,9 @@
-/** Timeline clips are editable; bin selection is preview-only until the clip is on the sequence. */
+import type { ActiveMonitor } from "../types";
+
+/** Timeline trim / inspector edits require program focus and a selected clip. */
 export function canEditClip(
-  monitorSource: "timeline" | "bin",
+  activeMonitor: ActiveMonitor,
   selectedClipId: string | null,
 ): boolean {
-  return monitorSource === "timeline" && selectedClipId != null;
+  return activeMonitor === "program" && selectedClipId != null;
 }

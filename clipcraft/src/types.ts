@@ -1,5 +1,12 @@
 import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
 
+export type ActiveMonitor = "source" | "program";
+
+export type SourceIoMarks = {
+  markIn: number | null;
+  markOut: number | null;
+};
+
 export interface MediaAsset {
   id: string;
   path: string;
