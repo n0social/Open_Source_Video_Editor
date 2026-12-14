@@ -26,7 +26,7 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
         <span className="top-bar__logo" aria-hidden>
           ▶
         </span>
-        <span className="top-bar__app-name">Video Editor</span>
+        <span className="top-bar__app-name">ClipCraft</span>
       </div>
       <div className="top-bar__project" aria-label="Current project">
         <span className="top-bar__project-name">{projectTitle}</span>
