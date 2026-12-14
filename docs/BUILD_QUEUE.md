@@ -36,7 +36,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 ### Wave 3 — Train C
 
-- [ ] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C**
+- [x] **V1.4** Zoom, snap, trim handles, undo stack — **Group-Timeline-C** (`cursor/v14-timeline-ux-8a33`, PR # TBD)
 - [ ] **V1.5** Lift / ripple delete — **Agent-Editor-Core**
 - [ ] **V1.6** Ripple trim tool — **Agent-Editor-Core**
 
@@ -90,6 +90,12 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 | 6 | **#30** | walkthrough video index (docs) | PR closed; doc on mvp `3e10ec4` |
 
 Feature branches `cursor/v11-io-insert-overwrite-8a33` and `cursor/v12-projects-8a33` rebased to mvp tip (no unique commits).
+
+## V1.4 timeline UX (Train C)
+
+| Step | BUILD IDs / PR | Branch | Status |
+|------|----------------|--------|--------|
+| V1.4 | B-1.4-01…07 | `cursor/v14-timeline-ux-8a33` | done (PR # TBD) |
 
 ## Pre–V1.4 polish (2026-12-14, mvp `f1d3375`)
 

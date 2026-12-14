@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
+import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
+import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
 import { clipDuration } from "../../lib/time";
-import type { TimelineClip } from "../../types";
+import type { MediaAsset, TimelineClip } from "../../types";
+import type { TimelineTool } from "../../hooks/useEditor";
 
-type ToolButton = { id: string; label: string; icon: string };
+type ToolButton = { id: TimelineTool | "crop" | "ripple" | "text" | "link"; label: string; icon: string };
 
 const TOOL_BUTTONS: ToolButton[] = [
   { id: "select", label: "Selection", icon: "↖" },
+  { id: "hand", label: "Hand (pan)", icon: "✋" },
   { id: "razor", label: "Razor", icon: "✂" },
   { id: "crop", label: "Crop", icon: "▭" },
   { id: "ripple", label: "Ripple edit", icon: "⇄" },
@@ -15,29 +19,47 @@ const TOOL_BUTTONS: ToolButton[] = [
 ];
 
 const TRACK_ROW_H = 48;
-const PX_PER_SEC = 80;
 
 export type TimelineChromeProps = {
   clips: TimelineClip[];
+  assets: MediaAsset[];
   selectedId: string | null;
   playhead: number;
   duration: number;
+  sequenceFps: number;
+  zoomPercent: number;
+  onZoomChange: (percent: number) => void;
+  snapEnabled: boolean;
+  onSnapChange: (enabled: boolean) => void;
+  activeTool: TimelineTool;
+  onActiveToolChange: (tool: TimelineTool) => void;
+  canTrim: boolean;
   onSelect: (id: string) => void;
   onScrub: (t: number) => void;
-  /** Split at playhead (shortcut S / legacy razor button). */
   onSlice?: () => void;
   canSlice?: boolean;
-  /** Split at a timeline time (razor + click on clip). */
   onSliceAtTime?: (time: number) => void;
   canSliceAtTime?: (time: number) => boolean;
   onDropBinAsset?: (assetId: string, dropTime: number) => void;
+  onBeginTrimGesture?: () => void;
+  onTrimClip?: (id: string, patch: Partial<TimelineClip>, skipHistory?: boolean) => void;
+  clipThumbnails?: Record<string, string | null>;
 };
 
 export function TimelineChrome({
   clips,
+  assets,
   selectedId,
   playhead,
   duration,
+  sequenceFps,
+  zoomPercent,
+  onZoomChange,
+  snapEnabled,
+  onSnapChange,
+  activeTool,
+  onActiveToolChange,
+  canTrim,
   onSelect,
   onScrub,
   onSlice,
@@ -45,16 +67,109 @@ export function TimelineChrome({
   onSliceAtTime,
   canSliceAtTime,
   onDropBinAsset,
+  onBeginTrimGesture,
+  onTrimClip,
+  clipThumbnails,
 }: TimelineChromeProps) {
-  const [activeToolId, setActiveToolId] = useState<string>("select");
-  const width = Math.max(duration * PX_PER_SEC, 480);
-  const razorMode = activeToolId === "razor";
+  const pxPerSec = pxPerSecFromZoomPercent(zoomPercent);
+  const width = Math.max(duration * pxPerSec, 480);
+  const razorMode = activeTool === "razor";
+  const handMode = activeTool === "hand";
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const panRef = useRef<{ active: boolean; startX: number; startScroll: number } | null>(null);
+  const trimRef = useRef<{
+    clipId: string;
+    edge: "in" | "out";
+    startX: number;
+    timelineOffset: number;
+    initialTrimIn: number;
+    initialTrimOut: number;
+    len: number;
+  } | null>(null);
+
+  const assetById = useCallback(
+    (id: string) => assets.find((a) => a.id === id),
+    [assets],
+  );
+
+  const maybeSnap = useCallback(
+    (time: number, excludeClipId?: string) => {
+      if (!snapEnabled) return time;
+      const targets = collectSnapTargets(clips, playhead, sequenceFps, {
+        excludeClipId,
+        includePlayhead: true,
+      });
+      return snapTimelineTime(time, pxPerSec, targets, sequenceFps).time;
+    },
+    [clips, playhead, pxPerSec, sequenceFps, snapEnabled],
+  );
+
+  const timeFromClientX = useCallback(
+    (clientX: number, container: HTMLElement) => {
+      const rect = container.getBoundingClientRect();
+      const x = clientX - rect.left + container.scrollLeft;
+      return x / pxPerSec;
+    },
+    [pxPerSec],
+  );
+
+  useEffect(() => {
+    const onMove = (ev: PointerEvent) => {
+      const pan = panRef.current;
+      const scrollEl = scrollRef.current;
+      if (pan?.active && scrollEl) {
+        const dx = ev.clientX - pan.startX;
+        scrollEl.scrollLeft = pan.startScroll - dx;
+        return;
+      }
+      const trim = trimRef.current;
+      if (!trim || !onTrimClip || !scrollEl) return;
+      let t = timeFromClientX(ev.clientX, scrollEl);
+      t = maybeSnap(t, trim.clipId);
+      if (trim.edge === "in") {
+        const delta = t - trim.timelineOffset;
+        const newTrimIn = trim.initialTrimIn + delta;
+        onTrimClip(trim.clipId, { trimIn: newTrimIn }, true);
+      } else {
+        const delta = t - (trim.timelineOffset + trim.len);
+        const newTrimOut = trim.initialTrimOut + delta;
+        onTrimClip(trim.clipId, { trimOut: newTrimOut }, true);
+      }
+    };
+
+    const onUp = () => {
+      if (panRef.current) panRef.current = null;
+      if (trimRef.current) trimRef.current = null;
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [maybeSnap, onTrimClip, timeFromClientX]);
+
+  const startPan = (clientX: number) => {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    panRef.current = { active: true, startX: clientX, startScroll: scroll.scrollLeft };
+  };
+
+  const onWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      onZoomChange(zoomPercentFromWheel(e.deltaY, zoomPercent));
+    }
+  };
 
   let offset = 0;
   const blocks = clips.map((clip) => {
     const len = clipDuration(clip);
-    const left = offset * PX_PER_SEC;
-    const w = Math.max(len * PX_PER_SEC, 24);
+    const left = offset * pxPerSec;
+    const w = Math.max(len * pxPerSec, 24);
     const timelineOffset = offset;
     offset += len;
     return { clip, left, w, timelineOffset, len };
@@ -65,27 +180,28 @@ export function TimelineChrome({
       <div className="timeline-chrome__toolbar">
         <div className="timeline-tools" role="toolbar" aria-label="Timeline tools">
           {TOOL_BUTTONS.map((tool) => {
-            const isRazor = tool.id === "razor";
-            const isSelect = tool.id === "select";
-            const enabled = isSelect || isRazor;
-            const active = activeToolId === tool.id;
+            const id = tool.id;
+            const isCoreTool = id === "select" || id === "razor" || id === "hand";
+            const active = isCoreTool && activeTool === id;
             return (
               <button
                 key={tool.id}
                 type="button"
                 className={`timeline-tools__btn ${active ? "timeline-tools__btn--active" : ""}`}
                 title={
-                  isRazor
-                    ? `${tool.label} — click a clip to split, or S at playhead`
-                    : isSelect
-                      ? tool.label
-                      : `${tool.label} (coming soon)`
+                  id === "razor"
+                    ? `${tool.label} — click a clip to split`
+                    : id === "hand"
+                      ? `${tool.label} — drag to pan · middle-mouse drag`
+                      : id === "select"
+                        ? `${tool.label} — drag trim handles on selected clip`
+                        : `${tool.label} (coming soon)`
                 }
                 aria-label={tool.label}
-                aria-pressed={enabled ? active : undefined}
-                disabled={!enabled}
+                aria-pressed={isCoreTool ? active : undefined}
+                disabled={!isCoreTool}
                 onClick={() => {
-                  if (isSelect || isRazor) setActiveToolId(tool.id);
+                  if (isCoreTool) onActiveToolChange(id as TimelineTool);
                 }}
               >
                 {tool.icon}
@@ -105,18 +221,26 @@ export function TimelineChrome({
 
       <div className="timeline-chrome__tracks">
         <div className="track-headers" aria-label="Track headers">
-          <TrackHeader id="V2" type="video" muted />
-          <TrackHeader id="V1" type="video" />
-          <TrackHeader id="A1" type="audio" disabled />
-          <TrackHeader id="A2" type="audio" disabled />
+          <TrackHeader id="V2" type="video" muted label="Video 2" />
+          <TrackHeader id="V1" type="video" active label="Video 1 — primary" />
+          <TrackHeader id="A1" type="audio" disabled label="Audio 1 (V1.7)" />
+          <TrackHeader id="A2" type="audio" disabled muted label="Audio 2 (V1.7)" />
         </div>
         <div
-          className="timeline-chrome__scroll"
+          ref={scrollRef}
+          className={`timeline-chrome__scroll ${handMode ? "timeline-chrome__scroll--hand" : ""}`}
+          onWheel={onWheel}
+          onPointerDown={(e) => {
+            if (e.button === 1 || (handMode && e.button === 0)) {
+              e.preventDefault();
+              startPan(e.clientX);
+            }
+          }}
           onClick={(e) => {
+            if (handMode || panRef.current) return;
             const el = e.currentTarget;
-            const rect = el.getBoundingClientRect();
-            const x = e.clientX - rect.left + el.scrollLeft;
-            onScrub(x / PX_PER_SEC);
+            const t = maybeSnap(timeFromClientX(e.clientX, el));
+            onScrub(t);
           }}
         >
           <div
@@ -138,40 +262,104 @@ export function TimelineChrome({
                 if (!assetId) return;
                 ev.preventDefault();
                 ev.stopPropagation();
-                const scrollEl = ev.currentTarget.parentElement?.parentElement;
+                const scrollEl = scrollRef.current;
                 const rect = ev.currentTarget.getBoundingClientRect();
                 const scrollLeft = scrollEl?.scrollLeft ?? 0;
                 const x = ev.clientX - rect.left + scrollLeft;
-                onDropBinAsset(assetId, x / PX_PER_SEC);
+                const t = maybeSnap(x / pxPerSec);
+                onDropBinAsset(assetId, t);
               }}
             >
-              {blocks.map(({ clip, left, w, timelineOffset, len }) => (
-                <button
-                  key={clip.id}
-                  type="button"
-                  className={`clip-block ${selectedId === clip.id ? "selected" : ""}`}
-                  style={{ left, width: w, top: 6 }}
-                  onClick={(ev) => {
-                    ev.stopPropagation();
-                    if (razorMode && onSliceAtTime) {
-                      const rect = ev.currentTarget.getBoundingClientRect();
-                      const xInClip = ev.clientX - rect.left;
-                      const fraction = Math.max(0, Math.min(1, xInClip / w));
-                      const splitTime = timelineOffset + fraction * len;
-                      if (canSliceAtTime?.(splitTime) ?? true) {
-                        onSliceAtTime(splitTime);
-                      }
-                      return;
-                    }
-                    onSelect(clip.id);
-                  }}
-                  title={clip.label}
-                >
-                  <span className="clip-label">{clip.label}</span>
-                </button>
-              ))}
+              {blocks.map(({ clip, left, w, timelineOffset, len }) => {
+                const thumbKey = clip.assetId;
+                const thumbSrc = clipThumbnails?.[thumbKey] ?? null;
+                const asset = assetById(clip.assetId);
+                const selected = selectedId === clip.id;
+                return (
+                  <div
+                    key={clip.id}
+                    className={`clip-block-wrap ${selected ? "clip-block-wrap--selected" : ""}`}
+                    style={{ left, width: w, top: 6 }}
+                  >
+                    <button
+                      type="button"
+                      className={`clip-block ${selected ? "selected" : ""}`}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        if (razorMode && onSliceAtTime) {
+                          const rect = ev.currentTarget.getBoundingClientRect();
+                          const xInClip = ev.clientX - rect.left;
+                          const fraction = Math.max(0, Math.min(1, xInClip / w));
+                          let splitTime = timelineOffset + fraction * len;
+                          splitTime = maybeSnap(splitTime);
+                          if (canSliceAtTime?.(splitTime) ?? true) {
+                            onSliceAtTime(splitTime);
+                          }
+                          return;
+                        }
+                        onSelect(clip.id);
+                      }}
+                      title={clip.label}
+                    >
+                      {thumbSrc ? (
+                        <img className="clip-thumb" src={thumbSrc} alt="" aria-hidden />
+                      ) : (
+                        <span className="clip-thumb clip-thumb--placeholder" aria-hidden />
+                      )}
+                      <span className="clip-label">{clip.label}</span>
+                      {asset && !asset.hasVideo && (
+                        <span className="clip-audio-badge" aria-hidden>
+                          ♪
+                        </span>
+                      )}
+                    </button>
+                    {selected && canTrim && activeTool === "select" && onTrimClip && (
+                      <>
+                        <span
+                          className="clip-trim-handle clip-trim-handle--in"
+                          role="separator"
+                          aria-label="Trim in"
+                          onPointerDown={(ev) => {
+                            ev.stopPropagation();
+                            ev.preventDefault();
+                            onBeginTrimGesture?.();
+                            trimRef.current = {
+                              clipId: clip.id,
+                              edge: "in",
+                              startX: ev.clientX,
+                              timelineOffset,
+                              initialTrimIn: clip.trimIn,
+                              initialTrimOut: clip.trimOut,
+                              len,
+                            };
+                          }}
+                        />
+                        <span
+                          className="clip-trim-handle clip-trim-handle--out"
+                          role="separator"
+                          aria-label="Trim out"
+                          onPointerDown={(ev) => {
+                            ev.stopPropagation();
+                            ev.preventDefault();
+                            onBeginTrimGesture?.();
+                            trimRef.current = {
+                              clipId: clip.id,
+                              edge: "out",
+                              startX: ev.clientX,
+                              timelineOffset,
+                              initialTrimIn: clip.trimIn,
+                              initialTrimOut: clip.trimOut,
+                              len,
+                            };
+                          }}
+                        />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
               {duration > 0 && (
-                <div className="playhead" style={{ left: playhead * PX_PER_SEC }} aria-hidden />
+                <div className="playhead" style={{ left: playhead * pxPerSec }} aria-hidden />
               )}
             </div>
             <div
@@ -185,21 +373,33 @@ export function TimelineChrome({
       </div>
 
       <footer className="timeline-chrome__footer">
-        <label className="timeline-footer-stub">
+        <label className="timeline-footer-control">
           <span>Zoom</span>
-          <input type="range" min={50} max={150} defaultValue={87} disabled />
-          <span className="timeline-footer-stub__value">87%</span>
+          <input
+            type="range"
+            min={25}
+            max={300}
+            value={zoomPercent}
+            onChange={(e) => onZoomChange(Number(e.target.value))}
+            aria-valuetext={`${zoomPercent}%`}
+          />
+          <span className="timeline-footer-control__value">{zoomPercent}%</span>
         </label>
-        <label className="timeline-footer-stub timeline-footer-stub--toggle">
+        <label className="timeline-footer-control timeline-footer-control--toggle">
           <span>Snapping</span>
-          <input type="checkbox" defaultChecked disabled />
+          <input
+            type="checkbox"
+            checked={snapEnabled}
+            onChange={(e) => onSnapChange(e.target.checked)}
+            aria-keyshortcuts="S"
+          />
         </label>
         {!razorMode && onSlice && (
           <button
             type="button"
             className="btn btn--compact"
             disabled={!canSlice}
-            title="Split at playhead (S)"
+            title="Split at playhead (C)"
             onClick={() => {
               if (canSlice) onSlice();
             }}
@@ -217,26 +417,38 @@ function TrackHeader({
   type,
   disabled,
   muted,
+  active,
+  label,
 }: {
   id: string;
   type: "video" | "audio";
   disabled?: boolean;
   muted?: boolean;
+  active?: boolean;
+  label?: string;
 }) {
   return (
     <div
-      className={`track-header ${disabled ? "track-header--disabled" : ""} ${muted ? "track-header--dim" : ""}`}
+      className={`track-header ${disabled ? "track-header--disabled" : ""} ${muted ? "track-header--dim" : ""} ${active ? "track-header--active" : ""}`}
+      title={label ?? id}
     >
       <span className="track-header__id">{id}</span>
       <span className="track-header__icons">
-        <button type="button" className="track-header__icon" disabled aria-label="Lock">
+        <button
+          type="button"
+          className="track-header__icon"
+          disabled
+          aria-label={`Lock ${id} (stub)`}
+          title="Track lock (V1.16+)"
+        >
           🔒
         </button>
         <button
           type="button"
           className="track-header__icon"
           disabled
-          aria-label={type === "video" ? "Visibility" : "Mute"}
+          aria-label={type === "video" ? `Visibility ${id} (stub)` : `Mute ${id} (stub)`}
+          title={type === "video" ? "Track visibility (stub)" : "Track mute (stub)"}
         >
           {type === "video" ? "👁" : "🔊"}
         </button>

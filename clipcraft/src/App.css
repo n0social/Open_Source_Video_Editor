@@ -982,6 +982,14 @@ body {
   opacity: 0.6;
 }
 
+.timeline-chrome__scroll--hand {
+  cursor: grab;
+}
+
+.timeline-chrome__scroll--hand:active {
+  cursor: grabbing;
+}
+
 .timeline-chrome__scroll {
   overflow: auto;
   padding: 0.25rem 0;
@@ -1022,8 +1030,18 @@ body {
   );
 }
 
+.clip-block-wrap {
+  position: absolute;
+  height: 36px;
+}
+
+.clip-block-wrap--selected {
+  z-index: 3;
+}
+
 .clip-block {
   position: absolute;
+  inset: 0;
   height: 36px;
   border: 1px solid var(--cc-border-subtle);
   background: var(--cc-clip-fill);
@@ -1035,6 +1053,49 @@ body {
   overflow: hidden;
 }
 
+.clip-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.clip-thumb--placeholder {
+  display: block;
+  background: linear-gradient(135deg, #1a2030 0%, #252d40 50%, #1a2030 100%);
+}
+
+.clip-trim-handle {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 4;
+  border-radius: 2px;
+  background: var(--cc-border-strong);
+  opacity: 0.85;
+}
+
+.clip-trim-handle--in {
+  left: -4px;
+}
+
+.clip-trim-handle--out {
+  right: -4px;
+}
+
+.clip-audio-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 0.65rem;
+  opacity: 0.85;
+}
+
 .clip-block.selected {
   background: var(--cc-clip-selected);
   border-color: var(--cc-border-strong);
@@ -1042,6 +1103,8 @@ body {
 }
 
 .clip-label {
+  position: relative;
+  z-index: 1;
   font-size: 0.7rem;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1078,14 +1141,23 @@ body {
   color: var(--cc-text-disabled);
 }
 
-.timeline-footer-stub {
+.timeline-footer-control {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.timeline-footer-stub__value {
+.timeline-footer-control input[type="range"] {
+  width: 7rem;
+}
+
+.timeline-footer-control__value {
   min-width: 2.5rem;
+}
+
+.track-header--active {
+  background: #1e2638;
+  border-left: 3px solid var(--cc-clip-video-stripe);
 }
 
 /* —— Status bar (B-1.0-09) —— */

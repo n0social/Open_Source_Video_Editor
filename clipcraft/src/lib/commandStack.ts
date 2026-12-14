@@ -1,0 +1,83 @@
+import type { TimelineClip } from "../types";
+
+export const MAX_UNDO_DEPTH = 50;
+
+export type UndoableEditorSnapshot = {
+  clips: TimelineClip[];
+  selectedClipId: string | null;
+};
+
+export function snapshotEditorState(clips: TimelineClip[], selectedClipId: string | null): UndoableEditorSnapshot {
+  return {
+    clips: clips.map((c) => ({ ...c })),
+    selectedClipId,
+  };
+}
+
+export type CommandHistory = {
+  past: UndoableEditorSnapshot[];
+  future: UndoableEditorSnapshot[];
+};
+
+export function createCommandHistory(): CommandHistory {
+  return { past: [], future: [] };
+}
+
+export function pushUndoSnapshot(history: CommandHistory, before: UndoableEditorSnapshot): CommandHistory {
+  const past = [...history.past, before];
+  if (past.length > MAX_UNDO_DEPTH) past.shift();
+  return { past, future: [] };
+}
+
+export function undoHistory(
+  history: CommandHistory,
+  current: UndoableEditorSnapshot,
+): { history: CommandHistory; snapshot: UndoableEditorSnapshot | null } {
+  if (history.past.length === 0) return { history, snapshot: null };
+  const past = [...history.past];
+  const previous = past.pop()!;
+  return {
+    history: { past, future: [current, ...history.future] },
+    snapshot: previous,
+  };
+}
+
+export function redoHistory(
+  history: CommandHistory,
+  current: UndoableEditorSnapshot,
+): { history: CommandHistory; snapshot: UndoableEditorSnapshot | null } {
+  if (history.future.length === 0) return { history, snapshot: null };
+  const future = [...history.future];
+  const next = future.shift()!;
+  return {
+    history: { past: [...history.past, current], future },
+    snapshot: next,
+  };
+}
+
+export type EditorActionType =
+  | "ADD_CLIP"
+  | "UPDATE_CLIP"
+  | "DELETE_CLIP"
+  | "MOVE_CLIP"
+  | "SPLIT_AT_PLAYHEAD"
+  | "SPLIT_AT_TIME"
+  | "INSERT_SOURCE_AT_PLAYHEAD"
+  | "OVERWRITE_SOURCE_AT_PLAYHEAD"
+  | "PLACE_ASSET_ON_TIMELINE";
+
+const UNDOABLE: ReadonlySet<EditorActionType> = new Set([
+  "ADD_CLIP",
+  "UPDATE_CLIP",
+  "DELETE_CLIP",
+  "MOVE_CLIP",
+  "SPLIT_AT_PLAYHEAD",
+  "SPLIT_AT_TIME",
+  "INSERT_SOURCE_AT_PLAYHEAD",
+  "OVERWRITE_SOURCE_AT_PLAYHEAD",
+  "PLACE_ASSET_ON_TIMELINE",
+]);
+
+export function isUndoableEditorAction(type: string): type is EditorActionType {
+  return UNDOABLE.has(type as EditorActionType);
+}

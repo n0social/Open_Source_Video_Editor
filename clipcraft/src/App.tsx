@@ -8,6 +8,7 @@ import { StatusBar } from "./components/layout/StatusBar";
 import { TimelineChrome } from "./components/layout/TimelineChrome";
 import { TopBar } from "./components/layout/TopBar";
 import { SourceMonitor } from "./components/layout/SourceMonitor";
+import { useClipThumbnails } from "./hooks/useClipThumbnails";
 import { useEditor } from "./hooks/useEditor";
 import { formatExportError } from "./lib/exportError";
 import { ShortcutOverlay } from "./components/ShortcutOverlay";
@@ -71,7 +72,12 @@ export default function App() {
     shuttleSource,
     stepPlayheadFrames,
     stepSourceFrames,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
   } = useEditor();
+  const clipThumbnails = useClipThumbnails(state.assets);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -422,6 +428,12 @@ export default function App() {
       },
       splitAtPlayhead,
       canSplit,
+      toggleSnap: () => dispatch({ type: "TOGGLE_SNAP" }),
+      setTimelineTool: (tool) => dispatch({ type: "SET_TIMELINE_TOOL", tool }),
+      undo,
+      redo,
+      canUndo,
+      canRedo,
       setSourceMarkIn: () => dispatch({ type: "SET_SOURCE_MARK_IN" }),
       setSourceMarkOut: () => dispatch({ type: "SET_SOURCE_MARK_OUT" }),
       insertSource: () => dispatch({ type: "INSERT_SOURCE_AT_PLAYHEAD" }),
@@ -454,6 +466,10 @@ export default function App() {
       stepPlayheadFrames,
       stepSourceFrames,
       scrubTo,
+      undo,
+      redo,
+      canUndo,
+      canRedo,
     ],
   );
 
@@ -602,9 +618,18 @@ export default function App() {
       timeline={
         <TimelineChrome
           clips={state.clips}
+          assets={state.assets}
           selectedId={state.selectedClipId}
           playhead={state.playhead}
           duration={duration}
+          sequenceFps={sequenceFps}
+          zoomPercent={state.timelineZoomPercent}
+          onZoomChange={(percent) => dispatch({ type: "SET_TIMELINE_ZOOM", percent })}
+          snapEnabled={state.snapEnabled}
+          onSnapChange={(enabled) => dispatch({ type: "SET_SNAP_ENABLED", enabled })}
+          activeTool={state.timelineTool}
+          onActiveToolChange={(tool) => dispatch({ type: "SET_TIMELINE_TOOL", tool })}
+          canTrim={canEditClip}
           onSelect={(id) => dispatch({ type: "SELECT_CLIP", id })}
           onScrub={scrubTo}
           onSlice={splitAtPlayhead}
@@ -612,6 +637,11 @@ export default function App() {
           onSliceAtTime={canEditClip ? splitAtTime : undefined}
           canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
           onDropBinAsset={placeBinAssetOnTimeline}
+          onBeginTrimGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
+          onTrimClip={(id, patch, skipHistory) =>
+            dispatch({ type: "UPDATE_CLIP", id, patch, skipHistory })
+          }
+          clipThumbnails={clipThumbnails}
         />
       }
       inspector={
