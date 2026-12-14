@@ -24,4 +24,4 @@ dist-ssr
 *.sw?
 
 src-tauri/target
-clipcraft/test-media/*.mp4
+test-media/*.mp4
