@@ -651,7 +651,33 @@ body {
   opacity: 0.65;
 }
 
+.media-card--offline .media-card__thumb {
+  filter: grayscale(0.85);
+  border-color: rgba(224, 120, 90, 0.55);
+}
+
+.media-card--offline .media-card__label {
+  color: var(--cc-text-muted, #9aa8b4);
+}
+
+.media-card__offline-badge {
+  position: absolute;
+  left: 0.2rem;
+  bottom: 0.2rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.2rem;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #1a1210;
+  background: #e0785a;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
 .media-card__thumb {
+  position: relative;
   aspect-ratio: 16 / 10;
   border-radius: 0.3rem;
   background: linear-gradient(145deg, #3a4f63, var(--cc-bg-monitor));

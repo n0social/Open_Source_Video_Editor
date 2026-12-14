@@ -44,12 +44,17 @@ import {
 import { relinkAssetToPath } from "./lib/mediaRelink";
 import { recordProjectDiskSave } from "./lib/projectSavePrefs";
 import {
+  findMissingAssets,
   openProjectFromDialog,
   saveProject,
   saveProjectAs,
   type LoadedProject,
   type ProjectIoContext,
 } from "./lib/project-io";
+import {
+  findOfflinePathsOnTimeline,
+  formatOfflineExportBlockMessage,
+} from "./lib/offlineMedia";
 import { frameRatesDiffer } from "./lib/clipTransformPreview";
 import { programFitFromSequence, safeMarginsFromSequence } from "./lib/sequenceSettings";
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
@@ -202,6 +207,7 @@ export default function App() {
   const [relinkMissing, setRelinkMissing] = useState<MediaAsset[]>([]);
   const [relinkDialogOpen, setRelinkDialogOpen] = useState(false);
   const [relinkBusyId, setRelinkBusyId] = useState<string | null>(null);
+  const [offlineAssetIds, setOfflineAssetIds] = useState<ReadonlySet<string>>(() => new Set());
   const [recoveryOffer, setRecoveryOffer] = useState<RecoveryOffer | null>(null);
   const [recoveryDialogOpen, setRecoveryDialogOpen] = useState(false);
   const [recoveryRestoring, setRecoveryRestoring] = useState(false);
@@ -269,6 +275,19 @@ export default function App() {
     },
     [],
   );
+
+  const refreshOfflineBinAssets = useCallback(async () => {
+    if (!isTauri() || state.assets.length === 0) {
+      setOfflineAssetIds(new Set());
+      return;
+    }
+    const missing = await findMissingAssets(state.assets);
+    setOfflineAssetIds(new Set(missing.map((a) => a.id)));
+  }, [state.assets]);
+
+  useEffect(() => {
+    void refreshOfflineBinAssets();
+  }, [refreshOfflineBinAssets]);
 
   const refreshRecentProjects = useCallback(async () => {
     if (!isTauri()) return;
@@ -863,15 +882,30 @@ export default function App() {
     setExportRangeStaleAck(false);
   }, []);
 
-  const proceedOpenExportDialog = useCallback(() => {
+  const guardOfflineTimelineForExport = useCallback(async (): Promise<boolean> => {
+    await refreshOfflineBinAssets();
+    const missingPaths = await findOfflinePathsOnTimeline(
+      state.clips,
+      state.v2Clips,
+      state.a1Clips,
+    );
+    if (missingPaths.length > 0) {
+      showBanner(formatOfflineExportBlockMessage(missingPaths), "error");
+      return false;
+    }
+    return true;
+  }, [refreshOfflineBinAssets, showBanner, state.a1Clips, state.clips, state.v2Clips]);
+
+  const proceedOpenExportDialog = useCallback(async () => {
+    if (!(await guardOfflineTimelineForExport())) return;
     exportRangeOpenSnapshotRef.current = captureExportRangeSnapshot(state.exportRange, duration);
     setExportRangeStaleAck(false);
     setExportDialogOpen(true);
-  }, [duration, state.exportRange]);
+  }, [duration, guardOfflineTimelineForExport, state.exportRange]);
 
   const continuePendingExport = useCallback(
     (pending: PendingExportAction | null) => {
-      if (pending === "open-dialog") proceedOpenExportDialog();
+      if (pending === "open-dialog") void proceedOpenExportDialog();
       else if (pending === "run-export") void runExportCore();
     },
     [proceedOpenExportDialog, runExportCore],
@@ -886,7 +920,7 @@ export default function App() {
     void runExportCore();
   }, [projectDirty, runExportCore]);
 
-  const openExportDialog = useCallback(() => {
+  const openExportDialog = useCallback(async () => {
     if (!isTauri()) {
       showBanner("Export requires the RenderEdit Studio desktop app.", "error");
       return;
@@ -895,13 +929,21 @@ export default function App() {
       showBanner("Add at least one video or A1 audio clip before exporting.", "error");
       return;
     }
+    if (!(await guardOfflineTimelineForExport())) return;
     if (projectDirty) {
       pendingExportRef.current = "open-dialog";
       setSaveBeforeExportOpen(true);
       return;
     }
-    proceedOpenExportDialog();
-  }, [proceedOpenExportDialog, projectDirty, showBanner, state.a1Clips, state.clips]);
+    await proceedOpenExportDialog();
+  }, [
+    guardOfflineTimelineForExport,
+    proceedOpenExportDialog,
+    projectDirty,
+    showBanner,
+    state.a1Clips,
+    state.clips,
+  ]);
 
   const confirmSaveBeforeExport = useCallback(async () => {
     setSaveBeforeExportSaving(true);
@@ -1338,7 +1380,10 @@ export default function App() {
           onImportToBinOnly={importToBinOnly}
           selectedAssetId={state.sourceAssetId}
           onSelectAsset={(id) => dispatch({ type: "LOAD_SOURCE_ASSET", assetId: id })}
-          draggableAssetIds={state.assets.map((a) => a.id)}
+          draggableAssetIds={state.assets
+            .filter((a) => !offlineAssetIds.has(a.id))
+            .map((a) => a.id)}
+          offlineAssetIds={offlineAssetIds}
         />
       }
       sourceMonitor={
@@ -1828,10 +1873,16 @@ export default function App() {
         missingAssets={relinkMissing}
         busyAssetId={relinkBusyId}
         onRelink={(id) => void relinkMissingAsset(id)}
-        onSkip={(id) => setRelinkMissing((prev) => prev.filter((a) => a.id !== id))}
+        onSkip={(id) => {
+          setRelinkMissing((prev) => prev.filter((a) => a.id !== id));
+          void refreshOfflineBinAssets();
+        }}
         onBatchRelinkComplete={relinkBatchComplete}
         onBatchRelinkError={(msg) => showBanner(msg, "error")}
-        onDone={() => setRelinkDialogOpen(false)}
+        onDone={() => {
+          setRelinkDialogOpen(false);
+          void refreshOfflineBinAssets();
+        }}
       />
     </>
   );

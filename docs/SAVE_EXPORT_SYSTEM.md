@@ -142,6 +142,11 @@ Implementation map:
 - Recovery is cleared on successful **Save project**; discard clears the snapshot.
 - Relink updates bin `path` + probe metadata; skipped items stay offline until relinked.
 
+### Wave 3 — offline media in bin
+
+- Bin cards with a missing `path` show an **Offline** badge (grayscale thumb); offline items are not draggable to the timeline.
+- **Export** checks timeline source paths when the export dialog opens; if any file is missing, export is blocked with an error banner (relink or remove clips first).
+
 ---
 
 ## Wave 3+ / further improvements
@@ -150,12 +155,12 @@ Actionable backlog after W2 on MVP. **High value** = reduces data loss, wrong de
 
 ### High value
 
-1. **Save-before-export guard** — `runExport` does not check `projectDirty` today; export uses in-memory state while disk `.prj` may be stale. Before `pickExportPath`, if dirty: inline banner + “Save project first” / “Export anyway” (second choice logs `meta.lastExportFromUnsaved: true` in prefs for support). Wire same copy into export modal when dirty dot is set.
-2. **Stale export range warning** — Modal shows current `effectiveExportRange`, but edits to in/out or markers after opening the modal are not highlighted. Persist `exportDialogOpenedAt` + hash of `exportRange` + duration; if changed before encode, show “In/out changed since you opened this dialog — confirm range” with summary line already in modal.
-3. **Bin relink batch UX** — `RelinkMediaDialog` is one-at-a-time “Choose file”. Add “Relink all from folder…”: user picks a directory; match by filename (case-insensitive) for remaining missing assets; list unmatched for manual pick. Reuse `lib/mediaRelink.ts` + `UPDATE_ASSET`.
-4. **Offline media indicators + bin relink entry** — Skipped relinks stay invisible until next open. In `MediaBinPanel`, badge missing paths; context menu “Relink…” without reopening project. Optionally block export if timeline references offline asset (with override).
-5. **Recovery + export crash** — Autosave runs while dirty but not during export; if app dies mid-encode, recovery may still hold pre-export edits. On welcome recovery offer, note “Last export may be incomplete”; on `export-finished` success, optionally touch recovery only if still dirty. Document in limits.
-6. **Configurable autosave interval** — `AUTOSAVE_INTERVAL_MS` is fixed at 2m in `autosaveRecovery.ts`. Store `prefs.autosaveIntervalMinutes` (0 = off, default 2); respect in `App.tsx` interval effect; surface in Settings with “Recovery snapshot only — not a substitute for Save”.
+1. ~~**Save-before-export guard**~~ — **Wave 3** (`SaveBeforeExportDialog`, #71).
+2. ~~**Stale export range warning**~~ — **Wave 3** (export range snapshot + confirm in modal).
+3. ~~**Bin relink batch UX**~~ — **Wave 3** (“Relink all from folder…” in `RelinkMediaDialog`).
+4. ~~**Offline media indicators + export guard**~~ — **Wave 3** (bin **Offline** badge; block export when timeline references missing media).
+5. ~~**Recovery + export crash**~~ — **Wave 3** (#70: pause autosave during export; recovery copy for interrupted export).
+6. ~~**Configurable autosave interval**~~ — **Wave 3** (#73: `prefs.autosaveIntervalMinutes` in Settings).
 
 ### Nice-to-have
 
@@ -175,4 +180,4 @@ Actionable backlog after W2 on MVP. **High value** = reduces data loss, wrong de
 
 ---
 
-*Last updated: 2026-12-14 — Wave 2 merged to MVP; Wave 3+ backlog added.*
+*Last updated: 2026-12-14 — Save/export Wave 3 integrated (`cursor/wave3-integration-8a33`).*
