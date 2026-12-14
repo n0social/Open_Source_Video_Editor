@@ -2,7 +2,13 @@
 import type { ClipColor, ClipEffectStub, ClipTransform } from "./clip-schema";
 import { withClipVideoDefaults } from "./clip-schema";
 import { isTimelineGap } from "./lib/timelineTrack";
-import type { MediaAsset, TimelineTrackItem } from "./types";
+import type {
+  A1TimelineClip,
+  A1TrackItem,
+  ClipAudioLink,
+  MediaAsset,
+  TimelineTrackItem,
+} from "./types";
 
 export const OSEPROJ_SCHEMA_ID = "clipcraft.oseproj" as const;
 export const OSEPROJ_VERSION = 1 as const;
@@ -33,23 +39,37 @@ export type OseprojTimelineClip = {
   trimIn?: number;
   trimOut?: number;
   duration?: number;
+  audioLink?: ClipAudioLink;
   transform?: Partial<ClipTransform>;
   color?: Partial<ClipColor>;
   effects?: ClipEffectStub[];
 };
+export type OseprojA1Clip = {
+  id: string;
+  kind?: "gap";
+  assetId?: string;
+  label?: string;
+  trimIn?: number;
+  trimOut?: number;
+  duration?: number;
+  linkedVideoClipId?: string;
+  linkState?: A1TimelineClip["linkState"];
+};
+
 export type OseprojDocument = {
   schema: typeof OSEPROJ_SCHEMA_ID;
   version: typeof OSEPROJ_VERSION;
   meta: OseprojMeta;
   sequence: OseprojSequence;
   bin: { assets: OseprojBinAsset[] };
-  timeline: { clips: OseprojTimelineClip[] };
+  timeline: { clips: OseprojTimelineClip[]; a1Clips?: OseprojA1Clip[] };
 };
 export type EditorProjectSnapshot = {
   title: string;
   sequence: OseprojSequence;
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
+  a1Clips: A1TrackItem[];
 };
 
 const DEFAULT_SEQUENCE: OseprojSequence = {
@@ -132,11 +152,41 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
           label: asString(c.label, "label"),
           trimIn: asNumber(c.trimIn, "trimIn"),
           trimOut: asNumber(c.trimOut, "trimOut"),
+          audioLink:
+            c.audioLink === undefined
+              ? undefined
+              : (asString(c.audioLink, "audioLink") as ClipAudioLink),
           transform: c.transform as Partial<ClipTransform> | undefined,
           color: c.color as Partial<ClipColor> | undefined,
           effects: c.effects as ClipEffectStub[] | undefined,
         };
       }),
+      a1Clips: Array.isArray(raw.timeline.a1Clips)
+        ? raw.timeline.a1Clips.map((c, i) => {
+            if (!isRecord(c)) throw new Error(`timeline.a1Clips[${i}]`);
+            if (c.kind === "gap") {
+              return {
+                id: asString(c.id, "id"),
+                kind: "gap" as const,
+                duration: asNumber(c.duration, "duration"),
+              };
+            }
+            return {
+              id: asString(c.id, "id"),
+              assetId: asString(c.assetId, "assetId"),
+              label: asString(c.label, "label"),
+              trimIn: asNumber(c.trimIn, "trimIn"),
+              trimOut: asNumber(c.trimOut, "trimOut"),
+              linkedVideoClipId:
+                c.linkedVideoClipId === undefined
+                  ? undefined
+                  : asString(c.linkedVideoClipId, "linkedVideoClipId"),
+              linkState: c.linkState === undefined
+                ? undefined
+                : asString(c.linkState, "linkState") as A1TimelineClip["linkState"],
+            };
+          })
+        : undefined,
     },
   };
   const ids = new Set(doc.bin.assets.map((a) => a.id));
@@ -165,12 +215,30 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
       label: c.label ?? "",
       trimIn: c.trimIn ?? 0,
       trimOut: c.trimOut ?? 0,
+      audioLink: c.audioLink,
       transform: c.transform,
       color: c.color,
       effects: c.effects,
     });
   });
-  return { title: doc.meta.title, sequence: doc.sequence, assets, clips };
+  const a1Clips: A1TrackItem[] = doc.timeline.a1Clips?.length
+    ? doc.timeline.a1Clips.map((c) => {
+        if (c.kind === "gap") {
+          return { id: c.id, kind: "gap" as const, duration: c.duration ?? 0 };
+        }
+        return {
+          id: c.id,
+          assetId: c.assetId!,
+          sourcePath: byId.get(c.assetId!)?.path ?? "",
+          label: c.label ?? "",
+          trimIn: c.trimIn ?? 0,
+          trimOut: c.trimOut ?? 0,
+          linkedVideoClipId: c.linkedVideoClipId,
+          linkState: c.linkState,
+        };
+      })
+    : [];
+  return { title: doc.meta.title, sequence: doc.sequence, assets, clips, a1Clips };
 }
 
 export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): OseprojDocument {
@@ -185,7 +253,7 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
         if (isTimelineGap(c)) {
           return { id: c.id, kind: "gap" as const, duration: c.duration };
         }
-        const { transform, color, effects } = withClipVideoDefaults(c);
+        const { transform, color, effects, audioLink } = withClipVideoDefaults(c);
         return {
           id: c.id,
           assetId: c.assetId,
@@ -194,7 +262,22 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
           trimOut: c.trimOut,
           transform,
           color,
+          ...(audioLink ? { audioLink } : {}),
           ...(effects?.length ? { effects } : {}),
+        };
+      }),
+      a1Clips: snapshot.a1Clips.map((c) => {
+        if (isTimelineGap(c)) {
+          return { id: c.id, kind: "gap" as const, duration: c.duration };
+        }
+        return {
+          id: c.id,
+          assetId: c.assetId,
+          label: c.label,
+          trimIn: c.trimIn,
+          trimOut: c.trimOut,
+          linkedVideoClipId: c.linkedVideoClipId,
+          linkState: c.linkState,
         };
       }),
     },
@@ -207,6 +290,7 @@ export function defaultProjectSnapshot(title = "Untitled Project"): EditorProjec
     sequence: { ...DEFAULT_SEQUENCE, id: crypto.randomUUID() },
     assets: [],
     clips: [],
+    a1Clips: [],
   };
 }
 

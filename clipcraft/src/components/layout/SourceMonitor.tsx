@@ -117,7 +117,7 @@ export function SourceMonitor({
           <video ref={videoRef} className="source-monitor__video" playsInline />
         ) : asset ? (
           <div className="source-monitor__empty">
-            <p className="muted small">Audio-only — waveform preview coming in V1.7.</p>
+            <p className="muted small">Audio-only — drag to A1 on the timeline or import to place on the audio track.</p>
           </div>
         ) : (
           <div className="source-monitor__empty">

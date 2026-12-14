@@ -202,11 +202,11 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 ## V1.7 — Audio fundamentals
 
-- [ ] **Audio track A1** linked/unlinked from V1 clip
-- [ ] **Waveforms** drawn on timeline for audio
-- [ ] Expand/collapse track height
-- [ ] Import **audio-only** (WAV, MP3, AAC, FLAC)
-- [ ] Detach audio from video clip (duplicate audio to A1, mute V1 link — simple)
+- [x] **Audio track A1** linked/unlinked from V1 clip
+- [x] **Waveforms** drawn on timeline for audio
+- [x] Expand/collapse track height
+- [x] Import **audio-only** (WAV, MP3, AAC, FLAC)
+- [x] Detach audio from video clip (duplicate audio to A1, mute V1 link — simple)
 
 ---
 

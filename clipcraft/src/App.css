@@ -982,6 +982,64 @@ body {
   opacity: 0.6;
 }
 
+.track-header__expand {
+  border: none;
+  background: transparent;
+  color: var(--cc-text-muted);
+  cursor: pointer;
+  font-size: 0.65rem;
+  padding: 0 0.15rem;
+  line-height: 1;
+}
+
+.track-lane--audio {
+  background: repeating-linear-gradient(
+    90deg,
+    #1a2228 0,
+    #1a2228 79px,
+    var(--cc-timeline-ruler) 79px,
+    var(--cc-timeline-ruler) 80px
+  );
+}
+
+.clip-block--audio {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1e3a2f 0%, #152820 100%);
+  border-color: #2d6b4f;
+}
+
+.clip-block-wrap--audio .clip-label--audio {
+  font-size: 0.6rem;
+  padding: 0 4px 2px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+}
+
+.waveform-strip {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 12px;
+}
+
+.waveform-strip--placeholder {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(130, 200, 160, 0.12) 0,
+    rgba(130, 200, 160, 0.12) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+}
+
+.waveform-strip__fill {
+  fill: rgba(120, 220, 170, 0.85);
+}
+
 .timeline-chrome__scroll--hand {
   cursor: grab;
 }

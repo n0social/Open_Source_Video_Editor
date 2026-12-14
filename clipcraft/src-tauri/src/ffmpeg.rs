@@ -308,6 +308,100 @@ pub fn ensure_clip_thumbnail(
   Ok(out)
 }
 
+const AUDIO_PEAK_BUCKETS: usize = 512;
+
+fn decode_audio_peak_envelope(source_path: &str) -> Result<Vec<f32>, String> {
+  let ffmpeg = resolve_ffmpeg()?;
+  let output = Command::new(ffmpeg)
+    .args([
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-i",
+      source_path,
+      "-ac",
+      "1",
+      "-ar",
+      "8000",
+      "-f",
+      "f32le",
+      "-",
+    ])
+    .output()
+    .map_err(|e| format!("Failed to run ffmpeg for peaks: {e}"))?;
+
+  if !output.status.success() {
+    return Err(format!(
+      "ffmpeg audio peak decode failed: {}",
+      String::from_utf8_lossy(&output.stderr)
+    ));
+  }
+
+  let mut abs_samples = Vec::new();
+  for chunk in output.stdout.chunks_exact(4) {
+    let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    if v.is_finite() {
+      abs_samples.push(v.abs());
+    }
+  }
+
+  if abs_samples.is_empty() {
+    return Ok(vec![0.0; AUDIO_PEAK_BUCKETS]);
+  }
+
+  let bucket_size = (abs_samples.len() + AUDIO_PEAK_BUCKETS - 1) / AUDIO_PEAK_BUCKETS;
+  let bucket_size = bucket_size.max(1);
+  let mut peaks = Vec::with_capacity(AUDIO_PEAK_BUCKETS);
+  let mut i = 0;
+  while peaks.len() < AUDIO_PEAK_BUCKETS && i < abs_samples.len() {
+    let end = (i + bucket_size).min(abs_samples.len());
+    let max = abs_samples[i..end]
+      .iter()
+      .copied()
+      .fold(0.0f32, |a, b| a.max(b));
+    peaks.push(max.min(1.0));
+    i += bucket_size;
+  }
+  while peaks.len() < AUDIO_PEAK_BUCKETS {
+    peaks.push(0.0);
+  }
+  Ok(peaks)
+}
+
+/// Downsampled peak envelope for timeline waveforms (B-1.7-06); disk-cached per source path.
+pub fn ensure_audio_peaks(source_path: &str, cache_dir: &Path) -> Result<Vec<f32>, String> {
+  use std::collections::hash_map::DefaultHasher;
+  use std::hash::{Hash, Hasher};
+  use std::io::Write;
+
+  let mut hasher = DefaultHasher::new();
+  source_path.hash(&mut hasher);
+  "peaks_v1".hash(&mut hasher);
+  let file_name = format!("peaks_{:016x}.bin", hasher.finish());
+  let out = cache_dir.join(file_name);
+  if out.is_file() {
+    let bytes = std::fs::read(&out).map_err(|e| format!("Read peak cache: {e}"))?;
+    let peaks: Vec<f32> = bytes
+      .chunks_exact(4)
+      .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+      .collect();
+    if peaks.len() == AUDIO_PEAK_BUCKETS {
+      return Ok(peaks);
+    }
+  }
+
+  std::fs::create_dir_all(cache_dir).map_err(|e| format!("Create peak cache: {e}"))?;
+  let peaks = decode_audio_peak_envelope(source_path)?;
+  let mut file =
+    std::fs::File::create(&out).map_err(|e| format!("Write peak cache: {e}"))?;
+  for p in &peaks {
+    file
+      .write_all(&p.to_le_bytes())
+      .map_err(|e| format!("Write peak cache: {e}"))?;
+  }
+  Ok(peaks)
+}
+
 pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
   let ffprobe = resolve_ffprobe()?;
   let output = Command::new(ffprobe)

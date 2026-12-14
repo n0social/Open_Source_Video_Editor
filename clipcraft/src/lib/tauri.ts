@@ -48,6 +48,10 @@ export async function probeMedia(path: string): Promise<{
   return invoke("ffmpeg_probe", { path });
 }
 
+export async function fetchAudioPeaks(sourcePath: string): Promise<number[]> {
+  return invoke<number[]>("ffmpeg_audio_peaks", { path: sourcePath });
+}
+
 export async function extractClipThumbnail(
   sourcePath: string,
   atSecs = 0.1,

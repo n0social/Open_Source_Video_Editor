@@ -34,13 +34,12 @@ import {
   pickMediaFiles,
   probeMedia,
 } from "./lib/tauri";
-import { withClipVideoDefaults } from "./clip-schema";
 import type {
+  A1TrackItem,
   DeleteMode,
   ExportProgress,
   ExportQuality,
   MediaAsset,
-  TimelineClip,
   TimelineTrackItem,
 } from "./types";
 
@@ -114,9 +113,10 @@ export default function App() {
       sequence: projectSequence,
       assets: state.assets,
       clips: state.clips,
+      a1Clips: state.a1Clips,
       projectPath,
     }),
-    [projectTitle, projectSequence, state.assets, state.clips, projectPath],
+    [projectTitle, projectSequence, state.assets, state.clips, state.a1Clips, projectPath],
   );
 
   useEffect(() => {
@@ -125,7 +125,7 @@ export default function App() {
       return;
     }
     setProjectDirty(true);
-  }, [state.assets, state.clips]);
+  }, [state.assets, state.clips, state.a1Clips]);
 
   const showBanner = useCallback((message: string, kind: BannerKind = "info") => {
     setBanner({ message, kind });
@@ -165,15 +165,11 @@ export default function App() {
           };
           dispatch({ type: "ADD_ASSET", asset });
           if (appendToTimeline) {
-            const clip: TimelineClip = withClipVideoDefaults({
-              id: crypto.randomUUID(),
+            dispatch({
+              type: "PLACE_ASSET_ON_TIMELINE",
               assetId: asset.id,
-              sourcePath: path,
-              label: asset.name,
-              trimIn: 0,
-              trimOut: Math.max(probe.duration_secs, 0.1),
+              mode: "append",
             });
-            dispatch({ type: "ADD_CLIP", clip });
           }
           imported += 1;
         }
@@ -262,10 +258,16 @@ export default function App() {
       sequence: OseprojSequence;
       assets: MediaAsset[];
       clips: TimelineTrackItem[];
+      a1Clips: A1TrackItem[];
       projectPath: string;
     }) => {
       projectHydratingRef.current = true;
-      dispatch({ type: "REPLACE_PROJECT", assets: loaded.assets, clips: loaded.clips });
+      dispatch({
+        type: "REPLACE_PROJECT",
+        assets: loaded.assets,
+        clips: loaded.clips,
+        a1Clips: loaded.a1Clips,
+      });
       setProjectTitle(loaded.title);
       setProjectSequence(loaded.sequence);
       setProjectPath(loaded.projectPath);
@@ -543,6 +545,14 @@ export default function App() {
     state.sourceIsPlaying,
   ]);
 
+  const placeBinAssetOnA1 = useCallback(
+    (assetId: string, dropTime: number) => {
+      scrubTo(dropTime);
+      dispatch({ type: "PLACE_ASSET_ON_A1", assetId, mode: "at_playhead" });
+    },
+    [dispatch, scrubTo],
+  );
+
   const placeBinAssetOnTimeline = useCallback(
     (assetId: string, dropTime: number) => {
       const nearPlayhead = Math.abs(dropTime - state.playhead) <= 1;
@@ -652,6 +662,11 @@ export default function App() {
       timeline={
         <TimelineChrome
           clips={state.clips}
+          a1Clips={state.a1Clips}
+          a1Expanded={state.a1TrackExpanded}
+          onA1ExpandedChange={(expanded) =>
+            dispatch({ type: "SET_A1_TRACK_EXPANDED", expanded })
+          }
           assets={state.assets}
           selectedId={state.selectedClipId}
           playhead={state.playhead}
@@ -671,6 +686,7 @@ export default function App() {
           onSliceAtTime={canEditClip ? splitAtTime : undefined}
           canSliceAtTime={(t) => canEditClip && canSplitAtTime(state.clips, t)}
           onDropBinAsset={placeBinAssetOnTimeline}
+          onDropBinAssetOnA1={placeBinAssetOnA1}
           onBeginTrimGesture={() => dispatch({ type: "CAPTURE_UNDO_CHECKPOINT" })}
           onTrimClip={(id, patch, skipHistory, options) =>
             dispatch({
@@ -719,6 +735,19 @@ export default function App() {
           }}
           onSplit={splitAtPlayhead}
           canSplit={canSplit}
+          canDetachAudio={
+            !!(
+              canEditClip &&
+              selectedClip &&
+              state.assets.find((a) => a.id === selectedClip.assetId)?.hasAudio &&
+              selectedClip.audioLink !== "detached"
+            )
+          }
+          onDetachAudio={() => {
+            if (selectedClip && canEditClip) {
+              dispatch({ type: "DETACH_AUDIO", videoClipId: selectedClip.id });
+            }
+          }}
         />
       }
       statusBar={

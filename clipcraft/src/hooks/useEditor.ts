@@ -18,10 +18,19 @@ import {
 } from "../lib/sourceTimelineEdit";
 import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
 import { clipAtTimelineTime, clipDuration, totalTimelineDuration } from "../lib/time";
+import {
+  a1ClipFromAsset,
+  mirrorA1ToV1,
+  totalA1Duration,
+  withDefaultAudioLink,
+  detachAudioForClip,
+} from "../lib/a1Track";
 import { applyRippleTrimIn, applyRippleTrimOut } from "../lib/rippleTrim";
+import { sourceTrimFromMarks } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
 import type {
   ActiveMonitor,
+  A1TrackItem,
   DeleteMode,
   MediaAsset,
   SourceIoMarks,
@@ -38,6 +47,8 @@ export type { ActiveMonitor };
 type State = {
   assets: MediaAsset[];
   clips: TimelineTrackItem[];
+  a1Clips: A1TrackItem[];
+  a1TrackExpanded: boolean;
   selectedClipId: string | null;
   sourceAssetId: string | null;
   activeMonitor: ActiveMonitor;
@@ -82,12 +93,25 @@ type Action =
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
   | { type: "OVERWRITE_SOURCE_AT_PLAYHEAD" }
   | { type: "PLACE_ASSET_ON_TIMELINE"; assetId: string; mode: "append" | "at_playhead" }
-  | { type: "REPLACE_PROJECT"; assets: MediaAsset[]; clips: TimelineTrackItem[] }
+  | { type: "PLACE_ASSET_ON_A1"; assetId: string; mode: "append" | "at_playhead" }
+  | { type: "DETACH_AUDIO"; videoClipId: string }
+  | {
+      type: "REPLACE_PROJECT";
+      assets: MediaAsset[];
+      clips: TimelineTrackItem[];
+      a1Clips?: A1TrackItem[];
+    }
+  | { type: "SET_A1_TRACK_EXPANDED"; expanded: boolean }
   | { type: "SET_TIMELINE_ZOOM"; percent: number }
   | { type: "SET_SNAP_ENABLED"; enabled: boolean }
   | { type: "TOGGLE_SNAP" }
   | { type: "SET_TIMELINE_TOOL"; tool: TimelineTool }
-  | { type: "RESTORE_UNDO_SNAPSHOT"; clips: TimelineTrackItem[]; selectedClipId: string | null };
+  | {
+      type: "RESTORE_UNDO_SNAPSHOT";
+      clips: TimelineTrackItem[];
+      a1Clips: A1TrackItem[];
+      selectedClipId: string | null;
+    };
 
 function newId(): string {
   return crypto.randomUUID();
@@ -129,12 +153,19 @@ function placeClipOnTimeline(
   marks: SourceIoMarks,
   mode: "insert" | "overwrite" | "append" | "at_playhead",
 ): State {
-  const clip = timelineClipFromAsset(asset, marks, newId());
+  if (!asset.hasVideo && asset.hasAudio) {
+    return placeAudioOnA1(state, asset, marks, mode === "append" ? "append" : "at_playhead");
+  }
+  const raw = timelineClipFromAsset(asset, marks, newId());
+  const clip = withDefaultAudioLink(raw, asset);
   if (clipDuration(clip) <= 0) return state;
   if (mode === "append") {
+    const nextClips = [...state.clips, clip];
+    const a1Clips = mirrorA1ToV1(nextClips, state.a1Clips, state.assets, newId);
     return focusProgram({
       ...state,
-      clips: [...state.clips, clip],
+      clips: nextClips,
+      a1Clips,
       selectedClipId: clip.id,
       playhead: totalTimelineDuration(state.clips),
     });
@@ -144,7 +175,33 @@ function placeClipOnTimeline(
     mode === "overwrite"
       ? overwriteClipAtPlayhead(state.clips, at, clip, newId)
       : insertClipAtPlayhead(state.clips, at, clip, newId);
-  return focusProgram({ ...state, clips: nextClips, selectedClipId: clip.id, playhead: at });
+  const a1Clips = mirrorA1ToV1(nextClips, state.a1Clips, state.assets, newId);
+  return focusProgram({ ...state, clips: nextClips, a1Clips, selectedClipId: clip.id, playhead: at });
+}
+
+function placeAudioOnA1(
+  state: State,
+  asset: MediaAsset,
+  marks: SourceIoMarks,
+  mode: "append" | "at_playhead",
+): State {
+  const { trimIn, trimOut } = sourceTrimFromMarks(marks, asset.duration);
+  const clip = a1ClipFromAsset(asset, { trimIn, trimOut }, newId());
+  if (clipDuration(clip) <= 0) return state;
+  const nextA1 =
+    mode === "append"
+      ? [...state.a1Clips, clip]
+      : insertClipAtPlayhead(state.a1Clips, state.playhead, clip, newId);
+  return focusProgram({
+    ...state,
+    a1Clips: nextA1,
+    selectedClipId: clip.id,
+    playhead: mode === "append" ? totalA1Duration(state.a1Clips) : state.playhead,
+  });
+}
+
+function syncA1(state: State, nextClips: TimelineTrackItem[]): A1TrackItem[] {
+  return mirrorA1ToV1(nextClips, state.a1Clips, state.assets, newId);
 }
 
 function splitAtTimelineTime(state: State, time: number): State {
@@ -155,19 +212,40 @@ function splitAtTimelineTime(state: State, time: number): State {
   const first: TimelineClip = { ...hit.clip, id: newId(), trimOut: splitPoint };
   const second: TimelineClip = { ...hit.clip, id: newId(), trimIn: splitPoint };
   const rebuilt = state.clips.flatMap((c) => (c.id === hit.clip.id ? [first, second] : [c]));
-  return focusProgram({ ...state, clips: rebuilt, selectedClipId: second.id, playhead: time });
+  const a1Clips = syncA1(state, rebuilt);
+  return focusProgram({
+    ...state,
+    clips: rebuilt,
+    a1Clips,
+    selectedClipId: second.id,
+    playhead: time,
+  });
 }
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "ADD_ASSET":
       return { ...state, assets: [...state.assets, action.asset] };
-    case "ADD_CLIP":
-      return focusProgram({ ...state, clips: [...state.clips, action.clip], selectedClipId: action.clip.id });
+    case "ADD_CLIP": {
+      const asset = state.assets.find((a) => a.id === action.clip.assetId);
+      const clip = withDefaultAudioLink(action.clip, asset);
+      const nextClips = [...state.clips, clip];
+      return focusProgram({
+        ...state,
+        clips: nextClips,
+        a1Clips: syncA1(state, nextClips),
+        selectedClipId: clip.id,
+      });
+    }
     case "SELECT_CLIP":
       return focusProgram(state, { selectedClipId: action.id });
-    case "SET_PLAYHEAD":
-      return { ...state, playhead: Math.max(0, Math.min(action.time, totalTimelineDuration(state.clips))) };
+    case "SET_PLAYHEAD": {
+      const timelineDuration = Math.max(
+        totalTimelineDuration(state.clips),
+        totalA1Duration(state.a1Clips),
+      );
+      return { ...state, playhead: Math.max(0, Math.min(action.time, timelineDuration)) };
+    }
     case "SET_PLAYING":
       return {
         ...state,
@@ -219,6 +297,21 @@ function reducer(state: State, action: Action): State {
         action.mode === "append" ? "append" : "at_playhead",
       );
     }
+    case "PLACE_ASSET_ON_A1": {
+      const asset = state.assets.find((a) => a.id === action.assetId);
+      if (!asset || !asset.hasAudio) return state;
+      return placeAudioOnA1(
+        state,
+        asset,
+        marksForAssetPlacement(state, action.assetId),
+        action.mode,
+      );
+    }
+    case "DETACH_AUDIO": {
+      if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
+      const detached = detachAudioForClip(state.clips, state.a1Clips, action.videoClipId);
+      return { ...state, clips: detached.v1, a1Clips: detached.a1 };
+    }
     case "UPDATE_CLIP": {
       if (!computeCanEditClip(state.activeMonitor, state.selectedClipId)) return state;
       const item = state.clips.find((c) => c.id === action.id);
@@ -238,11 +331,31 @@ function reducer(state: State, action: Action): State {
           return clampClipTrim(c, action.patch, srcDur);
         });
       }
-      return { ...state, clips, playhead: Math.min(state.playhead, totalTimelineDuration(clips)) };
+      const mergedA1 = syncA1({ ...state, clips }, clips);
+      const timelineDuration = Math.max(totalTimelineDuration(clips), totalA1Duration(mergedA1));
+      return {
+        ...state,
+        clips,
+        a1Clips: mergedA1,
+        playhead: Math.min(state.playhead, timelineDuration),
+      };
     }
     case "DELETE_CLIP": {
       if (!canEditTimelineSelection(state.activeMonitor, state.selectedClipId)) return state;
       if (state.selectedClipId !== action.id) return state;
+      const a1Only = state.a1Clips.find((c) => c.id === action.id);
+      if (a1Only && isTimelineClip(a1Only)) {
+        const a1Clips = state.a1Clips.filter((c) => c.id !== action.id);
+        return {
+          ...state,
+          a1Clips,
+          selectedClipId: null,
+          playhead: Math.min(
+            state.playhead,
+            Math.max(totalTimelineDuration(state.clips), totalA1Duration(a1Clips)),
+          ),
+        };
+      }
       const target = state.clips.find((c) => c.id === action.id);
       let clips = state.clips;
       if (target && isTimelineGap(target)) {
@@ -252,11 +365,14 @@ function reducer(state: State, action: Action): State {
       } else {
         clips = rippleDeleteAt(state.clips, action.id);
       }
+      const a1Clips = syncA1({ ...state, clips }, clips);
+      const timelineDuration = Math.max(totalTimelineDuration(clips), totalA1Duration(a1Clips));
       return {
         ...state,
         clips,
+        a1Clips,
         selectedClipId: null,
-        playhead: Math.min(state.playhead, totalTimelineDuration(clips)),
+        playhead: Math.min(state.playhead, timelineDuration),
       };
     }
     case "CLOSE_ALL_GAPS": {
@@ -264,11 +380,16 @@ function reducer(state: State, action: Action): State {
       const selected = state.clips.find((c) => c.id === state.selectedClipId);
       if (!selected || !isTimelineGap(selected)) return state;
       const clips = rippleCloseAllGaps(state.clips);
+      const a1Clips = syncA1({ ...state, clips }, clips);
       return {
         ...state,
         clips,
+        a1Clips,
         selectedClipId: null,
-        playhead: Math.min(state.playhead, totalTimelineDuration(clips)),
+        playhead: Math.min(
+          state.playhead,
+          Math.max(totalTimelineDuration(clips), totalA1Duration(a1Clips)),
+        ),
       };
     }
     case "MOVE_CLIP": {
@@ -287,17 +408,31 @@ function reducer(state: State, action: Action): State {
       const tmp = clips[idx];
       clips[idx] = clips[swapWith];
       clips[swapWith] = tmp;
-      return { ...state, clips };
+      const a1Clips = [...state.a1Clips];
+      if (a1Clips[idx] !== undefined && a1Clips[swapWith] !== undefined) {
+        const aTmp = a1Clips[idx];
+        a1Clips[idx] = a1Clips[swapWith];
+        a1Clips[swapWith] = aTmp;
+      } else {
+        return { ...state, clips, a1Clips: syncA1({ ...state, clips }, clips) };
+      }
+      return { ...state, clips, a1Clips };
     }
     case "SPLIT_AT_PLAYHEAD":
       return splitAtTimelineTime(state, state.playhead);
     case "SPLIT_AT_TIME":
       return splitAtTimelineTime(state, action.time);
-    case "REPLACE_PROJECT":
+    case "REPLACE_PROJECT": {
+      const a1Clips =
+        action.a1Clips?.length
+          ? action.a1Clips
+          : mirrorA1ToV1(action.clips, [], action.assets, newId);
       return {
         ...state,
         assets: action.assets,
         clips: action.clips,
+        a1Clips,
+        a1TrackExpanded: false,
         selectedClipId: null,
         sourceAssetId: null,
         activeMonitor: "program",
@@ -309,6 +444,9 @@ function reducer(state: State, action: Action): State {
         sourcePlaybackRate: 1,
         sourceMarks: { markIn: null, markOut: null },
       };
+    }
+    case "SET_A1_TRACK_EXPANDED":
+      return { ...state, a1TrackExpanded: action.expanded };
     case "SET_TIMELINE_ZOOM":
       return {
         ...state,
@@ -324,8 +462,12 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         clips: action.clips,
+        a1Clips: action.a1Clips,
         selectedClipId: action.selectedClipId,
-        playhead: Math.min(state.playhead, totalTimelineDuration(action.clips)),
+        playhead: Math.min(
+          state.playhead,
+          Math.max(totalTimelineDuration(action.clips), totalA1Duration(action.a1Clips)),
+        ),
       };
     default:
       return state;
@@ -344,23 +486,33 @@ type RootAction =
 
 function rootReducer(state: RootState, rootAction: RootAction): RootState {
   if (rootAction.type === "UNDO") {
-    const current = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+    const current = snapshotEditorState(
+      state.editor.clips,
+      state.editor.a1Clips,
+      state.editor.selectedClipId,
+    );
     const { history, snapshot } = undoHistory(state.history, current);
     if (!snapshot) return state;
     const editor = reducer(state.editor, {
       type: "RESTORE_UNDO_SNAPSHOT",
       clips: snapshot.clips,
+      a1Clips: snapshot.a1Clips,
       selectedClipId: snapshot.selectedClipId,
     });
     return { editor, history };
   }
   if (rootAction.type === "REDO") {
-    const current = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+    const current = snapshotEditorState(
+      state.editor.clips,
+      state.editor.a1Clips,
+      state.editor.selectedClipId,
+    );
     const { history, snapshot } = redoHistory(state.history, current);
     if (!snapshot) return state;
     const editor = reducer(state.editor, {
       type: "RESTORE_UNDO_SNAPSHOT",
       clips: snapshot.clips,
+      a1Clips: snapshot.a1Clips,
       selectedClipId: snapshot.selectedClipId,
     });
     return { editor, history };
@@ -376,14 +528,22 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
 
   let history = state.history;
   if (action.type === "CAPTURE_UNDO_CHECKPOINT") {
-    const before = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+    const before = snapshotEditorState(
+      state.editor.clips,
+      state.editor.a1Clips,
+      state.editor.selectedClipId,
+    );
     return { editor: state.editor, history: pushUndoSnapshot(history, before) };
   }
   if (isUndoableEditorAction(action.type)) {
     const skip =
       action.type === "UPDATE_CLIP" && action.skipHistory === true;
     if (!skip) {
-      const before = snapshotEditorState(state.editor.clips, state.editor.selectedClipId);
+      const before = snapshotEditorState(
+        state.editor.clips,
+        state.editor.a1Clips,
+        state.editor.selectedClipId,
+      );
       history = pushUndoSnapshot(history, before);
     }
   }
@@ -397,6 +557,8 @@ function rootReducer(state: RootState, rootAction: RootAction): RootState {
 const INITIAL_EDITOR: State = {
   assets: [],
   clips: [],
+  a1Clips: [],
+  a1TrackExpanded: false,
   selectedClipId: null,
   sourceAssetId: null,
   activeMonitor: "program",
@@ -438,7 +600,10 @@ export function useEditor() {
   const sourceShuttleTapRef = useRef<ShuttleTap>({ direction: 1, stepIndex: 0 });
   const programClipActiveRef = useRef(false);
 
-  const duration = useMemo(() => totalTimelineDuration(state.clips), [state.clips]);
+  const duration = useMemo(
+    () => Math.max(totalTimelineDuration(state.clips), totalA1Duration(state.a1Clips)),
+    [state.clips, state.a1Clips],
+  );
   const sourceAsset = useMemo(
     () => state.assets.find((a) => a.id === state.sourceAssetId) ?? null,
     [state.assets, state.sourceAssetId],
