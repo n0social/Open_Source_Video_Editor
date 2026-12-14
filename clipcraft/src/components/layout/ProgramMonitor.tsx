@@ -13,6 +13,7 @@ export type ProgramMonitorProps = {
     timelineOffset: number;
   } | null;
   isPlaying: boolean;
+  playbackRate?: number;
   playhead: number;
   duration: number;
   onTogglePlay: () => void;
@@ -30,6 +31,7 @@ export function ProgramMonitor({
   onActivate,
   context,
   isPlaying,
+  playbackRate = 1,
   playhead,
   duration,
   onTogglePlay,
@@ -93,15 +95,17 @@ export function ProgramMonitor({
       video.currentTime = target;
     }
 
-    if (isPlaying) {
+    video.playbackRate = Math.max(0.1, Math.abs(playbackRate));
+
+    if (isPlaying && playbackRate > 0) {
       void video.play().catch(() => undefined);
     } else {
       video.pause();
     }
-  }, [context, isPlaying]);
+  }, [context, isPlaying, playbackRate]);
 
   useEffect(() => {
-    if (!isPlaying || !context) return;
+    if (!isPlaying || !context || playbackRate <= 0) return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -132,7 +136,7 @@ export function ProgramMonitor({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, context]);
+  }, [isPlaying, context, playbackRate]);
 
   const transportDisabled = !context || duration <= 0;
   const colorFilter = context ? clipColorCssFilter(context.clip.color) : undefined;

@@ -6,8 +6,11 @@ import {
   timelineClipFromAsset,
 } from "../lib/sourceTimelineEdit";
 import { clampClipTrim } from "../lib/trim";
+import { SHUTTLE_SPEED_STEPS } from "../lib/shortcuts";
 import { clipDuration, totalTimelineDuration } from "../lib/time";
 import type { ActiveMonitor, MediaAsset, SourceIoMarks, TimelineClip } from "../types";
+
+type ShuttleTap = { direction: -1 | 1; stepIndex: number };
 
 export type { ActiveMonitor };
 
@@ -21,6 +24,9 @@ type State = {
   sourcePlayhead: number;
   isPlaying: boolean;
   sourceIsPlaying: boolean;
+  /** Signed playback rate when program is playing (shuttle / space). */
+  programPlaybackRate: number;
+  sourcePlaybackRate: number;
   sourceMarks: SourceIoMarks;
 };
 
@@ -29,7 +35,7 @@ type Action =
   | { type: "ADD_CLIP"; clip: TimelineClip }
   | { type: "SELECT_CLIP"; id: string | null }
   | { type: "SET_PLAYHEAD"; time: number }
-  | { type: "SET_PLAYING"; playing: boolean }
+  | { type: "SET_PLAYING"; playing: boolean; rate?: number }
   | { type: "UPDATE_CLIP"; id: string; patch: Partial<TimelineClip> }
   | { type: "DELETE_CLIP"; id: string }
   | { type: "MOVE_CLIP"; id: string; direction: -1 | 1 }
@@ -38,7 +44,7 @@ type Action =
   | { type: "SET_ACTIVE_MONITOR"; monitor: ActiveMonitor }
   | { type: "LOAD_SOURCE_ASSET"; assetId: string }
   | { type: "SET_SOURCE_PLAYHEAD"; time: number }
-  | { type: "SET_SOURCE_PLAYING"; playing: boolean }
+  | { type: "SET_SOURCE_PLAYING"; playing: boolean; rate?: number }
   | { type: "SET_SOURCE_MARK_IN" }
   | { type: "SET_SOURCE_MARK_OUT" }
   | { type: "INSERT_SOURCE_AT_PLAYHEAD" }
@@ -134,7 +140,13 @@ function reducer(state: State, action: Action): State {
     case "SET_PLAYHEAD":
       return { ...state, playhead: Math.max(0, Math.min(action.time, totalTimelineDuration(state.clips))) };
     case "SET_PLAYING":
-      return { ...state, isPlaying: action.playing, sourceIsPlaying: action.playing ? false : state.sourceIsPlaying };
+      return {
+        ...state,
+        isPlaying: action.playing,
+        programPlaybackRate: action.playing ? action.rate ?? 1 : 1,
+        sourceIsPlaying: action.playing ? false : state.sourceIsPlaying,
+        sourcePlaybackRate: action.playing ? 1 : state.sourcePlaybackRate,
+      };
     case "SET_ACTIVE_MONITOR":
       return {
         ...state,
@@ -149,7 +161,13 @@ function reducer(state: State, action: Action): State {
       return { ...state, sourcePlayhead: Math.max(0, Math.min(action.time, dur)) };
     }
     case "SET_SOURCE_PLAYING":
-      return { ...state, sourceIsPlaying: action.playing, isPlaying: action.playing ? false : state.isPlaying };
+      return {
+        ...state,
+        sourceIsPlaying: action.playing,
+        sourcePlaybackRate: action.playing ? action.rate ?? 1 : 1,
+        isPlaying: action.playing ? false : state.isPlaying,
+        programPlaybackRate: action.playing ? 1 : state.programPlaybackRate,
+      };
     case "SET_SOURCE_MARK_IN":
       return { ...state, sourceMarks: { ...state.sourceMarks, markIn: state.sourcePlayhead } };
     case "SET_SOURCE_MARK_OUT":
@@ -218,6 +236,8 @@ function reducer(state: State, action: Action): State {
         sourcePlayhead: 0,
         isPlaying: false,
         sourceIsPlaying: false,
+        programPlaybackRate: 1,
+        sourcePlaybackRate: 1,
         sourceMarks: { markIn: null, markOut: null },
       };
     default:
@@ -236,6 +256,8 @@ export function useEditor() {
     sourcePlayhead: 0,
     isPlaying: false,
     sourceIsPlaying: false,
+    programPlaybackRate: 1,
+    sourcePlaybackRate: 1,
     sourceMarks: { markIn: null, markOut: null },
   });
 
@@ -248,6 +270,11 @@ export function useEditor() {
   const activeMonitorRef = useRef(state.activeMonitor);
   const sourceAssetIdRef = useRef(state.sourceAssetId);
   const assetsRef = useRef(state.assets);
+  const programRateRef = useRef(state.programPlaybackRate);
+  const sourceRateRef = useRef(state.sourcePlaybackRate);
+  const programShuttleTapRef = useRef<ShuttleTap>({ direction: 1, stepIndex: 0 });
+  const sourceShuttleTapRef = useRef<ShuttleTap>({ direction: 1, stepIndex: 0 });
+  const programClipActiveRef = useRef(false);
 
   const duration = useMemo(() => totalTimelineDuration(state.clips), [state.clips]);
   const sourceAsset = useMemo(
@@ -263,6 +290,11 @@ export function useEditor() {
     sourceAssetIdRef.current = state.sourceAssetId;
     assetsRef.current = state.assets;
   }, [state.playhead, state.sourcePlayhead, state.activeMonitor, state.sourceAssetId, state.assets]);
+
+  useEffect(() => {
+    programRateRef.current = state.programPlaybackRate;
+    sourceRateRef.current = state.sourcePlaybackRate;
+  }, [state.programPlaybackRate, state.sourcePlaybackRate]);
 
   useEffect(() => {
     clipsRef.current = state.clips;
@@ -292,6 +324,10 @@ export function useEditor() {
     return null;
   }, [state.clips, state.playhead]);
 
+  useEffect(() => {
+    programClipActiveRef.current = playheadContext != null;
+  }, [playheadContext]);
+
   const tick = useCallback((now: number) => {
     if (lastTickRef.current == null) lastTickRef.current = now;
     const dt = (now - lastTickRef.current) / 1000;
@@ -301,8 +337,8 @@ export function useEditor() {
       const asset = assetsRef.current.find((a) => a.id === sourceAssetIdRef.current);
       const previewDuration = asset?.duration ?? 0;
       const current = sourcePlayheadRef.current;
-      const next = current + dt;
-      if (next >= previewDuration) {
+      const next = current + dt * sourceRateRef.current;
+      if (next >= previewDuration && sourceRateRef.current > 0) {
         sourcePlayheadRef.current = previewDuration;
         dispatch({ type: "SET_SOURCE_PLAYHEAD", time: previewDuration });
         dispatch({ type: "SET_SOURCE_PLAYING", playing: false });
@@ -310,8 +346,23 @@ export function useEditor() {
         rafRef.current = null;
         return;
       }
-      sourcePlayheadRef.current = next;
-      dispatch({ type: "SET_SOURCE_PLAYHEAD", time: next });
+      if (next <= 0 && sourceRateRef.current < 0) {
+        sourcePlayheadRef.current = 0;
+        dispatch({ type: "SET_SOURCE_PLAYHEAD", time: 0 });
+        dispatch({ type: "SET_SOURCE_PLAYING", playing: false });
+        lastTickRef.current = null;
+        rafRef.current = null;
+        return;
+      }
+      const clamped = Math.max(0, Math.min(next, previewDuration));
+      sourcePlayheadRef.current = clamped;
+      dispatch({ type: "SET_SOURCE_PLAYHEAD", time: clamped });
+      rafRef.current = requestAnimationFrame(tick);
+      return;
+    }
+
+    const rate = programRateRef.current;
+    if (rate > 0 && programClipActiveRef.current) {
       rafRef.current = requestAnimationFrame(tick);
       return;
     }
@@ -319,10 +370,18 @@ export function useEditor() {
     const clips = clipsRef.current;
     const timelineDuration = durationRef.current;
     const current = playheadRef.current;
-    let next = current + dt;
-    if (next >= timelineDuration) {
+    let next = current + dt * rate;
+    if (next >= timelineDuration && programRateRef.current > 0) {
       playheadRef.current = timelineDuration;
       dispatch({ type: "SET_PLAYHEAD", time: timelineDuration });
+      dispatch({ type: "SET_PLAYING", playing: false });
+      lastTickRef.current = null;
+      rafRef.current = null;
+      return;
+    }
+    if (next <= 0 && programRateRef.current < 0) {
+      playheadRef.current = 0;
+      dispatch({ type: "SET_PLAYHEAD", time: 0 });
       dispatch({ type: "SET_PLAYING", playing: false });
       lastTickRef.current = null;
       rafRef.current = null;
@@ -332,21 +391,24 @@ export function useEditor() {
     for (const clip of clips) {
       const len = clipDuration(clip);
       const clipEnd = offset + len;
-      if (current < clipEnd + 1e-6 && next > clipEnd - 1e-6) {
+      if (
+        programRateRef.current > 0 &&
+        current < clipEnd + 1e-6 &&
+        next > clipEnd - 1e-6
+      ) {
         next = clipEnd + 1e-4;
         break;
       }
       offset += len;
     }
+    next = Math.max(0, Math.min(next, timelineDuration));
     playheadRef.current = next;
     dispatch({ type: "SET_PLAYHEAD", time: next });
     rafRef.current = requestAnimationFrame(tick);
   }, []);
 
-  const setPlaying = useCallback(
+  const syncTransportRaf = useCallback(
     (playing: boolean) => {
-      dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" });
-      dispatch({ type: "SET_PLAYING", playing });
       if (playing) {
         lastTickRef.current = null;
         rafRef.current = requestAnimationFrame(tick);
@@ -359,20 +421,103 @@ export function useEditor() {
     [tick],
   );
 
-  const setSourcePlaying = useCallback(
-    (playing: boolean) => {
-      dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "source" });
-      dispatch({ type: "SET_SOURCE_PLAYING", playing });
-      if (playing) {
-        lastTickRef.current = null;
-        rafRef.current = requestAnimationFrame(tick);
-      } else if (rafRef.current != null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-        lastTickRef.current = null;
+  const resolveShuttleRate = useCallback(
+    (
+      tapRef: { current: ShuttleTap },
+      key: "j" | "k" | "l",
+      isPlayingNow: boolean,
+      rateNow: number,
+    ): { playing: boolean; rate: number } => {
+      if (key === "k") {
+        tapRef.current = { direction: 1, stepIndex: 0 };
+        return { playing: false, rate: 1 };
       }
+      const direction: -1 | 1 = key === "j" ? -1 : 1;
+      const sameDirectionShuttle = isPlayingNow && Math.sign(rateNow) === direction;
+      const stepIndex = sameDirectionShuttle
+        ? Math.min(tapRef.current.stepIndex + 1, SHUTTLE_SPEED_STEPS.length - 1)
+        : 0;
+      tapRef.current = { direction, stepIndex };
+      const magnitude = SHUTTLE_SPEED_STEPS[stepIndex];
+      return { playing: true, rate: direction * magnitude };
     },
-    [tick],
+    [],
+  );
+
+  const setPlaying = useCallback(
+    (playing: boolean, rate = 1) => {
+      dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" });
+      if (!playing) programShuttleTapRef.current = { direction: 1, stepIndex: 0 };
+      else if (rate === 1) programShuttleTapRef.current = { direction: 1, stepIndex: 0 };
+      dispatch({ type: "SET_PLAYING", playing, rate: playing ? rate : undefined });
+      syncTransportRaf(playing);
+    },
+    [syncTransportRaf],
+  );
+
+  const setSourcePlaying = useCallback(
+    (playing: boolean, rate = 1) => {
+      dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "source" });
+      if (!playing) sourceShuttleTapRef.current = { direction: 1, stepIndex: 0 };
+      else if (rate === 1) sourceShuttleTapRef.current = { direction: 1, stepIndex: 0 };
+      dispatch({ type: "SET_SOURCE_PLAYING", playing, rate: playing ? rate : undefined });
+      syncTransportRaf(playing);
+    },
+    [syncTransportRaf],
+  );
+
+  const shuttleProgram = useCallback(
+    (key: "j" | "k" | "l") => {
+      const { playing, rate } = resolveShuttleRate(
+        programShuttleTapRef,
+        key,
+        state.isPlaying,
+        state.programPlaybackRate,
+      );
+      setPlaying(playing, rate);
+    },
+    [resolveShuttleRate, setPlaying, state.isPlaying, state.programPlaybackRate],
+  );
+
+  const shuttleSource = useCallback(
+    (key: "j" | "k" | "l") => {
+      const { playing, rate } = resolveShuttleRate(
+        sourceShuttleTapRef,
+        key,
+        state.sourceIsPlaying,
+        state.sourcePlaybackRate,
+      );
+      setSourcePlaying(playing, rate);
+    },
+    [resolveShuttleRate, setSourcePlaying, state.sourceIsPlaying, state.sourcePlaybackRate],
+  );
+
+  const stepPlayheadFrames = useCallback(
+    (deltaFrames: number, fps: number) => {
+      const step = deltaFrames / Math.max(fps, 1);
+      dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" });
+      dispatch({ type: "SET_PLAYING", playing: false });
+      syncTransportRaf(false);
+      const next = Math.max(0, Math.min(playheadRef.current + step, durationRef.current));
+      playheadRef.current = next;
+      dispatch({ type: "SET_PLAYHEAD", time: next });
+    },
+    [syncTransportRaf],
+  );
+
+  const stepSourceFrames = useCallback(
+    (deltaFrames: number, fps: number) => {
+      const asset = assetsRef.current.find((a) => a.id === sourceAssetIdRef.current);
+      const previewDuration = asset?.duration ?? 0;
+      const step = deltaFrames / Math.max(fps, 1);
+      dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "source" });
+      dispatch({ type: "SET_SOURCE_PLAYING", playing: false });
+      syncTransportRaf(false);
+      const next = Math.max(0, Math.min(sourcePlayheadRef.current + step, previewDuration));
+      sourcePlayheadRef.current = next;
+      dispatch({ type: "SET_SOURCE_PLAYHEAD", time: next });
+    },
+    [syncTransportRaf],
   );
 
   return {
@@ -386,5 +531,9 @@ export function useEditor() {
     playheadContext,
     setPlaying,
     setSourcePlaying,
+    shuttleProgram,
+    shuttleSource,
+    stepPlayheadFrames,
+    stepSourceFrames,
   };
 }
