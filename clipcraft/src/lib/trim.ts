@@ -1,3 +1,4 @@
+import { withClipVideoDefaults } from "../clip-schema";
 import type { TimelineClip } from "../types";
 
 const MIN_TRIM_GAP = 0.05;
@@ -9,7 +10,16 @@ export function clampClipTrim(
   patch: Partial<TimelineClip>,
   sourceDurationSecs: number | undefined,
 ): TimelineClip {
-  const merged = { ...clip, ...patch };
+  const merged = {
+    ...clip,
+    ...patch,
+    color: patch.color
+      ? { ...withClipVideoDefaults(clip).color, ...patch.color }
+      : clip.color,
+    transform: patch.transform
+      ? { ...withClipVideoDefaults(clip).transform, ...patch.transform }
+      : clip.transform,
+  };
   const maxOut = Math.max(sourceDurationSecs ?? merged.trimOut, MIN_SEGMENT);
 
   let trimIn = Math.max(0, merged.trimIn);

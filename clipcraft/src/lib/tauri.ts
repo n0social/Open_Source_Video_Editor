@@ -33,10 +33,7 @@ export function mediaSrc(path: string): string {
   if (/^https?:\/\//i.test(path) || path.startsWith("blob:")) {
     return path;
   }
-<<<<<<< HEAD
-=======
   // Browser dev: raw filesystem paths are not valid video src (Vite may serve index.html).
->>>>>>> origin/cursor/v11-source-io-8a33
   return "";
 }
 
