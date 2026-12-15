@@ -143,14 +143,14 @@ _Goal: someone can finish a simple YouTube-style cut today._
 
 _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
-- [ ] **Source monitor** panel (left of program monitor)
-- [ ] Double-click bin item → loads source
-- [ ] **Mark in** (`I`) and **mark out** (`O`) on source
-- [ ] Source transport + current frame timecode
-- [ ] **Insert edit** at playhead (`,`) — pushes timeline right; split clip if needed
-- [ ] **Overwrite edit** at playhead (`.`) — replaces span under playhead
-- [ ] Add only marked portion of source (subclip) to timeline
-- [ ] Drag from bin to timeline (append or at playhead — define drop rules)
+- [x] **Source monitor** panel (left of program monitor)
+- [x] Double-click bin item → loads source (click also loads source monitor)
+- [x] **Mark in** (`I`) and **mark out** (`O`) on source
+- [x] Source transport + current frame timecode
+- [x] **Insert edit** at playhead (`,`) — pushes timeline right; split clip if needed
+- [x] **Overwrite edit** at playhead (`.`) — replaces span under playhead
+- [x] Add only marked portion of source (subclip) to timeline
+- [x] Drag from bin to timeline (append or at playhead — define drop rules)
 
 ---
 
@@ -158,10 +158,10 @@ _Premiere: double-click clip → Source Monitor. Resolve: source viewer + I/O._
 
 - [x] **Save project** (`.prj` JSON): bin, sequence, trims, not duplicate media (legacy `.oseproj` opens)
 - [x] **Welcome** start / open on launch (desktop open dialog filters `.prj`)
-- [ ] **Open project** relink missing media dialog
-- [ ] **Recent projects** list on home/start
-- [ ] Autosave every N minutes (optional toggle)
-- [ ] New project / close project
+- [x] **Open project** relink missing media dialog (per-asset + batch folder relink)
+- [x] **Recent projects** list on home/start
+- [x] Autosave every N minutes (optional toggle — Settings / About; **Off** disables interval)
+- [x] New project / close project (welcome **Start new project**; editor **Back to welcome…** with unsaved guard)
 
 ---
 
@@ -343,7 +343,7 @@ _Last pass before we call the 1.x line “full basics parity” with NLEs._
 - [ ] **Proxy media** — generate half-res offline copies; toggle use proxies
 - [ ] **Undo history** depth setting; performance on long timelines
 - [ ] **Accessibility**: focus order, screen reader labels on transport, high-contrast mode
-- [ ] **Crash recovery** from autosave
+- [x] **Crash recovery** from autosave (recovery snapshot + welcome **Restore** dialog)
 - [ ] Documented **keyboard map** PDF in repo
 - [x] GitHub **release workflow** for Win/macOS/Linux ([`clipcraft-release.yml`](../.github/workflows/clipcraft-release.yml); draft release on `v*` tag)
 - [x] **Ship polish (0.20.0)** — about dialog, footer version, export success copy, [`SHIP_V1.20.md`](./SHIP_V1.20.md), smoke checklist
@@ -367,6 +367,19 @@ We update checkboxes as each version ships. Versions are **sequential**; patch r
 
 ---
 
+## Post-MVP — Save / export UX & settings
+
+_Wave 3 on `cursor/clipcraft-mvp-8a33` (`cursor/wave3-integration-8a33` train). See [`SAVE_EXPORT_SYSTEM.md`](./SAVE_EXPORT_SYSTEM.md)._
+
+- [x] **Unsaved changes** guard — welcome, open project, window close
+- [x] **Save before export** prompt when project is dirty
+- [x] **Stale export range** warning when in/out drifted since export dialog opened
+- [x] **Offline media** blocking + bin badges; relink batch from folder
+- [x] **Settings** dialog — autosave interval, default export quality / normalize / chapters
+- [x] **FAQ** in-app help (`?`) — [`FAQ.md`](./FAQ.md)
+
+---
+
 ## Post-MVP — Effects Pack 1
 
 _Inspector Effects tab stack + timeline FX badge; FFmpeg export (`cursor/effects-pack1-8a33`)._
@@ -377,6 +390,12 @@ _Inspector Effects tab stack + timeline FX badge; FFmpeg export (`cursor/effects
 - [x] `effects[]` with `params` round-trip in `.prj` save/open
 - [x] Program preview (Tier A CSS) for blur, crop, mosaic, sharpen, vignette; export authoritative
 - [x] Additional catalog effects **sharpen** (`unsharp`) and **vignette** (export + approx preview)
+
+### Still open (effects / transitions follow-ups)
+
+- [ ] **Program monitor transition preview** — crossfade and library types are **export-accurate**; program scrub does not composite transitions yet
+- [ ] **Transition library UI** — export supports dip/wipe/iris wire types; inspector/timeline picker remains **cross dissolve** only (V1.14 scope)
+- [ ] **Audio effects pack B+** — see [`research/AUDIO_EFFECTS_PACKAGES.md`](./research/AUDIO_EFFECTS_PACKAGES.md) · **Post-MVP-AU** in [`BUILD_QUEUE.md`](./BUILD_QUEUE.md)
 
 ---
 
