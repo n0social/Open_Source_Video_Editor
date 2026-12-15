@@ -3,15 +3,7 @@
  * See `CLIP_SCHEMA.md`. Inspector UI and FFmpeg filters ship in B-1.13-06…08.
  */
 
-/** Export wire transition kinds (must match `xfade_transition_keyword` in `ffmpeg.rs`). */
-export type TransitionType =
-  | "crossDissolve"
-  | "dipToBlack"
-  | "wipeLeft"
-  | "wipeRight"
-  | "wipeUp"
-  | "wipeDown"
-  | "irisOpen";
+import type { TransitionType } from "./lib/transitionCatalog";
 
 export type ClipBlendMode = "normal" | "multiply" | "screen" | "overlay";
 

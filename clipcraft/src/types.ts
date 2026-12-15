@@ -1,5 +1,6 @@
 import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
 import type { ClipAudioMix } from "./lib/audioLevels";
+import type { TransitionType } from "./lib/transitionCatalog";
 
 export type ActiveMonitor = "source" | "program";
 
@@ -112,9 +113,9 @@ export type TimelineTrackItem = TimelineClip | TextTimelineClip | TimelineGap;
  * Cut transition on V1 between two adjacent timeline clips (outgoing tail + incoming head).
  * Stored on the sequence, not on `TimelineClip.effects`. Export blends pre-rendered segments.
  */
-export type CrossDissolveTransition = {
+export type TimelineTransition = {
   id: string;
-  type: "crossDissolve";
+  type: TransitionType;
   /** Outgoing clip at the edit point (must be immediately before `trailingClipId` on V1). */
   leadingClipId: string;
   /** Incoming clip at the edit point. */
@@ -122,7 +123,8 @@ export type CrossDissolveTransition = {
   durationFrames: number;
 };
 
-export type TimelineTransition = CrossDissolveTransition;
+/** @deprecated Use `TimelineTransition` — cross dissolve remains the default type. */
+export type CrossDissolveTransition = TimelineTransition & { type: "crossDissolve" };
 
 export type DeleteMode = "lift" | "ripple";
 

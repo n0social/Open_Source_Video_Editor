@@ -18,6 +18,7 @@ import {
   type TimelineTransition,
   type VideoTrackFlags,
 } from "./types";
+import { isTransitionType, type TransitionType } from "./lib/transitionCatalog";
 
 export const PRJ_SCHEMA_ID = "renderedit.prj" as const;
 /** Legacy on-disk extension `.oseproj`; same JSON shape as `.prj`. */
@@ -81,7 +82,7 @@ export type OseprojTimelineClip = {
 };
 export type OseprojTransition = {
   id: string;
-  type: "crossDissolve";
+  type: TransitionType;
   leadingClipId: string;
   trailingClipId: string;
   durationFrames: number;
@@ -393,10 +394,10 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
         ? raw.timeline.transitions.map((t, i) => {
             if (!isRecord(t)) throw new Error(`timeline.transitions[${i}]`);
             const type = asString(t.type, "type");
-            if (type !== "crossDissolve") throw new Error(`Unsupported transition type ${type}`);
+            if (!isTransitionType(type)) throw new Error(`Unsupported transition type ${type}`);
             return {
               id: asString(t.id, "id"),
-              type: "crossDissolve" as const,
+              type,
               leadingClipId: asString(t.leadingClipId, "leadingClipId"),
               trailingClipId: asString(t.trailingClipId, "trailingClipId"),
               durationFrames: asNumber(t.durationFrames, "durationFrames"),
