@@ -1684,6 +1684,39 @@ fn export_text_overlay_segment(
   run_ffmpeg(&args)
 }
 
+/// FFmpeg `blend` filter `all_mode` for curated editor blend modes (`normal` uses `overlay` instead).
+pub(crate) fn blend_mode_to_ffmpeg_blend(mode: &str) -> Result<Option<&'static str>, String> {
+  match mode.trim() {
+    "" | "normal" => Ok(None),
+    "multiply" => Ok(Some("multiply")),
+    "screen" => Ok(Some("screen")),
+    "overlay" => Ok(Some("overlay")),
+    other => Err(format!("Unsupported blend mode: {other}")),
+  }
+}
+
+/// One V2 overlay step in `composite_v2_overlays_on_base` (unit-tested filter substrings).
+pub(crate) fn build_v2_overlay_composite_filter_part(
+  current_label: &str,
+  input_video_label: &str,
+  out_label: &str,
+  blend_mode: &str,
+  start_secs: f64,
+  end_secs: f64,
+) -> Result<String, String> {
+  let start_s = filter_float(start_secs);
+  let end_s = filter_float(end_secs);
+  let enable = format!("enable='between(t,{start_s},{end_s})'");
+  match blend_mode_to_ffmpeg_blend(blend_mode)? {
+    None => Ok(format!(
+      "{current_label}{input_video_label}overlay=0:0:{enable}{out_label}"
+    )),
+    Some(mode) => Ok(format!(
+      "{current_label}{input_video_label}blend=all_mode={mode}:all_opacity=1:{enable}{out_label}"
+    )),
+  }
+}
+
 fn composite_v2_overlays_on_base(
   base_path: &Path,
   overlays: &[ExportOverlayClip],
@@ -1716,19 +1749,19 @@ fn composite_v2_overlays_on_base(
     let start = overlay.timeline_start_secs.max(0.0);
     let duration = (overlay.clip.trim_out_secs - overlay.clip.trim_in_secs).max(0.05);
     let end = start + duration;
-    let start_s = filter_float(start);
-    let end_s = filter_float(end);
     let out_label = if index + 1 == overlays.len() {
       "[vout]".to_string()
     } else {
       format!("[v{input_idx}]")
     };
-    filter_parts.push(format!(
-      "{current}{inp}overlay=0:0:enable='between(t,{start_s},{end_s})'{out}",
-      current = current_label,
-      inp = format!("[{input_idx}:v]"),
-      out = out_label
-    ));
+    filter_parts.push(build_v2_overlay_composite_filter_part(
+      &current_label,
+      &format!("[{input_idx}:v]"),
+      &out_label,
+      &overlay.clip.blend_mode,
+      start,
+      end,
+    )?);
     current_label = out_label;
   }
 
@@ -2608,6 +2641,52 @@ mod tests {
     let graph = build_pairwise_transition_filter_complex("irisOpen", 0.3, 1.7, &left, &right)
       .expect("graph");
     assert!(graph.contains("xfade=transition=circleopen:duration=0.3"), "{graph}");
+  }
+
+  #[test]
+  fn blend_mode_to_ffmpeg_maps_curated_modes() {
+    assert_eq!(
+      blend_mode_to_ffmpeg_blend("multiply").unwrap(),
+      Some("multiply")
+    );
+    assert_eq!(blend_mode_to_ffmpeg_blend("screen").unwrap(), Some("screen"));
+    assert_eq!(
+      blend_mode_to_ffmpeg_blend("overlay").unwrap(),
+      Some("overlay")
+    );
+    assert_eq!(blend_mode_to_ffmpeg_blend("normal").unwrap(), None);
+    assert!(blend_mode_to_ffmpeg_blend("dissolve").is_err());
+  }
+
+  #[test]
+  fn v2_overlay_composite_filter_uses_blend_for_multiply() {
+    let part = build_v2_overlay_composite_filter_part(
+      "[0:v]",
+      "[1:v]",
+      "[vout]",
+      "multiply",
+      1.0,
+      3.5,
+    )
+    .expect("filter");
+    assert!(part.contains("blend=all_mode=multiply"), "{part}");
+    assert!(part.contains("enable='between(t,1,3.5)'"), "{part}");
+    assert!(!part.contains("overlay=0:0"), "{part}");
+  }
+
+  #[test]
+  fn v2_overlay_composite_filter_normal_uses_overlay() {
+    let part = build_v2_overlay_composite_filter_part(
+      "[0:v]",
+      "[1:v]",
+      "[v1]",
+      "normal",
+      0.0,
+      2.0,
+    )
+    .expect("filter");
+    assert!(part.contains("overlay=0:0"), "{part}");
+    assert!(!part.contains("blend=all_mode="), "{part}");
   }
 
 }
