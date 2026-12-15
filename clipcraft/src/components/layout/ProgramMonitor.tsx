@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { effectiveClipVolume } from "../../lib/audioLevels";
 import { withClipVideoDefaults } from "../../clip-schema";
 import { clipColorCssFilter } from "../../lib/clipColorPreview";
+import {
+  clipEffectsPreviewFromEffects,
+  mergeProgramCssFilter,
+} from "../../lib/clipEffectsPreview";
 import { clipTransformPreviewStyle } from "../../lib/clipTransformPreview";
 import type { ProgramMonitorFit } from "../../lib/sequenceSettings";
 import { safeMarginPercents } from "../../lib/sequenceSettings";
@@ -11,6 +15,37 @@ import { isTextClip, isTimelineClip } from "../../lib/timelineTrack";
 import type { A1TimelineClip, TextTimelineClip, TimelineClip } from "../../types";
 import { PeakMeter } from "./PeakMeter";
 import { TransportBar, type TransportBarProps } from "./TransportBar";
+
+function programClipLayer(
+  clip: TimelineClip,
+  programFit: ProgramMonitorFit,
+  displayScale: number,
+): {
+  layerClass: string;
+  layerStyle: CSSProperties | undefined;
+  innerStyle: CSSProperties | undefined;
+  videoClass: string;
+  videoStyle: CSSProperties | undefined;
+  vignetteStyle: CSSProperties | undefined;
+} {
+  const clipVideo = withClipVideoDefaults(clip);
+  const layerStyle = clipTransformPreviewStyle(clipVideo.transform, clipVideo.video);
+  const colorFilter = clipColorCssFilter(clip.color);
+  const fx = clipEffectsPreviewFromEffects(clip.effects, { displayScale });
+  const mergedFilter = mergeProgramCssFilter(colorFilter, fx.effectsFilter);
+  const videoStyle: CSSProperties = {
+    ...fx.videoStyle,
+    ...(mergedFilter ? { filter: mergedFilter } : {}),
+  };
+  return {
+    layerClass: `program-monitor__clip-layer program-monitor__clip-layer--${programFit}`,
+    layerStyle,
+    innerStyle: fx.innerStyle,
+    videoClass: "program-monitor__video",
+    videoStyle: Object.keys(videoStyle).length ? videoStyle : undefined,
+    vignetteStyle: fx.vignetteStyle,
+  };
+}
 
 export type ProgramMonitorProps = {
   isActive?: boolean;
@@ -73,6 +108,8 @@ export function ProgramMonitor({
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayVideoRef = useRef<HTMLVideoElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
   const a1AudioRef = useRef<HTMLAudioElement>(null);
   const lastClipId = useRef<string | null>(null);
   const trimEndFiredForClip = useRef<string | null>(null);
@@ -87,6 +124,16 @@ export function ProgramMonitor({
   useEffect(() => {
     trimEndFiredForClip.current = null;
   }, [context?.clip.id]);
+
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const measure = () => setFrameWidth(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sequenceWidth, sequenceHeight, context?.clip.id, overlayContext?.clip.id]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -248,28 +295,17 @@ export function ProgramMonitor({
   const transportDisabled = duration <= 0;
   const contextTextClip =
     context && isTextClip(context.clip) ? context.clip : null;
-  const clipVideo =
-    context && isTimelineClip(context.clip) ? withClipVideoDefaults(context.clip) : null;
   const overlayTextClip =
     overlayContext && isTextClip(overlayContext.clip) ? overlayContext.clip : null;
-  const overlayClipVideo =
-    overlayContext && isTimelineClip(overlayContext.clip)
-      ? withClipVideoDefaults(overlayContext.clip)
-      : null;
-  const colorFilter =
+  const displayScale = frameWidth > 0 ? frameWidth / sequenceWidth : 1;
+  const baseLayer =
     context && isTimelineClip(context.clip)
-      ? clipColorCssFilter(context.clip.color)
-      : undefined;
-  const overlayColorFilter =
+      ? programClipLayer(context.clip, programFit, displayScale)
+      : null;
+  const overlayLayer =
     overlayContext && isTimelineClip(overlayContext.clip)
-      ? clipColorCssFilter(overlayContext.clip.color)
-      : undefined;
-  const transformStyle = clipVideo
-    ? clipTransformPreviewStyle(clipVideo.transform, clipVideo.video)
-    : undefined;
-  const overlayTransformStyle = overlayClipVideo
-    ? clipTransformPreviewStyle(overlayClipVideo.transform, overlayClipVideo.video)
-    : undefined;
+      ? programClipLayer(overlayContext.clip, programFit, displayScale)
+      : null;
   const { title: titleSafe, action: actionSafe } = safeMarginPercents();
 
   return (
@@ -286,6 +322,7 @@ export function ProgramMonitor({
       <div className="program-monitor__stage monitor-panel__stage">
         {hasPicture ? (
           <div
+            ref={frameRef}
             className="program-monitor__frame"
             style={{ aspectRatio: `${sequenceWidth} / ${sequenceHeight}` }}
           >
@@ -301,15 +338,12 @@ export function ProgramMonitor({
                 >
                   {contextTextClip.style.text}
                 </div>
-              ) : context ? (
-                <video
-                  ref={videoRef}
-                  className={`program-monitor__video program-monitor__video--${programFit}`}
-                  playsInline
-                  style={{
-                    ...transformStyle,
-                    ...(colorFilter ? { filter: colorFilter } : {}),
-                  }}
+              ) : context && baseLayer ? (
+                <ProgramClipLayerView
+                  videoRef={videoRef}
+                  layer={baseLayer}
+                  overlay={false}
+                  programFit={programFit}
                 />
               ) : (
                 <div className="program-monitor__video program-monitor__video--letterbox" aria-hidden />
@@ -325,15 +359,12 @@ export function ProgramMonitor({
                 >
                   {overlayTextClip.style.text}
                 </div>
-              ) : overlayContext ? (
-                <video
-                  ref={overlayVideoRef}
-                  className={`program-monitor__video program-monitor__video--overlay program-monitor__video--${programFit}`}
-                  playsInline
-                  style={{
-                    ...overlayTransformStyle,
-                    ...(overlayColorFilter ? { filter: overlayColorFilter } : {}),
-                  }}
+              ) : overlayContext && overlayLayer ? (
+                <ProgramClipLayerView
+                  videoRef={overlayVideoRef}
+                  layer={overlayLayer}
+                  overlay
+                  programFit={programFit}
                 />
               ) : null}
             </div>
@@ -367,5 +398,47 @@ export function ProgramMonitor({
         {...transport}
       />
     </section>
+  );
+}
+
+function ProgramClipLayerView({
+  videoRef,
+  layer,
+  overlay,
+  programFit,
+}: {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  layer: ReturnType<typeof programClipLayer>;
+  overlay: boolean;
+  programFit: ProgramMonitorFit;
+}) {
+  const video = (
+    <video
+      ref={videoRef}
+      className={`${layer.videoClass}${overlay ? " program-monitor__video--overlay" : ""} program-monitor__video--${programFit}`}
+      playsInline
+      style={layer.videoStyle}
+    />
+  );
+  return (
+    <div
+      className={`${layer.layerClass}${overlay ? " program-monitor__clip-layer--overlay" : ""}`}
+      style={layer.layerStyle}
+    >
+      {layer.innerStyle ? (
+        <div className="program-monitor__clip-inner" style={layer.innerStyle}>
+          {video}
+        </div>
+      ) : (
+        video
+      )}
+      {layer.vignetteStyle ? (
+        <div
+          className="program-monitor__clip-vignette"
+          style={layer.vignetteStyle}
+          aria-hidden
+        />
+      ) : null}
+    </div>
   );
 }

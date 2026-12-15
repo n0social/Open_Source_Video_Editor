@@ -13,6 +13,11 @@ import {
   type ClipEffectParams,
   type Pack1EffectKind,
 } from "../../lib/effectCatalog";
+import {
+  catalogPreviewTier,
+  clipEffectsPreviewFromEffects,
+  previewTierLabel,
+} from "../../lib/clipEffectsPreview";
 import type { ClipEffectStub } from "../../clip-schema";
 import type { TimelineClip } from "../../types";
 
@@ -30,6 +35,10 @@ export function InspectorEffectsStack({
   preferAddKind,
 }: Props) {
   const effects = useMemo(() => normalizeClipEffects(clip.effects), [clip.effects]);
+  const exportOnlyHint = useMemo(() => {
+    const meta = clipEffectsPreviewFromEffects(effects, { displayScale: 1 });
+    return meta.hasExportOnlyEnabled;
+  }, [effects]);
   const [addKind, setAddKind] = useState<Pack1EffectKind>("gblur");
 
   useEffect(() => {
@@ -72,7 +81,9 @@ export function InspectorEffectsStack({
       </h3>
       <p className="muted small">
         {enabledEffectCount(effects)} active on this clip · order is top-to-bottom (export runs after
-        transform &amp; color, before any cut cross dissolve)
+        transform &amp; color, before any cut cross dissolve). Program preview is approximate; noise
+        and posterize are
+        export-only until a canvas preview path ships.
       </p>
 
       {effects.length === 0 ? (
@@ -122,6 +133,12 @@ export function InspectorEffectsStack({
       {effects.length >= EFFECT_STACK_MAX ? (
         <p className="muted small">Maximum {EFFECT_STACK_MAX} effects per clip.</p>
       ) : null}
+      {exportOnlyHint ? (
+        <p className="muted small">
+          Enabled noise or posterize rows do not preview on the program monitor (export still applies
+          them).
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -147,6 +164,7 @@ function EffectRow({
   const unknown = !entry;
   const expanded = effect.enabled !== false;
   const label = effectDisplayLabel(effect);
+  const tier = catalogPreviewTier(effect.kind);
   const params = normalizeEffectParams(effect.kind, effect.params);
 
   const setParam = (key: keyof ClipEffectParams, value: number) => {
@@ -168,6 +186,14 @@ function EffectRow({
           <span>{label}</span>
         </label>
         {unknown ? <span className="ui-stub-badge ui-stub-badge--inline">Unsupported</span> : null}
+        {!unknown && tier !== "full" ? (
+          <span
+            className={`ui-stub-badge ui-stub-badge--inline${tier === "export-only" ? " ui-stub-badge--warn" : ""}`}
+            title={previewTierLabel(tier)}
+          >
+            {previewTierLabel(tier)}
+          </span>
+        ) : null}
         <div className="effects-stack__row-actions">
           <button
             type="button"

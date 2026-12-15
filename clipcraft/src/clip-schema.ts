@@ -3,6 +3,8 @@
  * See `CLIP_SCHEMA.md`. Inspector UI and FFmpeg filters ship in B-1.13-06…08.
  */
 
+import type { TransitionType } from "./lib/transitionCatalog";
+
 export type ClipBlendMode = "normal" | "multiply" | "screen" | "overlay";
 
 export interface ClipVideo {
@@ -38,6 +40,7 @@ export interface ClipColor {
 /** Stacked clip effects (Pack 1+); export order matches array order after transform/color. */
 export interface ClipEffectParams {
   sigma?: number;
+  amount?: number;
   strength?: number;
   blockSize?: number;
   levels?: number;
@@ -123,6 +126,7 @@ export interface ExportClipWire {
     enabled?: boolean;
     params?: {
       sigma?: number;
+      amount?: number;
       strength?: number;
       block_size?: number;
       levels?: number;
@@ -140,6 +144,7 @@ function effectParamsToExportWire(params: ClipEffectParams | undefined) {
   if (!params) return undefined;
   const wire: NonNullable<ExportClipWire["effects"]>[number]["params"] = {};
   if (params.sigma !== undefined) wire.sigma = params.sigma;
+  if (params.amount !== undefined) wire.amount = params.amount;
   if (params.strength !== undefined) wire.strength = params.strength;
   if (params.blockSize !== undefined) wire.block_size = params.blockSize;
   if (params.levels !== undefined) wire.levels = params.levels;
@@ -164,7 +169,7 @@ export interface ExportTransitionWire {
   leading_clip_id: string;
   trailing_clip_id: string;
   duration_secs: number;
-  transition_type: "crossDissolve";
+  transition_type: TransitionType;
 }
 
 /** V2 overlay placement for composite export (B-1.16-04). */

@@ -4,11 +4,20 @@
 
 export const EFFECT_STACK_MAX = 5;
 
-export type Pack1EffectKind = "gblur" | "noise" | "pixelize" | "posterize" | "crop";
+export type Pack1EffectKind =
+  | "gblur"
+  | "noise"
+  | "pixelize"
+  | "posterize"
+  | "crop"
+  | "sharpen"
+  | "vignette";
 
 export type ClipEffectParams = {
   /** Gaussian blur sigma (gblur). */
   sigma?: number;
+  /** Unsharp luma_amount (sharpen). */
+  amount?: number;
   /** Noise strength 0–100 (maps to FFmpeg noise alls). */
   strength?: number;
   /** Mosaic block size in pixels (pixelize via scale). */
@@ -80,6 +89,18 @@ export const PACK1_EFFECT_CATALOG: EffectCatalogEntry[] = [
       { key: "topPercent", label: "Top", min: 0, max: 45, step: 1, unit: "%" },
       { key: "bottomPercent", label: "Bottom", min: 0, max: 45, step: 1, unit: "%" },
     ],
+  },
+  {
+    kind: "sharpen",
+    label: "Sharpen",
+    defaults: { amount: 1 },
+    params: [{ key: "amount", label: "Amount", min: 0.5, max: 2, step: 0.1 }],
+  },
+  {
+    kind: "vignette",
+    label: "Vignette",
+    defaults: { strength: 40 },
+    params: [{ key: "strength", label: "Strength", min: 1, max: 100, step: 1, unit: "%" }],
   },
 ];
 
