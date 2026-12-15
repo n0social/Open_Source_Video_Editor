@@ -1,5 +1,5 @@
 # B-0-02: Linux PR checks — frontend build + Rust tests + optional Linux `tauri build` smoke.
-name: ClipCraft CI
+name: RenderEdit Studio CI
 
 on:
   push:

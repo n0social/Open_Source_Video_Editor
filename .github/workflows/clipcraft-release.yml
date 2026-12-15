@@ -1,6 +1,6 @@
 # B-1.20-08: Tag- or manual-triggered Tauri release builds (Win / macOS / Linux).
 # B-1.20-01: bundle FFmpeg into src-tauri/binaries/<triple>/ before tauri build (bundle.resources).
-name: ClipCraft Release
+name: RenderEdit Studio Release
 
 on:
   workflow_dispatch:

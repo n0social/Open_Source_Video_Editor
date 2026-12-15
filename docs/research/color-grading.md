@@ -1,4 +1,4 @@
-# Color grading research (ClipCraft)
+# Color grading research (RenderEdit Studio)
 
 **Branch context:** `cursor/research-color-grading-8a33` · base `cursor/clipcraft-mvp-8a33`  
 **Status:** Research — not a shipping spec. Informs inspector UI, clip model, preview, and FFmpeg export.  
@@ -8,7 +8,7 @@
 
 ## 1. Goal
 
-ClipCraft is a **simple offline NLE**, not a Resolve replacement. Users should fix exposure, contrast, saturation, and white balance on a clip without learning a separate “Color page.” Professional tools (wheels, curves, scopes, LUT libraries) set expectations we can **name and defer**, while shipping a **small, honest MVP** that round-trips through export.
+RenderEdit Studio is a **simple offline NLE**, not a Resolve replacement. Users should fix exposure, contrast, saturation, and white balance on a clip without learning a separate “Color page.” Professional tools (wheels, curves, scopes, LUT libraries) set expectations we can **name and defer**, while shipping a **small, honest MVP** that round-trips through export.
 
 Out of scope for V1.x (per [FEATURES.md](../FEATURES.md)): Lumetri/Fairlight depth, dedicated color workspace, scopes, node graphs, HDR grading.
 
@@ -16,7 +16,7 @@ Out of scope for V1.x (per [FEATURES.md](../FEATURES.md)): Lumetri/Fairlight dep
 
 ## 2. Basic grading vs DaVinci Resolve “Color” page
 
-| Aspect | **Basic inspector grading (ClipCraft target)** | **Resolve Color page** |
+| Aspect | **Basic inspector grading (RenderEdit Studio target)** | **Resolve Color page** |
 |--------|--------------------------------------------------|-------------------------|
 | **Workflow** | Same Edit tab as trim/transform; one clip at a time | Separate page; gallery + viewer + node graph |
 | **Controls** | Sliders: exposure, contrast, saturation, temperature | Lift/Gamma/Gain wheels, RGB curves, qualifiers, windows, HDR wheels |
@@ -24,7 +24,7 @@ Out of scope for V1.x (per [FEATURES.md](../FEATURES.md)): Lumetri/Fairlight dep
 | **Scope** | Per-clip, no keyframes in MVP | Keyframes, versions, group grades, shared LUTs |
 | **Audience** | “Make this clip look less flat / fix WB” | Colorists finishing for deliverables |
 
-Resolve’s Color page is a **grading environment**: node-based pipeline, parallel still and video processing, and **legal/safe monitoring** via waveform, vectorscope, and histogram. ClipCraft should **borrow layout grammar** from Resolve (inspector on the right, program monitor center) but **not** a multi-page color workflow until (if ever) V2+ pro features are explicitly in scope.
+Resolve’s Color page is a **grading environment**: node-based pipeline, parallel still and video processing, and **legal/safe monitoring** via waveform, vectorscope, and histogram. RenderEdit Studio should **borrow layout grammar** from Resolve (inspector on the right, program monitor center) but **not** a multi-page color workflow until (if ever) V2+ pro features are explicitly in scope.
 
 Premiere’s **Lumetri** sits in the middle: one panel with Basic / Curves / Color Wheels / HSL — still more than we need for V1.13.
 
@@ -39,21 +39,21 @@ These appear in the mockup only as future affordances (“Color Grade: None”).
 Three wheels adjust **shadows**, **midtones**, and **highlights** separately in hue/saturation/luminance. Combined with a **offset** or **contrast** control they define most “look” grading in Resolve and Lumetri.
 
 - **FFmpeg:** No single “three wheels” filter. Approximations use `colorbalance` (shadows/midtones/highlights RGB shifts), `eq`, and `colorlevels` chained together; tuning is tedious and not UI-friendly.
-- **ClipCraft:** Do not ship wheels in V1.13. Mention in tooltip on disabled “Color Grade” that presets/LUTs are post–V1.20.
+- **RenderEdit Studio:** Do not ship wheels in V1.13. Mention in tooltip on disabled “Color Grade” that presets/LUTs are post–V1.20.
 
 ### 3.2 Curves
 
 Master and per-channel curves remap input luminance/color to output. Essential for **contrast with protected shadows** and hue vs luma edits.
 
 - **FFmpeg:** `curves` filter supports preset and custom points; viable for **export** but awkward to edit without a custom canvas UI.
-- **ClipCraft:** V2+ unless we only ship a few baked presets (e.g. “S-curve mild”) as part of a LUT.
+- **RenderEdit Studio:** V2+ unless we only ship a few baked presets (e.g. “S-curve mild”) as part of a LUT.
 
 ### 3.3 LUTs (Look-Up Tables)
 
 A **3D LUT** (often `.cube`) maps input RGB to output RGB in one pass. Standard on set/post for creative looks and log-to-display transforms.
 
 - **FFmpeg:** `lut3d=file.cube` (and `haldclut` for PNG Hald CLUTs). Works on export; file must ship with project or live in user library.
-- **ClipCraft:** Explicitly **after V1.20** in [BUILDSET](../BUILDSET.md) / [FEATURES.md](../FEATURES.md). MVP keeps **“Color Grade: None”** disabled or hidden until LUT import exists.
+- **RenderEdit Studio:** Explicitly **after V1.20** in [BUILDSET](../BUILDSET.md) / [FEATURES.md](../FEATURES.md). MVP keeps **“Color Grade: None”** disabled or hidden until LUT import exists.
 
 ---
 
@@ -133,7 +133,7 @@ Requires bundling or user path, legal review for shipped looks, and **no** UI in
 
 ### 5.3 What FFmpeg does **not** give us (vs “serious” grading)
 
-| Limitation | Impact on ClipCraft |
+| Limitation | Impact on RenderEdit Studio |
 |------------|---------------------|
 | **Interactive preview** | Filters are not applied by `<video>`; real WYSIWYG needs WebGL/CSS approximation, periodic proxy renders, or native frame pipeline — each has cost/accuracy tradeoffs |
 | **Bit depth** | Many builds process 8-bit YUV in filters; banding on strong grades; acceptable for “basic fix,” not for cinema finish |
@@ -244,7 +244,7 @@ V1.20 is **release polish**, not a color feature gate. The MVP should be **fully
 
 ## 9. Summary
 
-- **Resolve Color page** = separate grading app inside the NLE; ClipCraft stays on **Edit inspector** with four primary sliders.  
+- **Resolve Color page** = separate grading app inside the NLE; RenderEdit Studio stays on **Edit inspector** with four primary sliders.  
 - **Wheels, curves, LUTs** = professional vocabulary; mockup **Color Grade: None** foreshadows LUTs **after V1.20**, not V1.13.  
 - **FFmpeg** `eq` + `colortemperature` (+ later `lut3d`) covers export for MVP; it does not provide scopes, wheels UI, or interactive GPU grading.  
 - **MVP:** exposure, contrast, saturation, temperature → clip metadata → segment filter chain; approximate CSS preview.  

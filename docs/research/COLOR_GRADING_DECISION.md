@@ -1,7 +1,7 @@
 # Color grading — MVP product decision
 
 **Date:** 2026-12-13  
-**Status:** Approved direction for ClipCraft V1.x MVP (no implementation in this change set).
+**Status:** Approved direction for RenderEdit Studio V1.x MVP (no implementation in this change set).
 
 ## Context
 
@@ -23,6 +23,6 @@ Primary reference: [color-grading.md](./color-grading.md).
 
 ## Rationale (short)
 
-- Matches ClipCraft’s “simple offline NLE” positioning and current shell (program monitor + timeline + inspector).
+- Matches RenderEdit Studio’s “simple offline NLE” positioning and current shell (program monitor + timeline + inspector).
 - Avoids splitting user attention across pages before multi-page navigation and pro tooling are product priorities.
 - Research already documents deferred pro features; implementation should follow [BUILDSET.md](../BUILDSET.md) color build IDs when scheduled.

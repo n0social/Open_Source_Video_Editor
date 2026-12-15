@@ -1,4 +1,4 @@
-# ClipCraft build agent assignments (V1.0 → V1.20 + platform)
+# RenderEdit Studio build agent assignments (V1.0 → V1.20 + platform)
 
 **Integration branch:** `cursor/clipcraft-mvp-8a33`  
 **Source of truth:** [`BUILDSET.md`](./BUILDSET.md), [`FEATURES.md`](./FEATURES.md), [`research/COLOR_GRADING_DECISION.md`](./research/COLOR_GRADING_DECISION.md)  
@@ -8,7 +8,7 @@
 
 ## Executive summary
 
-ClipCraft ships as a **serial editor-core** pipeline with **bounded parallelism** everywhere else.
+RenderEdit Studio ships as a **serial editor-core** pipeline with **bounded parallelism** everywhere else.
 
 | Rule | Detail |
 |------|--------|
