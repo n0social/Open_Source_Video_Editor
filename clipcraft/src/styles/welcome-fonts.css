@@ -1,0 +1,6 @@
+/**
+ * Welcome title — clean NLE-style sans (DaVinci Resolve–like: neutral, professional).
+ * Loaded for `.welcome-screen__title` only (see App.css).
+ * TODO: optional custom brand WOFF2 at `clipcraft/public/fonts/welcome-title.woff2`.
+ */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@600;700&display=swap");

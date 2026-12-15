@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Video Editor — full template, Sky palette</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1536px; height: 960px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 12px; color: #9db2bf; background: #2c3333;
+    }
+    .app { height: 100%; display: flex; flex-direction: column; }
+    .top {
+      height: 52px; display: flex; align-items: center; padding: 0 16px;
+      background: #27374d; border-bottom: 1px solid #526d82;
+    }
+    .logo { width: 220px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+    .logo i { width: 20px; height: 20px; background: #526d82; transform: rotate(45deg); border-radius: 3px; display: block; }
+    .project { flex: 1; text-align: center; font-size: 14px; }
+    .project span { color: #526d82; margin-left: 8px; font-size: 12px; }
+    .top-r { width: 240px; display: flex; justify-content: flex-end; gap: 8px; }
+    .ib { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #526d82; background: #2c3333; color: #9db2bf; }
+    .export { padding: 8px 18px; border-radius: 8px; border: none; background: #526d82; color: #2c3333; font-weight: 600; }
+    .work {
+      flex: 1; display: grid;
+      grid-template-columns: 272px 1fr 300px;
+      grid-template-rows: 1fr 286px; min-height: 0;
+    }
+    .media { grid-row: 1 / 3; background: #27374d; border-right: 1px solid #526d82; display: flex; flex-direction: column; }
+    .tabs { display: flex; height: 40px; border-bottom: 1px solid #526d82; }
+    .tab { flex: 1; display: grid; place-items: center; color: #526d82; background: #2c3333; font-size: 12px; }
+    .tab.on { color: #9db2bf; background: #27374d; border-bottom: 2px solid #9db2bf; }
+    .search-wrap { padding: 10px 12px; position: relative; }
+    .search { width: 100%; padding: 9px 10px 9px 32px; border-radius: 8px; border: 1px solid #526d82; background: #2c3333; color: #526d82; }
+    .search-wrap::before { content: "⌕"; position: absolute; left: 22px; top: 18px; color: #526d82; }
+    .thumbs { padding: 0 12px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .thumb { border-radius: 8px; border: 1px solid #526d82; background: #2c3333; overflow: hidden; }
+    .pic { height: 72px; }
+    .beach { background: linear-gradient(180deg, #526d82, #9db2bf66 30%, #526d82 55%, #27374d 85%); }
+    .beach2 { background: linear-gradient(160deg, #27374d, #526d82 50%, #9db2bf55); }
+    .tex { background: radial-gradient(circle at 40% 50%, #9db2bf55, #27374d 55%, #141819); }
+    .logov { display: grid; place-items: center; font-size: 26px; font-weight: 700; color: #526d82; background: #27374d; }
+    .aud { display: flex; align-items: flex-end; gap: 2px; padding: 10px; background: #2c3333; }
+    .aud b { flex: 1; background: #526d82; border-radius: 1px; height: 45%; }
+    .aud b:nth-child(odd) { height: 65%; }
+    .meta { padding: 8px; font-size: 11px; }
+
+    .preview { grid-column: 2; grid-row: 1; background: #2c3333; border-right: 1px solid #526d82; display: flex; flex-direction: column; }
+    .pbox { flex: 1; padding: 14px; display: flex; flex-direction: column; min-height: 0; }
+    .screen { flex: 1; border-radius: 10px; border: 1px solid #526d82; background: linear-gradient(180deg, #6a90aa88 0%, #9db2bf 25%, #526d82 50%, #27374d 80%, #1a2528 100%); }
+    .tbar { display: flex; align-items: center; padding: 10px 6px; gap: 8px; }
+    .tc { color: #9db2bf; font-weight: 600; min-width: 155px; }
+    .tc span { color: #526d82; font-weight: 400; }
+    .mid { flex: 1; display: flex; justify-content: center; gap: 4px; align-items: center; }
+    .mid button { border: none; background: none; color: #9db2bf; font-size: 15px; width: 30px; }
+    .mid .big { width: 46px; height: 46px; border-radius: 50%; background: #526d82; color: #2c3333; font-size: 17px; }
+    .fit { display: flex; gap: 8px; color: #526d82; font-size: 11px; }
+    .pill { padding: 6px 10px; border: 1px solid #526d82; border-radius: 6px; background: #27374d; }
+
+    .timeline { grid-column: 2; grid-row: 2; background: #27374d; display: flex; flex-direction: column; border-top: 1px solid #526d82; }
+    .tl-head { display: flex; align-items: center; padding: 8px 12px; gap: 8px; background: #2c3333; border-bottom: 1px solid #526d82; }
+    .tl-head button { width: 32px; height: 32px; border-radius: 6px; border: 1px solid #526d82; background: #27374d; color: #9db2bf; }
+    .tl-head button.on { background: #526d82; color: #2c3333; }
+    .tl-head .gap { flex: 1; }
+    .tl-head .pill { font-size: 11px; }
+    .tl-body { flex: 1; display: grid; grid-template-columns: 120px 1fr; min-height: 0; }
+    .tl-left .row {
+      height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+      border-bottom: 1px solid #526d82; color: #526d82; font-size: 11px;
+    }
+    .tl-left .ico { font-size: 10px; opacity: 0.8; }
+    .tracks { position: relative; background: repeating-linear-gradient(90deg, #2c3333 0, #2c3333 79px, #27374d 79px, #27374d 80px); }
+    .row-tr { height: 52px; border-bottom: 1px solid #526d82; position: relative; }
+    .c {
+      position: absolute; top: 9px; height: 34px; border-radius: 5px; border: 1px solid #526d82;
+      background: #27374d; font-size: 9px; padding: 3px 6px; color: #9db2bf; overflow: hidden;
+    }
+    .c.v { background: linear-gradient(180deg, #526d82, #27374d); border-top: 2px solid #9db2bf; }
+    .c.v.sel { box-shadow: 0 0 0 1px #9db2bf; }
+    .fx { position: absolute; top: 4px; left: 4px; font-size: 8px; background: #526d82; color: #2c3333; padding: 1px 4px; border-radius: 3px; }
+    .fade { background: repeating-linear-gradient(90deg, #526d82, #526d82 3px, #27374d 3px 6px); text-align: center; line-height: 28px; color: #9db2bf; }
+    .title-clip { background: linear-gradient(90deg, #27374d, #526d82); font-weight: 600; letter-spacing: 0.04em; color: #9db2bf; }
+    .audc { top: 11px; height: 30px; padding: 4px; background: #2c3333; display: flex; align-items: flex-end; gap: 1px; }
+    .audc i { flex: 1; background: #9db2bf; border-radius: 1px; }
+    .audc.alt i { background: #526d82; }
+    .ph { position: absolute; top: 0; bottom: 0; left: 438px; width: 2px; background: #9db2bf; z-index: 5; }
+    .ph::before { content: "◆"; position: absolute; top: -2px; left: -6px; font-size: 10px; color: #9db2bf; line-height: 1; }
+    .tl-foot { height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #2c3333; border-top: 1px solid #526d82; color: #526d82; font-size: 11px; }
+    .zoom { width: 140px; height: 4px; background: #27374d; border: 1px solid #526d82; position: relative; border-radius: 2px; }
+    .zoom::after { content: ""; position: absolute; left: 0; width: 55%; height: 100%; background: #526d82; border-radius: 1px; }
+    .snap { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+    .tog { width: 30px; height: 16px; border-radius: 8px; background: #526d82; position: relative; }
+    .tog::after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9db2bf; }
+
+    .inspector { grid-column: 3; grid-row: 1 / 3; background: #27374d; display: flex; flex-direction: column; }
+    .itab { flex: 1; display: grid; place-items: center; font-size: 12px; color: #526d82; background: #2c3333; height: 40px; }
+    .itab.on { color: #9db2bf; background: #27374d; border-bottom: 2px solid #9db2bf; }
+    .insp { padding: 14px 16px; }
+    .h4 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #526d82; margin: 14px 0 8px; }
+    .h4:first-of-type { margin-top: 0; }
+    .line { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 11px; }
+    .sl { height: 4px; background: #2c3333; border: 1px solid #526d82; border-radius: 2px; margin-bottom: 10px; position: relative; }
+    .sl::before { content: ""; position: absolute; left: 0; top: -1px; height: 4px; width: 55%; background: #9db2bf; border-radius: 2px; }
+    .sl::after { content: ""; position: absolute; left: 55%; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #9db2bf; margin-left: -5px; }
+    .pair { display: flex; gap: 8px; margin-bottom: 10px; }
+    .pair label { font-size: 10px; color: #526d82; flex: 1; }
+    .pair input { width: 100%; margin-top: 4px; padding: 6px; background: #2c3333; border: 1px solid #526d82; border-radius: 4px; color: #9db2bf; text-align: center; }
+    .sel { width: 100%; padding: 8px; background: #2c3333; border: 1px solid #526d82; border-radius: 6px; color: #9db2bf; margin-bottom: 10px; }
+    .val { padding: 2px 8px; border: 1px solid #526d82; border-radius: 4px; color: #9db2bf; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="logo"><i></i> Video Editor</div>
+      <div class="project">Summer Promo<span>▾ v2</span></div>
+      <div class="top-r">
+        <button class="export" type="button">Export</button>
+        <button class="ib" type="button">⚙</button>
+        <button class="ib" type="button">?</button>
+      </div>
+    </header>
+    <div class="work">
+      <aside class="media">
+        <div class="tabs"><div class="tab on">Project Media</div><div class="tab">Templates</div></div>
+        <div class="search-wrap"><input class="search" value="Search media…" readonly /></div>
+        <div class="thumbs">
+          <div class="thumb"><div class="pic beach"></div><div class="meta">Beach_01.mp4</div></div>
+          <div class="thumb"><div class="pic beach2"></div><div class="meta">Tropical_View.mp4</div></div>
+          <div class="thumb"><div class="pic beach"></div><div class="meta">Surfing.mp4</div></div>
+          <div class="thumb"><div class="pic tex"></div><div class="meta">Text_Animation_1.mov</div></div>
+          <div class="thumb"><div class="pic logov">V</div><div class="meta">Logo_Animation.mov</div></div>
+          <div class="thumb"><div class="pic aud"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div><div class="meta">Background_Music.mp3</div></div>
+        </div>
+      </aside>
+      <section class="preview">
+        <div class="pbox"><div class="screen"></div></div>
+        <div class="tbar">
+          <div class="tc">00:04:18 <span>/ 00:15:00</span></div>
+          <div class="mid">
+            <button type="button">⏮</button><button type="button">◀◀</button>
+            <button class="big" type="button">▶</button>
+            <button type="button">▶▶</button><button type="button">⏭</button>
+          </div>
+          <div class="fit"><span class="pill">Fit ▾</span><span class="pill">▢</span><span class="pill">⛶</span></div>
+        </div>
+      </section>
+      <aside class="inspector">
+        <div class="tabs"><div class="itab on">Edit</div><div class="itab">Effects</div><div class="itab">Transitions</div></div>
+        <div class="insp">
+          <div class="clip-name">Beach_01.mp4</div>
+          <div class="clip-dur">00:12</div>
+          <div class="h4">Transform</div>
+          <div class="line"><span>Scale</span><span class="val">100%</span></div>
+          <div class="sl"></div>
+          <div class="pair">
+            <label>Position X<input readonly value="0" /></label>
+            <label>Position Y<input readonly value="0" /></label>
+          </div>
+          <div class="line"><span>Rotation</span><span class="val">0°</span></div>
+          <div class="sl" style="width:40%"></div>
+          <div class="h4">Color</div>
+          <div class="line"><span>Color Grade</span></div>
+          <select class="sel"><option>None</option></select>
+          <div class="line"><span>Brightness</span><span class="val">100%</span></div>
+          <div class="sl"></div>
+          <div class="line"><span>Contrast</span><span class="val">100%</span></div>
+          <div class="sl"></div>
+          <div class="line"><span>Saturation</span><span class="val">100%</span></div>
+          <div class="sl"></div>
+          <div class="h4">Video</div>
+          <div class="line"><span>Blend Mode</span></div>
+          <select class="sel"><option>Normal</option></select>
+          <div class="line"><span>Opacity</span><span class="val">100%</span></div>
+          <div class="sl"></div>
+        </div>
+      </aside>
+      <section class="timeline">
+        <div class="tl-head">
+          <button class="on" type="button">↖</button>
+          <button type="button">✎</button>
+          <button type="button">▢</button>
+          <button type="button">✂</button>
+          <button type="button">T</button>
+          <button type="button">🔗</button>
+          <span class="gap"></span>
+          <span class="pill">16:9</span>
+          <span class="pill">Full ▾</span>
+        </div>
+        <div class="tl-body">
+          <div class="tl-left">
+            <div class="row">V2 <span class="ico">👁 🔒</span></div>
+            <div class="row">V1 <span class="ico">👁 🔒</span></div>
+            <div class="row">A1 <span class="ico">🔇 🔒</span></div>
+            <div class="row">A2 <span class="ico">🔇 🔒</span></div>
+          </div>
+          <div class="tracks">
+            <div class="row-tr">
+              <div class="c v sel" style="left:28px;width:200px"><span class="fx">fx</span>Beach_01.mp4</div>
+              <div class="c fade" style="left:232px;width:44px">Fade</div>
+              <div class="c v" style="left:280px;width:170px"><span class="fx">fx</span>Tropical_V…</div>
+            </div>
+            <div class="row-tr">
+              <div class="c title-clip" style="left:95px;width:210px">SUMMER ESCAPE</div>
+            </div>
+            <div class="row-tr">
+              <div class="c audc" style="left:28px;width:540px"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:70%"></i><i style="height:35%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:65%"></i><i style="height:40%"></i><i style="height:55%"></i></div>
+            </div>
+            <div class="row-tr">
+              <div class="c audc alt" style="left:340px;width:150px"><i style="height:50%"></i><i style="height:70%"></i><i style="height:45%"></i><i style="height:65%"></i><i style="height:55%"></i><i style="height:72%"></i><span style="font-size:8px;color:#9db2bf;margin-left:4px">Voiceover_01.wav</span></div>
+            </div>
+            <div class="ph"></div>
+          </div>
+        </div>
+        <div class="tl-foot"><span>Zoom</span><div class="zoom"></div><span>87%</span><div class="snap"><span>Snapping</span><div class="tog"></div></div></div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>
