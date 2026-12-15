@@ -48,7 +48,13 @@ export interface ClipEffectParams {
   rightPercent?: number;
   topPercent?: number;
   bottomPercent?: number;
+  cutoffHz?: number;
+  thresholdDb?: number;
+  ratio?: number;
 }
+
+export type A1AudioEffectStub = ClipEffectStub;
+export const A1_EFFECTS_SCHEMA_VERSION = 1 as const;
 
 export interface ClipEffectStub {
   id: string;
@@ -120,6 +126,7 @@ export interface ExportClipWire {
   };
   opacity_percent: number;
   blend_mode: string;
+  a1_effects?: Array<{ id: string; kind: string; enabled?: boolean; params?: Record<string, number | undefined> }>;
   effects?: Array<{
     id: string;
     kind: string;
@@ -142,7 +149,7 @@ export interface ExportClipWire {
 
 function effectParamsToExportWire(params: ClipEffectParams | undefined) {
   if (!params) return undefined;
-  const wire: NonNullable<ExportClipWire["effects"]>[number]["params"] = {};
+  const wire: Record<string, number> = {};
   if (params.sigma !== undefined) wire.sigma = params.sigma;
   if (params.amount !== undefined) wire.amount = params.amount;
   if (params.strength !== undefined) wire.strength = params.strength;
@@ -152,7 +159,15 @@ function effectParamsToExportWire(params: ClipEffectParams | undefined) {
   if (params.rightPercent !== undefined) wire.right_percent = params.rightPercent;
   if (params.topPercent !== undefined) wire.top_percent = params.topPercent;
   if (params.bottomPercent !== undefined) wire.bottom_percent = params.bottomPercent;
+  if (params.cutoffHz !== undefined) wire.cutoff_hz = params.cutoffHz;
+  if (params.thresholdDb !== undefined) wire.threshold_db = params.thresholdDb;
+  if (params.ratio !== undefined) wire.ratio = params.ratio;
   return Object.keys(wire).length ? wire : undefined;
+}
+
+function a1AudioEffectsToExportWire(effects: A1AudioEffectStub[] | undefined) {
+  if (!effects?.length) return undefined;
+  return effects.map((e) => effectStubToExportWire(e));
 }
 
 function effectStubToExportWire(e: ClipEffectStub) {
@@ -193,10 +208,12 @@ export function timelineClipToExportWire(clip: {
   color?: Partial<ClipColor>;
   video?: Partial<ClipVideo>;
   effects?: ClipEffectStub[];
+  a1Effects?: A1AudioEffectStub[];
   speedPercent?: number;
   maintainPitch?: boolean;
 }): ExportClipWire {
   const { transform, color, video, effects } = withClipVideoDefaults(clip);
+  const a1EffectsWire = a1AudioEffectsToExportWire(clip.a1Effects);
   const speedPercent = clip.speedPercent ?? 100;
   const maintainPitch = clip.maintainPitch !== false;
   return {
@@ -223,6 +240,7 @@ export function timelineClipToExportWire(clip: {
     opacity_percent: video.opacityPercent,
     blend_mode: video.blendMode,
     effects: effects?.length ? effects.map((e) => effectStubToExportWire(e)) : undefined,
+    ...(a1EffectsWire ? { a1_effects: a1EffectsWire } : {}),
     ...(Math.abs(speedPercent - 100) >= 1e-6 ? { speed_percent: speedPercent } : {}),
     ...(!maintainPitch ? { maintain_pitch: false } : {}),
   };

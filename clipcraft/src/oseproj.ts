@@ -1,5 +1,13 @@
 /** RenderEdit Studio project JSON — `.prj` (see `docs/OSEPROJ.md`). Legacy `.oseproj` uses the same body with schema `clipcraft.oseproj`. */
-import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
+import type {
+  A1AudioEffectStub,
+  ClipColor,
+  ClipEffectStub,
+  ClipTransform,
+  ClipVideo,
+} from "./clip-schema";
+import { A1_EFFECTS_SCHEMA_VERSION } from "./clip-schema";
+import { normalizeA1AudioEffects } from "./lib/a1AudioEffects";
 import { normalizeClipEffects } from "./lib/clipEffects";
 import type { ProgramMonitorFit } from "./lib/sequenceSettings";
 import { withClipVideoDefaults } from "./clip-schema";
@@ -78,6 +86,8 @@ export type OseprojTimelineClip = {
   effects?: ClipEffectStub[];
   speedPercent?: number;
   maintainPitch?: boolean;
+  a1Effects?: A1AudioEffectStub[];
+  a1EffectsSchema?: number;
   style?: import("./types").TitleClipStyle;
 };
 export type OseprojTransition = {
@@ -107,7 +117,17 @@ export type OseprojA1Clip = {
   linkState?: A1TimelineClip["linkState"];
   audioGainDb?: number;
   audioMuted?: boolean;
+  a1Effects?: A1AudioEffectStub[];
+  a1EffectsSchema?: number;
 };
+
+function oseprojA1EffectsFields(
+  effects: A1AudioEffectStub[] | undefined,
+): { a1Effects?: A1AudioEffectStub[]; a1EffectsSchema?: number } {
+  const normalized = normalizeA1AudioEffects(effects);
+  if (!normalized.length) return {};
+  return { a1EffectsSchema: A1_EFFECTS_SCHEMA_VERSION, a1Effects: normalized };
+}
 
 export type OseprojDocument = {
   schema: ProjectSchemaId;
@@ -243,6 +263,11 @@ function parseOseprojTimelineClip(
       raw.speedPercent === undefined ? undefined : asNumber(raw.speedPercent, "speedPercent"),
     maintainPitch:
       raw.maintainPitch === undefined ? undefined : asBool(raw.maintainPitch, "maintainPitch"),
+    a1Effects: raw.a1Effects as A1AudioEffectStub[] | undefined,
+    a1EffectsSchema:
+      raw.a1EffectsSchema === undefined
+        ? undefined
+        : asNumber(raw.a1EffectsSchema, "a1EffectsSchema"),
   };
 }
 
@@ -282,6 +307,7 @@ function mapOseprojClipsToRuntime(
       effects: normalizeClipEffects(c.effects),
       speedPercent: c.speedPercent,
       maintainPitch: c.maintainPitch,
+      ...oseprojA1EffectsFields(c.a1Effects),
     });
   });
 }
@@ -385,6 +411,11 @@ export function parseOseprojDocument(raw: unknown): OseprojDocument {
               audioGainDb:
                 c.audioGainDb === undefined ? undefined : asNumber(c.audioGainDb, "audioGainDb"),
               audioMuted: c.audioMuted === undefined ? undefined : asBool(c.audioMuted, "audioMuted"),
+              a1Effects: c.a1Effects as A1AudioEffectStub[] | undefined,
+              a1EffectsSchema:
+                c.a1EffectsSchema === undefined
+                  ? undefined
+                  : asNumber(c.a1EffectsSchema, "a1EffectsSchema"),
             };
           })
         : undefined,
@@ -462,6 +493,7 @@ export function oseprojToEditorSnapshot(doc: OseprojDocument): EditorProjectSnap
           linkState: c.linkState,
           audioGainDb: c.audioGainDb,
           audioMuted: c.audioMuted,
+          ...oseprojA1EffectsFields(c.a1Effects),
         };
       })
     : [];
@@ -530,6 +562,7 @@ function runtimeClipToOseproj(c: TimelineTrackItem): OseprojTimelineClip {
     ...(effects?.length ? { effects } : {}),
     ...(c.speedPercent !== undefined ? { speedPercent: c.speedPercent } : {}),
     ...(c.maintainPitch !== undefined ? { maintainPitch: c.maintainPitch } : {}),
+    ...oseprojA1EffectsFields(c.a1Effects),
   };
 }
 
@@ -562,6 +595,7 @@ export function editorSnapshotToOseproj(snapshot: EditorProjectSnapshot): Osepro
           linkState: c.linkState,
           ...(c.audioGainDb !== undefined ? { audioGainDb: c.audioGainDb } : {}),
           ...(c.audioMuted !== undefined ? { audioMuted: c.audioMuted } : {}),
+          ...oseprojA1EffectsFields(c.a1Effects),
         };
       }),
       ...(snapshot.a1Solo ? { a1Solo: snapshot.a1Solo } : {}),

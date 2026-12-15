@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Inspector } from "../Inspector";
+import { InspectorAudioEffectsTab } from "../inspector/InspectorAudioEffectsTab";
 import { InspectorEffectsTab } from "../inspector/InspectorEffectsTab";
 import { InspectorTransitionsTab } from "../inspector/InspectorTransitionsTab";
 import { InspectorA1ClipSection } from "../inspector/InspectorA1ClipSection";
@@ -9,7 +10,7 @@ import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import { SequenceMarkersSection } from "../inspector/SequenceMarkersSection";
 import type { ClipAudioMix } from "../../lib/audioLevels";
 import { TitleClipSection } from "../inspector/TitleClipSection";
-export type InspectorTab = "edit" | "effects" | "transitions";
+export type InspectorTab = "edit" | "effects" | "audioEffects" | "transitions";
 
 import type {
   A1TimelineClip,
@@ -85,6 +86,10 @@ export type InspectorPanelProps = {
   inspectorTab?: InspectorTab;
   onInspectorTabChange?: (tab: InspectorTab) => void;
   effectsCropFocusToken?: number;
+  audioEffectsLabel?: string | null;
+  audioEffectsStack?: import("../../clip-schema").A1AudioEffectStub[] | undefined;
+  canEditAudioEffects?: boolean;
+  onAudioEffectsChange?: (effects: import("../../clip-schema").A1AudioEffectStub[] | undefined) => void;
 };
 
 export function InspectorPanel({
@@ -140,6 +145,10 @@ export function InspectorPanel({
   inspectorTab,
   onInspectorTabChange,
   effectsCropFocusToken = 0,
+  audioEffectsLabel = null,
+  audioEffectsStack,
+  canEditAudioEffects = false,
+  onAudioEffectsChange,
 }: InspectorPanelProps) {
   const [internalTab, setInternalTab] = useState<InspectorTab>("edit");
   const tab = inspectorTab ?? internalTab;
@@ -177,6 +186,18 @@ export function InspectorPanel({
           onClick={() => setTab("effects")}
         >
           Effects
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="inspector-tab-audio-effects"
+          aria-selected={tab === "audioEffects"}
+          aria-controls="inspector-tabpanel-audio-effects"
+          className={`tab-strip__tab ${tab === "audioEffects" ? "tab-strip__tab--active" : ""}`}
+          title="Per-clip audio filter stack (A1 bed)"
+          onClick={() => setTab("audioEffects")}
+        >
+          Audio FX
         </button>
         <button
           type="button"
@@ -335,6 +356,26 @@ export function InspectorPanel({
               onChange={onChange}
               preferAddKind={effectsCropFocusToken != null && effectsCropFocusToken > 0 ? "crop" : undefined}
             />
+          </div>
+        )}
+        {tab === "audioEffects" && (
+          <div
+            role="tabpanel"
+            id="inspector-tabpanel-audio-effects"
+            aria-labelledby="inspector-tab-audio-effects"
+          >
+            {audioEffectsLabel && onAudioEffectsChange ? (
+              <InspectorAudioEffectsTab
+                label={audioEffectsLabel}
+                effects={audioEffectsStack}
+                canEdit={canEditAudioEffects}
+                onChange={onAudioEffectsChange}
+              />
+            ) : (
+              <p className="muted small inspector-empty-hint">
+                Select a V1 clip with linked audio or a standalone A1 clip.
+              </p>
+            )}
           </div>
         )}
         {tab === "transitions" && (
