@@ -6,41 +6,31 @@ import {
   type AutosaveIntervalMinutes,
 } from "../lib/projectSavePrefs";
 import { readExportDefaults, writeExportDefaults } from "../lib/exportPrefs";
+import {
+  EXPORT_QUALITY_HINT,
+  EXPORT_QUALITY_OPTION_LABEL,
+} from "../lib/exportQuality";
 import { FAQ_BLOB_URL } from "../lib/repoLinks";
 import { revealAppDataFolder } from "../lib/appDataDir";
 import { openInSystemBrowser } from "../lib/openExternal";
 import { isTauri } from "../lib/tauri";
-import type { DeleteMode, ExportQuality } from "../types";
-
-const EXPORT_QUALITY_HINT: Record<ExportQuality, string> = {
-  high: "CRF 18 — best quality, slower encode; keeps source resolution.",
-  balanced: "CRF 23 — good balance of size and quality.",
-  compact: "720p max width — smaller file, faster encode.",
-};
+import type { ExportQuality } from "../types";
 
 export type SettingsDialogProps = {
-  defaultDeleteMode: DeleteMode;
-  onDefaultDeleteModeChange: (mode: DeleteMode) => void;
   exportQuality: ExportQuality;
   onExportQualityChange: (quality: ExportQuality) => void;
-  exportNormalizePeak: boolean;
-  onExportNormalizePeakChange: (value: boolean) => void;
-  exportWriteChapters: boolean;
-  onExportWriteChaptersChange: (value: boolean) => void;
+  exportMatchSourceFps: boolean;
+  onExportMatchSourceFpsChange: (value: boolean) => void;
   onAutosaveIntervalChange: (minutes: AutosaveIntervalMinutes) => void;
   onOpenAbout: () => void;
   onClose: () => void;
 };
 
 export function SettingsDialog({
-  defaultDeleteMode,
-  onDefaultDeleteModeChange,
   exportQuality,
   onExportQualityChange,
-  exportNormalizePeak,
-  onExportNormalizePeakChange,
-  exportWriteChapters,
-  onExportWriteChaptersChange,
+  exportMatchSourceFps,
+  onExportMatchSourceFpsChange,
   onAutosaveIntervalChange,
   onOpenAbout,
   onClose,
@@ -88,28 +78,6 @@ export function SettingsDialog({
           Settings
         </h2>
 
-        <section className="settings-dialog__section" aria-labelledby="settings-editing-heading">
-          <h3 id="settings-editing-heading" className="settings-dialog__heading">
-            Editing
-          </h3>
-          <label className="settings-dialog__field" htmlFor="settings-delete-mode">
-            Default delete mode
-          </label>
-          <select
-            id="settings-delete-mode"
-            className="settings-dialog__select"
-            value={defaultDeleteMode}
-            onChange={(e) => onDefaultDeleteModeChange(e.target.value as DeleteMode)}
-          >
-            <option value="lift">Lift (leave gap)</option>
-            <option value="ripple">Ripple (close gap)</option>
-          </select>
-          <p className="muted small settings-dialog__hint">
-            Used when you press Delete. Hold Shift for the other mode. The timeline footer mirrors
-            this choice.
-          </p>
-        </section>
-
         {isTauri() && autosaveMinutes != null ? (
           <section className="settings-dialog__section" aria-labelledby="settings-recovery-heading">
             <h3 id="settings-recovery-heading" className="settings-dialog__heading">
@@ -155,40 +123,32 @@ export function SettingsDialog({
             className="settings-dialog__select"
             value={exportQuality}
             onChange={(e) => {
-              const quality = e.target.value as ExportQuality;
-              onExportQualityChange(quality);
-              if (isTauri()) void writeExportDefaults({ quality });
+              const q = e.target.value as ExportQuality;
+              onExportQualityChange(q);
+              if (isTauri()) void writeExportDefaults({ quality: q });
             }}
           >
-            <option value="high">High</option>
-            <option value="balanced">Balanced</option>
-            <option value="compact">Compact (720p)</option>
+            <option value="high">{EXPORT_QUALITY_OPTION_LABEL.high}</option>
+            <option value="balanced">{EXPORT_QUALITY_OPTION_LABEL.balanced}</option>
+            <option value="compact">{EXPORT_QUALITY_OPTION_LABEL.compact}</option>
           </select>
           <p className="muted small settings-dialog__hint">{EXPORT_QUALITY_HINT[exportQuality]}</p>
           <label className="modal-field modal-field--checkbox settings-dialog__checkbox">
             <input
               type="checkbox"
-              checked={exportNormalizePeak}
+              checked={exportMatchSourceFps}
               onChange={(e) => {
                 const checked = e.target.checked;
-                onExportNormalizePeakChange(checked);
-                if (isTauri()) void writeExportDefaults({ normalizePeak: checked });
+                onExportMatchSourceFpsChange(checked);
+                if (isTauri()) void writeExportDefaults({ matchSourceFps: checked });
               }}
             />
-            Normalize audio peak to −1 dBTP (default for new exports)
+            Match source frame rate on export (recommended for phone / 29.97 fps footage)
           </label>
-          <label className="modal-field modal-field--checkbox settings-dialog__checkbox">
-            <input
-              type="checkbox"
-              checked={exportWriteChapters}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                onExportWriteChaptersChange(checked);
-                if (isTauri()) void writeExportDefaults({ writeChapters: checked });
-              }}
-            />
-            Write YouTube chapters sidecar from markers (default)
-          </label>
+          <p className="muted small settings-dialog__hint">
+            When on, each clip keeps its probed fps when possible. Turn off to force the sequence
+            frame rate ({`Project → Sequence`} fps) for every clip.
+          </p>
           {isTauri() && lastExportPath ? (
             <p className="muted small settings-dialog__hint" title={lastExportPath}>
               Last export: <code className="settings-dialog__path">{lastExportPath}</code>

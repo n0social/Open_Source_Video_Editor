@@ -114,6 +114,13 @@ pub struct ExportSequenceSettings {
   pub width: u32,
   pub height: u32,
   pub fps: f64,
+  /// When true, each clip encodes at its probed source frame rate instead of sequence fps.
+  #[serde(default = "default_match_source_fps")]
+  pub match_source_fps: bool,
+}
+
+fn default_match_source_fps() -> bool {
+  true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -197,6 +204,7 @@ impl Default for ExportSequenceSettings {
       width: 1920,
       height: 1080,
       fps: 30.0,
+      match_source_fps: true,
     }
   }
 }
@@ -583,8 +591,12 @@ fn segment_export_video_filter(
   clip: &ExportClip,
   quality: &ExportQuality,
   sequence: &ExportSequenceSettings,
+  probe: &MediaProbe,
 ) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
+  if let Some(fps) = source_fps_conform_filter(sequence, probe) {
+    chain.push(fps);
+  }
   if let Some(vf) = segment_video_filter_chain(clip, sequence) {
     chain.push(vf);
   }
@@ -650,8 +662,12 @@ fn overlay_segment_export_video_filter(
   clip: &ExportClip,
   quality: &ExportQuality,
   sequence: &ExportSequenceSettings,
+  probe: &MediaProbe,
 ) -> Option<String> {
   let mut chain: Vec<String> = Vec::new();
+  if let Some(fps) = source_fps_conform_filter(sequence, probe) {
+    chain.push(fps);
+  }
   if let Some(vf) = overlay_segment_video_filter_chain(clip, sequence) {
     chain.push(vf);
   }
@@ -721,6 +737,7 @@ pub fn bundled_binary_candidates(tool: &str) -> Vec<PathBuf> {
     if let Some(dir) = exe.parent() {
       paths.push(dir.join(&rel));
       paths.push(dir.join(&file_name));
+      paths.push(dir.join("resources").join(&rel));
 
       if let Some(contents) = dir.parent() {
         paths.push(
@@ -800,6 +817,16 @@ pub fn resolve_ffprobe() -> Result<PathBuf, String> {
   resolve_tool("ffprobe")
 }
 
+/// Spawn FFmpeg/ffprobe with `current_dir` set to the tool folder so Windows loads bundled DLLs.
+fn command_for_tool(tool: &str) -> Result<Command, String> {
+  let path = resolve_tool(tool)?;
+  let mut cmd = Command::new(&path);
+  if let Some(dir) = path.parent() {
+    cmd.current_dir(dir);
+  }
+  Ok(cmd)
+}
+
 /// Extract a single preview frame to `cache_dir` (reuses cached file when present).
 pub fn ensure_clip_thumbnail(
   source_path: &str,
@@ -819,13 +846,12 @@ pub fn ensure_clip_thumbnail(
   }
 
   std::fs::create_dir_all(cache_dir).map_err(|e| format!("Create thumbnail cache: {e}"))?;
-  let ffmpeg = resolve_ffmpeg()?;
   let ss = format!("{at_secs:.3}");
   let out_str = out
     .to_str()
     .ok_or_else(|| "Invalid thumbnail path".to_string())?;
 
-  let status = Command::new(ffmpeg)
+  let status = command_for_tool("ffmpeg")?
     .args([
       "-hide_banner",
       "-loglevel",
@@ -890,8 +916,7 @@ fn bucket_min_max_envelope(samples: &[f32], buckets: usize) -> Vec<f32> {
 }
 
 fn decode_audio_peak_envelope(source_path: &str) -> Result<Vec<f32>, String> {
-  let ffmpeg = resolve_ffmpeg()?;
-  let output = Command::new(ffmpeg)
+  let output = command_for_tool("ffmpeg")?
     .args([
       "-hide_banner",
       "-loglevel",
@@ -964,8 +989,13 @@ pub fn ensure_audio_peaks(source_path: &str, cache_dir: &Path) -> Result<Vec<f32
 }
 
 pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
-  let ffprobe = resolve_ffprobe()?;
-  let output = Command::new(ffprobe)
+  let input = std::path::Path::new(path);
+  let input_arg = std::fs::canonicalize(input)
+    .unwrap_or_else(|_| input.to_path_buf())
+    .to_string_lossy()
+    .into_owned();
+
+  let output = command_for_tool("ffprobe")?
     .args([
       "-v",
       "quiet",
@@ -973,16 +1003,19 @@ pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
       "json",
       "-show_format",
       "-show_streams",
-      path,
+      &input_arg,
     ])
     .output()
     .map_err(|e| format!("Failed to run ffprobe: {e}"))?;
 
   if !output.status.success() {
-    return Err(format!(
-      "ffprobe failed: {}",
-      String::from_utf8_lossy(&output.stderr)
-    ));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let hint = if stderr.trim().is_empty() {
+      " Check that the file exists and bundled FFmpeg (ffprobe) is intact."
+    } else {
+      ""
+    };
+    return Err(format!("ffprobe failed:{hint} {stderr}"));
   }
 
   let json: serde_json::Value = serde_json::from_slice(&output.stdout)
@@ -1111,9 +1144,37 @@ fn quality_args(quality: &ExportQuality) -> Vec<String> {
   }
 }
 
+fn segment_output_fps(sequence: &ExportSequenceSettings, probe: &MediaProbe) -> String {
+  if sequence.match_source_fps {
+    if let Some(fps) = probe.video_fps {
+      if fps > 1e-6 {
+        return filter_float(fps);
+      }
+    }
+  }
+  if sequence.fps > 1e-6 {
+    filter_float(sequence.fps)
+  } else {
+    "30".into()
+  }
+}
+
+fn source_fps_conform_filter(sequence: &ExportSequenceSettings, probe: &MediaProbe) -> Option<String> {
+  if !sequence.match_source_fps {
+    return None;
+  }
+  let source = probe.video_fps.filter(|f| *f > 1e-6)?;
+  if (source - sequence.fps).abs() < 0.01 {
+    return None;
+  }
+  Some(format!(
+    "fps=fps={}:round=near",
+    filter_float(source)
+  ))
+}
+
 fn run_ffmpeg(args: &[String]) -> Result<(), String> {
-  let ffmpeg = resolve_ffmpeg()?;
-  let status = Command::new(ffmpeg).args(args).status().map_err(|e| {
+  let status = command_for_tool("ffmpeg")?.args(args).status().map_err(|e| {
     format!(
       "Failed to run ffmpeg: {e}. Ensure FFmpeg is installed and on your PATH."
     )
@@ -1139,12 +1200,8 @@ fn export_segment(
   let trim_out = clip.trim_out_secs;
   let source = clip.source_path.as_str();
   let duration = (trim_out - trim_in).max(0.05);
-  let video_filter = segment_export_video_filter(clip, quality, sequence);
-  let out_fps = if sequence.fps > 1e-6 {
-    filter_float(sequence.fps)
-  } else {
-    "30".into()
-  };
+  let video_filter = segment_export_video_filter(clip, quality, sequence, probe);
+  let out_fps = segment_output_fps(sequence, probe);
   let dest_s = dest.to_string_lossy().into_owned();
   let mut tail = quality_args(quality);
   tail.extend([
@@ -1228,13 +1285,9 @@ fn export_overlay_video_segment(
   let source = clip.source_path.as_str();
   let duration = (trim_out - trim_in).max(0.05);
   let pip = clip_transform_is_pip_style(&clip.transform);
-  let video_filter = overlay_segment_export_video_filter(clip, quality, sequence);
+  let video_filter = overlay_segment_export_video_filter(clip, quality, sequence, probe);
   let pix_fmt = if pip { "yuva420p" } else { "yuv420p" };
-  let out_fps = if sequence.fps > 1e-6 {
-    filter_float(sequence.fps)
-  } else {
-    "30".into()
-  };
+  let out_fps = segment_output_fps(sequence, probe);
   let dest_s = dest.to_string_lossy().into_owned();
   let mut tail = quality_args(quality);
   tail.extend([
@@ -2114,8 +2167,7 @@ fn merge_segments_via_concat(
       "copy".into(),
       output_path.into(),
     ];
-    let ffmpeg = resolve_ffmpeg()?;
-    Command::new(&ffmpeg)
+    command_for_tool("ffmpeg")?
       .args(&args)
       .status()
       .map_err(|e| format!("Failed to run ffmpeg: {e}"))?
@@ -2162,10 +2214,10 @@ fn reencode_concat_merge(
 
 /// Best-effort FFmpeg version string for the about screen.
 pub fn ffmpeg_version() -> String {
-  let Ok(ffmpeg) = resolve_ffmpeg() else {
+  let Ok(mut cmd) = command_for_tool("ffmpeg") else {
     return "Not installed".into();
   };
-  let output = Command::new(ffmpeg).arg("-version").output();
+  let output = cmd.arg("-version").output();
   match output {
     Ok(o) if o.status.success() => {
       BufReader::new(o.stdout.as_slice())
@@ -2450,6 +2502,7 @@ mod tests {
       width: 1920,
       height: 1080,
       fps: 30.0,
+      match_source_fps: true,
     };
     let vf = overlay_segment_video_filter_chain(&clip, &seq).expect("vf");
     assert!(vf.contains("color=black@0.0"), "{vf}");
@@ -2635,7 +2688,20 @@ mod tests {
       ..Default::default()
     };
     let vf =
-      segment_export_video_filter(&clip, &ExportQuality::Compact, &ExportSequenceSettings::default())
+      segment_export_video_filter(
+        &clip,
+        &ExportQuality::Compact,
+        &ExportSequenceSettings::default(),
+        &MediaProbe {
+          duration_secs: 1.0,
+          width: Some(1920),
+          height: Some(1080),
+          video_fps: Some(30.0),
+          rotation_deg: None,
+          has_audio: false,
+          has_video: true,
+        },
+      )
         .expect("vf");
     assert!(vf.contains("eq="), "{vf}");
     assert!(vf.contains("scale="), "{vf}");

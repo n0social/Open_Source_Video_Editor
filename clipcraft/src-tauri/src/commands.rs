@@ -59,6 +59,11 @@ pub fn ffmpeg_probe(path: String) -> Result<MediaProbe, String> {
 }
 
 #[tauri::command]
+pub fn exit_app(app: AppHandle) {
+  app.exit(0);
+}
+
+#[tauri::command]
 pub fn ffmpeg_version_info() -> String {
   ffmpeg_version()
 }
