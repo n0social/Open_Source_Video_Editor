@@ -7,6 +7,7 @@ import { isA1Clip } from "../../lib/a1Track";
 import { clipHasFxBadge, enabledEffectCount } from "../../lib/clipEffects";
 import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
+import { transitionCatalogEntry } from "../../lib/transitionCatalog";
 import { buildV2TimelineLayout } from "../../lib/v2Track";
 import { effectiveExportRange } from "../../lib/sequenceMarkers";
 import {
@@ -1049,6 +1050,7 @@ export function TimelineChrome({
               })}
               {transitionBlocks.map(({ transition, left, w, durationSecs }) => {
                 const selected = selectedTransitionId === transition.id;
+                const meta = transitionCatalogEntry(transition.type);
                 return (
                   <div
                     key={transition.id}
@@ -1062,9 +1064,9 @@ export function TimelineChrome({
                         ev.stopPropagation();
                         onSelectTransition?.(transition.id);
                       }}
-                      title={`Cross dissolve at cut (${durationSecs.toFixed(2)}s overlap)`}
+                      title={`${meta.label} at cut (${durationSecs.toFixed(2)}s overlap)`}
                     >
-                      Fade
+                      {meta.shortLabel}
                     </button>
                     {selected && canTrim && onResizeTransition && (
                       <>

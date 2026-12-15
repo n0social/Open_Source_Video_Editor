@@ -1658,8 +1658,11 @@ export default function App() {
           selectedTransition={selectedTransition}
           sequenceFps={sequenceFps}
           canEditTransitions={canEditTransitions}
-          onAddCrossDissolve={(leadingClipId) =>
-            dispatch({ type: "ADD_CROSS_DISSOLVE", leadingClipId })
+          onAddTransition={(leadingClipId, transitionType) =>
+            dispatch({ type: "ADD_TRANSITION", leadingClipId, transitionType })
+          }
+          onSetTransitionType={(id, transitionType) =>
+            dispatch({ type: "SET_TRANSITION_TYPE", id, transitionType })
           }
           onUpdateTransition={(id, durationFrames) =>
             dispatch({ type: "UPDATE_TRANSITION", id, durationFrames })

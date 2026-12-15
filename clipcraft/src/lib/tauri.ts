@@ -226,7 +226,7 @@ export async function exportTimeline(
       leading_clip_id: t.leadingClipId,
       trailing_clip_id: t.trailingClipId,
       duration_secs: transitionDurationSecs(t, sequence.fps),
-      transition_type: "crossDissolve",
+      transition_type: t.type,
     }),
   );
   await invoke("export_project", {
