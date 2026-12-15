@@ -144,10 +144,30 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Collect installer bundles only (skip AppImage/.deb innards)
+        run: |
+          set -euo pipefail
+          mkdir -p release-installers
+          find release-assets -type f \( \
+            -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.msi' \
+            -o -name '*.exe' \) -print0 \
+            | while IFS= read -r -d '' f; do
+                base="$(basename "$f")"
+                cp -f "$f" "release-installers/$base"
+              done
+          count="$(find release-installers -type f | wc -l | tr -d ' ')"
+          if [[ "$count" -eq 0 ]]; then
+            echo "error: no installer bundles in artifacts" >&2
+            find release-assets -type f | head -50 >&2 || true
+            exit 1
+          fi
+          echo "Installers staged ($count):"
+          ls -la release-installers/
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: release-assets/**
+          files: release-installers/*
           draft: true
           generate_release_notes: true
         env:
