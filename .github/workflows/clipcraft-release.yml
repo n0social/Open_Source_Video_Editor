@@ -132,10 +132,12 @@ jobs:
             clipcraft/src-tauri/target/${{ matrix.rust_target }}/release/bundle/**/*
             clipcraft/src-tauri/target/release/bundle/**/*
 
-  # Attach bundles only when triggered by a version tag (not manual dispatch alone).
+  # Tag push publishes installers; manual dispatch also publishes when ref input is a v* tag.
   publish-github-release:
     needs: build-tauri
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.event.inputs.ref, 'v'))
     runs-on: ubuntu-22.04
     steps:
       - name: Download all build artifacts
