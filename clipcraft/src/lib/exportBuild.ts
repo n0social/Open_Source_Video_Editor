@@ -40,7 +40,8 @@ export function buildV1ExportClips(v1: TimelineTrackItem[]): ExportClipWire[] {
   return timelineClipsOnly(v1).map((clip) => {
     const wire = timelineClipToExportWire(clip);
     if (clip.audioLink === "detached") {
-      return { ...wire, audio_muted: true };
+      const { a1_effects: _bedFx, ...trimmed } = wire;
+      return { ...trimmed, audio_muted: true };
     }
     return wire;
   });

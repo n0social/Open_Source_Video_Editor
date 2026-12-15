@@ -59,6 +59,9 @@ pub struct ClipEffectParams {
   pub right_percent: Option<f64>,
   pub top_percent: Option<f64>,
   pub bottom_percent: Option<f64>,
+  pub cutoff_hz: Option<f64>,
+  pub threshold_db: Option<f64>,
+  pub ratio: Option<f64>,
 }
 
 /// Stacked clip effect (Pack 1+); applied after transform/color on export.
