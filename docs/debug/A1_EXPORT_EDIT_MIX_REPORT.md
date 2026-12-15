@@ -4,7 +4,7 @@ Branch: `cursor/a1-export-edit-mix-8a33` (base `cursor/clipcraft-mvp-8a33`)
 
 ## Selection model (how `selectedClipId` works)
 
-ClipCraft uses a **single** timeline selection id, not separate V1/A1 ids.
+RenderEdit Studio uses a **single** timeline selection id, not separate V1/A1 ids.
 
 | Concept | Behavior |
 |--------|----------|

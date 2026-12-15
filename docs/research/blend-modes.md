@@ -1,4 +1,4 @@
-# Blend modes — research for ClipCraft
+# Blend modes — research for RenderEdit Studio
 
 **Status:** Research · **Branch:** `cursor/research-blend-modes-8a33`  
 **Audience:** Compositing (S9), playback (S4), export (S6) implementers  
@@ -10,7 +10,7 @@
 
 Blend modes control how a **foreground** layer (upper track / clip) combines with whatever is **already in the composite buffer** (lower tracks and background), typically on a per-pixel basis in **normalized RGB** (0–1 or 0–255). Resolve and Premiere expose the same *family* of modes as Photoshop/CSS: luminance blends (Multiply, Screen), contrast blends (Overlay, Soft Light), component blends (Hue, Color, Luminosity), and others.
 
-ClipCraft’s **V1.x plan** separates concerns:
+RenderEdit Studio’s **V1.x plan** separates concerns:
 
 | Milestone | Blend / opacity scope |
 |-----------|------------------------|
@@ -29,9 +29,9 @@ ClipCraft’s **V1.x plan** separates concerns:
 | App | Location | Notes |
 |-----|----------|-------|
 | **Premiere Pro** | Effect Controls → **Opacity** → **Blend Mode** | Applies to the clip on its video track; composite order = track stacking (V1 bottom, higher tracks on top). |
-| **DaVinci Resolve** | Inspector → **Composite** → **Composite Mode** (Edit page) | Same conceptual stack; Fusion page uses separate merge tools (out of ClipCraft V1.x scope). |
+| **DaVinci Resolve** | Inspector → **Composite** → **Composite Mode** (Edit page) | Same conceptual stack; Fusion page uses separate merge tools (out of RenderEdit Studio V1.x scope). |
 
-Both assume **linear-ish display workflow** in the UI but operate on **display-referred** clip pixels in practice (imported video is usually already gamma-encoded). Pro apps still produce predictable, repeatable results; ClipCraft should document that we composite in **8-bit sRGB-like space** unless we add explicit linear/lighting pipeline later.
+Both assume **linear-ish display workflow** in the UI but operate on **display-referred** clip pixels in practice (imported video is usually already gamma-encoded). Pro apps still produce predictable, repeatable results; RenderEdit Studio should document that we composite in **8-bit sRGB-like space** unless we add explicit linear/lighting pipeline later.
 
 ### 2.2 Opacity vs blend mode
 
@@ -44,11 +44,11 @@ Order in a typical clip stack (bottom → top):
 
 1. Decode frame  
 2. **Transform** (scale, position, rotation)  
-3. **Color** (brightness / contrast / saturation in ClipCraft V1.13)  
+3. **Color** (brightness / contrast / saturation in RenderEdit Studio V1.13)  
 4. **Opacity**  
 5. **Blend** into composite below  
 
-ClipCraft should keep this order aligned with inspector tabs (Transform → Color → Video) to match user expectations from Premiere/Resolve.
+RenderEdit Studio should keep this order aligned with inspector tabs (Transform → Color → Video) to match user expectations from Premiere/Resolve.
 
 ### 2.3 Mode catalog (grouped)
 
@@ -126,7 +126,7 @@ Premiere’s dropdown is a **subset** of the full Photoshop list; Resolve is **s
  (single active clip per time, or layered if supported later)
 ```
 
-For ClipCraft **V1.16**:
+For RenderEdit Studio **V1.16**:
 
 - One **active** clip per track at a given timeline time (no crossfade on V2 until transitions ship on that track).
 - **V2** paints over **V1** with **Normal** and \(\alpha = 1\) initially.
@@ -134,7 +134,7 @@ For ClipCraft **V1.16**:
 
 ---
 
-## 3. Implementation options for ClipCraft
+## 3. Implementation options for RenderEdit Studio
 
 ### 3.1 Program monitor preview
 
@@ -153,7 +153,7 @@ Today the app uses an HTML **`<video>`** element for program preview (`clipcraft
 
 ### 3.2 Export (FFmpeg / libavfilter)
 
-ClipCraft export today (`clipcraft/src-tauri/src/ffmpeg.rs`) is **per-clip trim + concat** without a compositing graph. Multi-track export will use **filter_complex**.
+RenderEdit Studio export today (`clipcraft/src-tauri/src/ffmpeg.rs`) is **per-clip trim + concat** without a compositing graph. Multi-track export will use **filter_complex**.
 
 | Building block | Role |
 |----------------|------|
@@ -162,9 +162,9 @@ ClipCraft export today (`clipcraft/src-tauri/src/ffmpeg.rs`) is **per-clip trim 
 | **`format=gbrpf32le`** (optional) | Higher precision intermediate for chained blends; slower. |
 | **`scale` / `pad` / `rotate`** | Transform before blend (PiP, `B-1.17-03`). |
 
-**Mapping ClipCraft enum → FFmpeg `blend` mode** (initial):
+**Mapping RenderEdit Studio enum → FFmpeg `blend` mode** (initial):
 
-| ClipCraft mode | FFmpeg `blend` `all_mode` |
+| RenderEdit Studio mode | FFmpeg `blend` `all_mode` |
 |----------------|---------------------------|
 | Normal | Use `overlay` with alpha, not `blend=normal` (performance) |
 | Multiply | `multiply` |
@@ -212,7 +212,7 @@ ffmpeg -i v1.mp4 -i v2.mp4 -filter_complex "
 
 ---
 
-## 4. Feasibility in ClipCraft V1.x
+## 4. Feasibility in RenderEdit Studio V1.x
 
 ### 4.1 Editor model (S3)
 
@@ -316,4 +316,4 @@ Create a small **still suite** under `clipcraft/testdata/blend/` (do not commit 
 - Blackmagic: Edit page Inspector → Composite mode.  
 - FFmpeg filters: [`blend`](https://ffmpeg.org/ffmpeg-filters.html#blend), [`overlay`](https://ffmpeg.org/ffmpeg-filters.html#overlay).  
 - CSS: [`mix-blend-mode`](https://developer.mozilla.org/en-US/docs/Web/CSS/mix-blend-mode) (preview only; not authoritative for export).  
-- ClipCraft: `docs/BUILDSET.md` (V1.13, V1.16, S9), `docs/FEATURES.md`, `docs/FFMPEG.md`, `clipcraft/src-tauri/src/ffmpeg.rs`.
+- RenderEdit Studio: `docs/BUILDSET.md` (V1.13, V1.16, S9), `docs/FEATURES.md`, `docs/FFMPEG.md`, `clipcraft/src-tauri/src/ffmpeg.rs`.

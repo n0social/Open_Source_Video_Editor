@@ -1,6 +1,6 @@
 # FFmpeg bundling (B-1.20-01)
 
-ClipCraft uses **FFmpeg** and **ffprobe** for import probing and timeline export. The Rust layer (`clipcraft/src-tauri/src/ffmpeg.rs`) resolves them **bundled-first**, then falls back to **`PATH`**.
+RenderEdit Studio uses **FFmpeg** and **ffprobe** for import probing and timeline export. The Rust layer (`clipcraft/src-tauri/src/ffmpeg.rs`) resolves them **bundled-first**, then falls back to **`PATH`**.
 
 ## Target layout (all platforms)
 
@@ -34,7 +34,7 @@ See `bundled_binary_candidates()` in `ffmpeg.rs` for the exact search list.
 | **CI ship smoke** (`linux-tauri-smoke`) | PRs touching bundler / Tauri | Staged under `src-tauri/binaries/<triple>/` → **`bundle.resources`** → `.deb` | `bundle-ffmpeg.sh` → `tauri build` → `verify-bundled-ffmpeg.sh` |
 | **Release matrix** (`clipcraft-release.yml`) | Tags / manual release | Same as ship smoke per OS triple | OS FFmpeg → `bundle-ffmpeg.sh` with `TARGET=<triple>` → `tauri build` |
 
-**Ship path (installers):** never commit binaries. CI/release copies FFmpeg into `src-tauri/binaries/<triple>/` immediately before `tauri build`. Tauri copies `binaries/` into the app bundle (e.g. Linux `.deb`: `usr/lib/ClipCraft/binaries/<triple>/`). At runtime the Rust resolver checks bundled locations (including `TAURI_RESOURCE_DIR`) before `PATH`.
+**Ship path (installers):** never commit binaries. CI/release copies FFmpeg into `src-tauri/binaries/<triple>/` immediately before `tauri build`. Tauri copies `binaries/` into the app bundle (e.g. Linux `.deb`: `usr/lib/RenderEdit Studio/binaries/<triple>/`). At runtime the Rust resolver checks bundled locations (including `TAURI_RESOURCE_DIR`) before `PATH`.
 
 **Dev path:** install FFmpeg on the host; optional `./clipcraft/scripts/bundle-ffmpeg.sh` to mimic packaged layout under `src-tauri/binaries/<host-triple>/`.
 

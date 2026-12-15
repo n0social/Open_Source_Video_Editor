@@ -54,9 +54,9 @@ CI/release upload steps glob both `target/<triple>/release/bundle/**` and `targe
 ## Tagging a release
 
 1. Merge integration branch `cursor/clipcraft-mvp-8a33`.
-2. Ensure **ClipCraft CI** is green (includes Linux Tauri smoke).
+2. Ensure **RenderEdit Studio CI** is green (includes Linux Tauri smoke).
 3. Tag from the commit to ship, e.g. `v0.20.0-mvp` (MVP integration — see [`SHIP_V1.20.md`](./SHIP_V1.20.md)) or `clipcraft/scripts/tag-mvp-release.sh`.
-4. Watch **ClipCraft Release** — matrix artifacts upload to the draft release on tag push.
+4. Watch **RenderEdit Studio Release** — matrix artifacts upload to the draft release on tag push.
 5. Publish the draft after smoke-testing one installer per platform.
 
 **B-0-02** is **complete** for Train A when a tagged release run uploads installers successfully; until then, the Linux smoke job proves the bundler path on every PR.

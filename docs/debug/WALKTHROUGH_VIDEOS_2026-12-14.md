@@ -1,4 +1,4 @@
-# Walkthrough videos — ClipCraft MVP (2026-12-14)
+# Walkthrough videos — RenderEdit Studio MVP (2026-12-14)
 
 Captured against **`cursor/clipcraft-mvp-8a33`** at **`52f068000e52bfa7c7f4c04efc6e19f3ebed0a7e`** (`npm run build` clean; desktop via existing `npm run tauri dev` in tmux, session `clipcraft-demo` / `clipcraft-tauri-dev`). Sample media: `/tmp/clipcraft_test_demo.mp4`, `/tmp/out1.mp4`, `/tmp/media/a.mp4` (ffmpeg `testsrc` + `sine` or prior fixtures). UI driven with `xdotool`; recordings via `RecordScreen`.
 

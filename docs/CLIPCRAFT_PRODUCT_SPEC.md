@@ -1,14 +1,14 @@
-# ClipCraft — Product & Feature Specification
+# RenderEdit Studio — Product & Feature Specification
 
-**Status:** Living document · **Last updated:** 2026-12-12  
+**Status:** Living document · **Last updated:** 2026-12-15  
 **Audience:** Contributors, designers, and anyone evaluating what we are building  
-**Codename / app name:** ClipCraft (repo: [Open_Source_Video_Editor](https://github.com/n0social/Open_Source_Video_Editor))
+**Product name:** **RenderEdit Studio** (`clipcraft/` folder and crate id unchanged). **GitHub repo (target):** [Open_source_software](https://github.com/n0social/Open_source_software) (currently [Open_Source_Video_Editor](https://github.com/n0social/Open_Source_Video_Editor)).
 
 ---
 
 ## 1. Product vision
 
-ClipCraft is a **downloadable, open-source desktop video editor** for people who need something that is:
+RenderEdit Studio is a **downloadable, open-source desktop video editor** for people who need something that is:
 
 - **Easy to learn** — fewer panels and modes than pro suites, obvious next steps for common tasks
 - **Lightweight** — modest RAM/CPU use, fast to launch, no bundled bloatware
@@ -29,7 +29,7 @@ The north star: *“Import → arrange → slice → export” in minutes*, not 
 | **DaVinci Resolve** | Professional **layout grammar**: viewer on top or left, **timeline as the hero** at the bottom, dark workspace, clear separation between monitor and tracks, subtle panel chrome | Color page, Fusion, Fairlight depth; multi-page workflow; dense node UI |
 | **Adobe Premiere Pro** | **Simplified editing metaphor**: single primary timeline, familiar transport (JKL-style later), clip-focused inspector, friendly import/export affordances | Subscription cues, Creative Cloud integration, overwhelming effect libraries in v1 |
 
-**ClipCraft flavor:** Resolve’s **gravitas and structure**, Premiere’s **approachability** — one main Edit experience, no page-switching.
+**RenderEdit Studio flavor:** Resolve’s **gravitas and structure**, Premiere’s **approachability** — one main Edit experience, no page-switching.
 
 ### 2.2 Layout (target)
 
@@ -293,7 +293,7 @@ Documented so expectations match FFmpeg reality:
 3. **Post-split selection** — left vs right segment.
 4. **FFmpeg bundling** — ship in installer vs require user install with wizard.
 5. **Project save in v1.0** — ship without save or slip a minimal `.clipcraft.json` into MVP.
-6. **Public name** — ClipCraft vs tying to repo name Open Source Video Editor.
+6. **Public name** — **Resolved:** product **RenderEdit Studio**; GitHub repo target **Open_source_software** (rename requires repo admin).
 
 ---
 

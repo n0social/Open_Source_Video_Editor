@@ -1,6 +1,6 @@
-# Open Source Video Editor
+# RenderEdit Studio
 
-A lightweight **offline** desktop video editor — no ads, no watermarks, no required internet.
+Open-source **offline** desktop video editor — no ads, no watermarks, no required internet. (GitHub repo slug is still [`Open_Source_Video_Editor`](https://github.com/n0social/Open_Source_Video_Editor) until renamed to **Open_source_software**.)
 
 - **[Full buildset](docs/BUILDSET.md)** (V1.0–V1.20 implementation plan)
 - **[Build order](docs/BUILD_ORDER.md)** (immediate V1.0 sprint)

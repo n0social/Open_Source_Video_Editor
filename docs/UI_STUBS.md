@@ -40,7 +40,7 @@ Tabs are clickable; bodies reuse the same gate rules as trim.
 
 ## Tokens
 
-Stub surfaces use ClipCraft tokens from [`tokens.css`](../clipcraft/src/tokens.css) via `App.css` (`--cc-*`).
+Stub surfaces use RenderEdit Studio tokens from [`tokens.css`](../clipcraft/src/tokens.css) via `App.css` (`--cc-*`).
 
 ## Related docs
 
