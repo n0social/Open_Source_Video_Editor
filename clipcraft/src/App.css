@@ -1427,6 +1427,20 @@ body {
   );
 }
 
+.waveform-strip--loading {
+  animation: waveform-strip-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes waveform-strip-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .waveform-strip__trace {
   fill: none;
   stroke: rgba(120, 220, 170, 0.92);
@@ -1699,6 +1713,78 @@ body {
   opacity: 0.85;
 }
 
+.clip-fx-badge {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  z-index: 2;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cc-accent) 75%, black);
+  color: var(--cc-text-on-accent, #fff);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.effects-stack {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.effects-stack__row {
+  border: 1px solid var(--cc-border);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  background: var(--cc-surface-raised, rgba(255, 255, 255, 0.03));
+}
+
+.effects-stack__row-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.effects-stack__enable {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1;
+  font-size: 0.82rem;
+}
+
+.effects-stack__row-actions {
+  display: flex;
+  gap: 0.1rem;
+  margin-left: auto;
+}
+
+.effects-stack__params {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--cc-border);
+}
+
+.effects-stack__add {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.effects-stack__add .stub-control {
+  flex: 1;
+  min-width: 10rem;
+}
+
 .clip-block.selected {
   background: var(--cc-clip-selected);
   border-color: var(--cc-border-strong);
@@ -1940,6 +2026,67 @@ body {
 
 .about-dialog__settings-hint {
   margin: 0;
+}
+
+.settings-dialog {
+  max-width: 28rem;
+  text-align: left;
+}
+
+.settings-dialog__section {
+  margin: 0 0 1rem;
+  padding: 0 0 0.75rem;
+  border-bottom: 1px solid var(--border-subtle, #526d82);
+}
+
+.settings-dialog__section:last-of-type {
+  border-bottom: none;
+}
+
+.settings-dialog__heading {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.5rem;
+  color: var(--cc-text-muted);
+}
+
+.settings-dialog__field {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.settings-dialog__select {
+  width: 100%;
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle, #526d82);
+  background: var(--surface-elevated, #27374d);
+  color: inherit;
+  margin-bottom: 0.35rem;
+}
+
+.settings-dialog__hint {
+  margin: 0 0 0.5rem;
+}
+
+.settings-dialog__checkbox {
+  margin-top: 0.5rem;
+}
+
+.settings-dialog__path {
+  word-break: break-all;
+  font-size: 0.75rem;
+}
+
+.settings-dialog__actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .about-dialog__ffmpeg {

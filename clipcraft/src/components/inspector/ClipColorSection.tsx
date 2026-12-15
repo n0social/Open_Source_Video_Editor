@@ -3,6 +3,12 @@ import {
   withClipVideoDefaults,
   type ClipColor,
 } from "../../clip-schema";
+import {
+  COLOR_LOOK_PRESETS,
+  colorForLookPreset,
+  detectColorLookPreset,
+  type ColorLookPresetId,
+} from "../../lib/colorLookPresets";
 import type { TimelineClip } from "../../types";
 
 type Props = {
@@ -13,6 +19,7 @@ type Props = {
 
 export function ClipColorSection({ clip, disabled = false, onChange }: Props) {
   const color = withClipVideoDefaults(clip).color;
+  const lookPreset = detectColorLookPreset(color);
 
   const patchColor = (partial: Partial<ClipColor>) => {
     onChange({
@@ -39,24 +46,33 @@ export function ClipColorSection({ clip, disabled = false, onChange }: Props) {
           Reset
         </button>
       </div>
-      <label
-        className="stub-control stub-control--readonly"
-        title="LUT / Looks — planned post-V1.20; not selectable yet"
-      >
+      <label className="stub-control">
         <span className="stub-control__label">Look (LUT)</span>
         <select
           className="stub-control__select"
-          disabled
-          value="None"
-          aria-readonly="true"
+          disabled={disabled}
+          value={lookPreset}
           aria-describedby="inspector-lut-hint"
+          onChange={(e) => {
+            const id = e.target.value as ColorLookPresetId;
+            if (id === "none" || id === "grayscale" || id === "cinematic") {
+              onChange({ color: colorForLookPreset(id) });
+            }
+          }}
         >
-          <option value="None">None — post-V1.20</option>
+          {COLOR_LOOK_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.label}
+            </option>
+          ))}
+          <option value="custom-lut" disabled>
+            Custom LUT file — post-MVP
+          </option>
         </select>
       </label>
       <p id="inspector-lut-hint" className="muted small inspector-section__hint">
-        LUT and Looks presets ship after V1.20. Sliders below adjust clip color today; export uses
-        the live values (preview is approximate).
+        Built-in looks set the color sliders below. Custom .cube LUT import is post-MVP; export uses
+        the live slider values (preview is approximate).
       </p>
       <ColorSlider
         label="Exposure"

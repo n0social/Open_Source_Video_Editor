@@ -6,11 +6,8 @@ import {
   writeAutosaveIntervalMinutes,
   type AutosaveIntervalMinutes,
 } from "../lib/projectSavePrefs";
+import { FEATURES_BLOB_URL, RELEASE_NOTES_BLOB_URL, REPO_URL } from "../lib/repoLinks";
 import { isTauri } from "../lib/tauri";
-
-const REPO_URL = "https://github.com/n0social/Open_Source_Video_Editor";
-const FEATURES_URL = `${REPO_URL}/blob/main/docs/FEATURES.md`;
-const RELEASE_NOTES_URL = `${REPO_URL}/blob/main/docs/SHIP_V1.20.md`;
 
 export type AboutDialogProps = {
   ffmpegLabel?: string;
@@ -94,11 +91,11 @@ export function AboutDialog({ ffmpegLabel, onClose, onAutosaveIntervalChange }: 
           </div>
         ) : null}
         <p className="small">
-          <a href={RELEASE_NOTES_URL} target="_blank" rel="noopener noreferrer">
+          <a href={RELEASE_NOTES_BLOB_URL} target="_blank" rel="noopener noreferrer">
             V1.20 release notes
           </a>
           {" · "}
-          <a href={FEATURES_URL} target="_blank" rel="noopener noreferrer">
+          <a href={FEATURES_BLOB_URL} target="_blank" rel="noopener noreferrer">
             Feature roadmap
           </a>
           {" · "}

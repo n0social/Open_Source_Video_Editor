@@ -1,4 +1,5 @@
 import { readAppDataJson, writeAppDataJson } from "./appStorage";
+import type { ExportQuality } from "../types";
 
 const PREFS_FILE = "prefs.json";
 
@@ -6,7 +7,52 @@ type ExportPrefs = {
   lastExportPath?: string;
   /** True while an export encode is running; left set if the app exits before `markExportSessionEnded`. */
   exportInProgress?: boolean;
+  defaultExportQuality?: ExportQuality;
+  defaultNormalizePeak?: boolean;
+  defaultWriteChapters?: boolean;
 };
+
+const EXPORT_QUALITIES: ExportQuality[] = ["high", "balanced", "compact"];
+
+function normalizeExportQuality(raw: unknown): ExportQuality {
+  if (typeof raw === "string" && EXPORT_QUALITIES.includes(raw as ExportQuality)) {
+    return raw as ExportQuality;
+  }
+  return "balanced";
+}
+
+export type ExportDefaults = {
+  quality: ExportQuality;
+  normalizePeak: boolean;
+  writeChapters: boolean;
+  lastExportPath: string | null;
+};
+
+export async function readExportDefaults(): Promise<ExportDefaults> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  return {
+    quality: normalizeExportQuality(prefs.defaultExportQuality),
+    normalizePeak: Boolean(prefs.defaultNormalizePeak),
+    writeChapters: Boolean(prefs.defaultWriteChapters),
+    lastExportPath: prefs.lastExportPath ?? null,
+  };
+}
+
+export async function writeExportDefaults(
+  patch: Partial<Pick<ExportDefaults, "quality" | "normalizePeak" | "writeChapters">>,
+): Promise<void> {
+  const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
+  await writeAppDataJson(PREFS_FILE, {
+    ...prefs,
+    ...(patch.quality !== undefined
+      ? { defaultExportQuality: normalizeExportQuality(patch.quality) }
+      : {}),
+    ...(patch.normalizePeak !== undefined
+      ? { defaultNormalizePeak: patch.normalizePeak }
+      : {}),
+    ...(patch.writeChapters !== undefined ? { defaultWriteChapters: patch.writeChapters } : {}),
+  });
+}
 
 function parentDir(filePath: string): string | null {
   const idx = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));

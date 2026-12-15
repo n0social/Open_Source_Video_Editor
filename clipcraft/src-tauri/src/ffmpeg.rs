@@ -1,4 +1,4 @@
-use crate::clip_schema::{ClipColor, ClipEffectStub, ClipTransform};
+use crate::clip_schema::{ClipColor, ClipEffectParams, ClipEffectStub, ClipTransform};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -181,6 +181,32 @@ fn clip_speed_video_filter_fragment(speed_percent: f64) -> Option<String> {
   }
   let factor = 100.0 / speed_percent.clamp(1.0, 1000.0);
   Some(format!("setpts={}*PTS", filter_float(factor)))
+}
+
+/// True when export output may carry non-muted audio from V1 segments or A1 mix.
+pub(crate) fn export_timeline_has_audible_audio(
+  clips: &[ExportClip],
+  a1_mix: &[ExportA1MixClip],
+  clip_probes: &[MediaProbe],
+) -> bool {
+  for (clip, probe) in clips.iter().zip(clip_probes.iter()) {
+    if probe.has_audio && !clip.audio_muted {
+      return true;
+    }
+  }
+  for clip in a1_mix {
+    if clip.audio_muted {
+      continue;
+    }
+    if clip.source_path.is_empty() {
+      continue;
+    }
+    if clip.trim_out_secs <= clip.trim_in_secs {
+      continue;
+    }
+    return true;
+  }
+  false
 }
 
 fn segment_audio_filter(clip: &ExportClip) -> Option<String> {
@@ -392,10 +418,93 @@ fn segment_video_filter_chain(
     chain.push(color);
   }
 
+  if let Some(fx) = clip_effects_filter_fragment(&clip.effects) {
+    chain.push(fx);
+  }
+
   if chain.is_empty() {
     None
   } else {
     Some(chain.join(","))
+  }
+}
+
+fn effect_param_f64(params: &ClipEffectParams, key: &str, default: f64) -> f64 {
+  let v = match key {
+    "sigma" => params.sigma,
+    "strength" => params.strength,
+    "block_size" => params.block_size,
+    "levels" => params.levels,
+    "left_percent" => params.left_percent,
+    "right_percent" => params.right_percent,
+    "top_percent" => params.top_percent,
+    "bottom_percent" => params.bottom_percent,
+    _ => None,
+  };
+  v.unwrap_or(default)
+}
+
+fn single_effect_filter_fragment(effect: &ClipEffectStub) -> Option<String> {
+  if !effect.enabled {
+    return None;
+  }
+  let p = &effect.params;
+  match effect.kind.as_str() {
+    "gblur" => {
+      let sigma = effect_param_f64(p, "sigma", 4.0).clamp(0.5, 32.0);
+      Some(format!("gblur=sigma={}", filter_float(sigma)))
+    }
+    "noise" => {
+      let strength = effect_param_f64(p, "strength", 12.0).clamp(1.0, 80.0);
+      Some(format!(
+        "noise=alls={}:allf=t+u",
+        filter_float(strength.round())
+      ))
+    }
+    "pixelize" => {
+      let block = effect_param_f64(p, "block_size", 16.0).clamp(4.0, 64.0).round();
+      let n = block as i32;
+      Some(format!(
+        "scale=iw/{n}:ih/{n},scale={n}*iw:{n}*ih:flags=neighbor"
+      ))
+    }
+    "posterize" => {
+      let levels = effect_param_f64(p, "levels", 6.0).clamp(2.0, 32.0).round();
+      let q = (256.0 / levels).max(1.0);
+      Some(format!(
+        "geq=r='floor(r(X,Y)/{q})*{q}':g='floor(g(X,Y)/{q})*{q}':b='floor(b(X,Y)/{q})*{q}'",
+        q = filter_float(q)
+      ))
+    }
+    "crop" => {
+      let left = effect_param_f64(p, "left_percent", 0.0).clamp(0.0, 45.0);
+      let right = effect_param_f64(p, "right_percent", 0.0).clamp(0.0, 45.0);
+      let top = effect_param_f64(p, "top_percent", 0.0).clamp(0.0, 45.0);
+      let bottom = effect_param_f64(p, "bottom_percent", 0.0).clamp(0.0, 45.0);
+      if left + right >= 89.5 || top + bottom >= 89.5 {
+        return None;
+      }
+      Some(format!(
+        "crop=iw*(1-{lp}-{rp})/100:ih*(1-{tp}-{bp})/100:iw*{lp}/100:ih*{tp}/100",
+        lp = filter_float(left),
+        rp = filter_float(right),
+        tp = filter_float(top),
+        bp = filter_float(bottom),
+      ))
+    }
+    _ => None,
+  }
+}
+
+fn clip_effects_filter_fragment(effects: &[ClipEffectStub]) -> Option<String> {
+  let parts: Vec<String> = effects
+    .iter()
+    .filter_map(single_effect_filter_fragment)
+    .collect();
+  if parts.is_empty() {
+    None
+  } else {
+    Some(parts.join(","))
   }
 }
 
@@ -460,6 +569,10 @@ fn overlay_segment_video_filter_chain(
 
   if let Some(color) = clip_color_filter_fragment(&clip.color) {
     chain.push(color);
+  }
+
+  if let Some(fx) = clip_effects_filter_fragment(&clip.effects) {
+    chain.push(fx);
   }
 
   if chain.is_empty() {
@@ -1287,6 +1400,9 @@ fn hard_concat_two(
   merge_segments_via_concat(&list_path, &out.to_string_lossy(), quality, false)
 }
 
+/// Blend two fully rendered clip segments at the edit (xfade/acrossfade).
+/// Each input already includes that clip's transform/color/effects chain — transitions are not
+/// part of `segment_video_filter_chain`.
 fn merge_pair_with_xfade(
   left: &Path,
   right: &Path,
@@ -1697,7 +1813,7 @@ where
     mix_a1_clips_on_export(output_path, a1_mix, &quality)?;
   }
 
-  if normalize_peak {
+  if normalize_peak && export_timeline_has_audible_audio(clips, a1_mix, &clip_probes) {
     on_progress(ExportProgress {
       phase: "normalize".into(),
       current: 1,
@@ -2128,6 +2244,60 @@ mod tests {
   }
 
   #[test]
+  fn segment_video_filter_chain_includes_gblur_effect() {
+    let clip = ExportClip {
+      effects: vec![ClipEffectStub {
+        id: "fx-1".into(),
+        kind: "gblur".into(),
+        enabled: true,
+        params: ClipEffectParams {
+          sigma: Some(6.0),
+          ..Default::default()
+        },
+      }],
+      ..Default::default()
+    };
+    let vf = segment_video_filter_chain(&clip, &ExportSequenceSettings::default()).expect("vf");
+    assert!(vf.contains("gblur=sigma=6"), "{vf}");
+  }
+
+  #[test]
+  fn clip_effects_skips_disabled_and_unknown() {
+    let clip = ExportClip {
+      effects: vec![
+        ClipEffectStub {
+          id: "a".into(),
+          kind: "gblur".into(),
+          enabled: false,
+          params: ClipEffectParams {
+            sigma: Some(10.0),
+            ..Default::default()
+          },
+        },
+        ClipEffectStub {
+          id: "b".into(),
+          kind: "unknown_fx".into(),
+          enabled: true,
+          ..Default::default()
+        },
+        ClipEffectStub {
+          id: "c".into(),
+          kind: "noise".into(),
+          enabled: true,
+          params: ClipEffectParams {
+            strength: Some(20.0),
+            ..Default::default()
+          },
+        },
+      ],
+      ..Default::default()
+    };
+    let fx = clip_effects_filter_fragment(&clip.effects).expect("fx");
+    assert!(!fx.contains("gblur"), "{fx}");
+    assert!(fx.contains("noise=alls=20"), "{fx}");
+  }
+
+  #[test]
   fn segment_video_filter_chain_includes_setpts_for_speed() {
     let clip = ExportClip {
       speed_percent: 200.0,
@@ -2141,6 +2311,59 @@ mod tests {
   fn clip_rotation_filter_uses_transpose_for_90() {
     let rot = clip_rotation_filter_fragment(90.0).expect("rot");
     assert_eq!(rot, "transpose=1");
+  }
+
+  #[test]
+  fn export_timeline_has_audible_audio_respects_mute_and_a1() {
+    let probe_video_only = MediaProbe {
+      duration_secs: 1.0,
+      width: Some(320),
+      height: Some(240),
+      video_fps: None,
+      rotation_deg: None,
+      has_audio: false,
+      has_video: true,
+    };
+    let probe_with_audio = MediaProbe {
+      has_audio: true,
+      ..probe_video_only.clone()
+    };
+    let clip_muted = ExportClip {
+      audio_muted: true,
+      ..Default::default()
+    };
+    let clip_unmuted = ExportClip {
+      audio_muted: false,
+      ..Default::default()
+    };
+    assert!(!export_timeline_has_audible_audio(
+      &[clip_muted.clone()],
+      &[],
+      &[probe_with_audio.clone()],
+    ));
+    assert!(!export_timeline_has_audible_audio(
+      &[clip_unmuted.clone()],
+      &[],
+      &[probe_video_only.clone()],
+    ));
+    assert!(export_timeline_has_audible_audio(
+      &[clip_unmuted],
+      &[],
+      &[probe_with_audio],
+    ));
+    let a1 = ExportA1MixClip {
+      source_path: "/tmp/a.wav".into(),
+      trim_in_secs: 0.0,
+      trim_out_secs: 1.0,
+      audio_muted: false,
+      ..Default::default()
+    };
+    assert!(export_timeline_has_audible_audio(&[], &[a1.clone()], &[]));
+    let a1_muted = ExportA1MixClip {
+      audio_muted: true,
+      ..a1
+    };
+    assert!(!export_timeline_has_audible_audio(&[], &[a1_muted], &[]));
   }
 
   #[test]

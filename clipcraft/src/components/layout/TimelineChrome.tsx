@@ -4,6 +4,7 @@ import { BIN_ASSET_DRAG_MIME } from "./MediaBinPanel";
 import { collectSnapTargets, snapTimelineTime } from "../../lib/snap";
 import { pxPerSecFromZoomPercent, zoomPercentFromWheel } from "../../lib/timelineConstants";
 import { isA1Clip } from "../../lib/a1Track";
+import { clipHasFxBadge, enabledEffectCount } from "../../lib/clipEffects";
 import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../../lib/timelineTrack";
 import { buildV1TimelineLayout, framesFromSecs } from "../../lib/transitions";
 import { buildV2TimelineLayout } from "../../lib/v2Track";
@@ -73,6 +74,8 @@ export type TimelineChromeProps = {
   onSnapChange: (enabled: boolean) => void;
   activeTool: TimelineTool;
   onActiveToolChange: (tool: TimelineTool) => void;
+  canUseCropTool?: boolean;
+  onCropTool?: () => void;
   canTrim: boolean;
   onSelect: (id: string) => void;
   onScrub: (t: number) => void;
@@ -166,6 +169,8 @@ export function TimelineChrome({
   onSnapChange,
   activeTool,
   onActiveToolChange,
+  canUseCropTool = false,
+  onCropTool,
   canTrim,
   onSelect,
   onScrub,
@@ -491,6 +496,8 @@ export function TimelineChrome({
               id === "slip" ||
               id === "slide" ||
               id === "text";
+            const isCropTool = id === "crop";
+            const toolEnabled = isCoreTool || (isCropTool && canUseCropTool);
             const active = isCoreTool && activeTool === id;
             return (
               <button
@@ -498,7 +505,11 @@ export function TimelineChrome({
                 type="button"
                 className={`timeline-tools__btn ${active ? "timeline-tools__btn--active" : ""}`}
                 title={
-                  id === "razor"
+                  id === "crop"
+                    ? canUseCropTool
+                      ? `${tool.label} — open Effects crop on selected V clip`
+                      : `${tool.label} — select a V1/V2 clip (program focus)`
+                    : id === "razor"
                     ? `${tool.label} — click a clip to split`
                     : id === "hand"
                       ? `${tool.label} — drag to pan · middle-mouse drag`
@@ -518,8 +529,12 @@ export function TimelineChrome({
                 }
                 aria-label={tool.label}
                 aria-pressed={isCoreTool ? active : undefined}
-                disabled={!isCoreTool}
+                disabled={!toolEnabled}
                 onClick={() => {
+                  if (isCropTool) {
+                    onCropTool?.();
+                    return;
+                  }
                   if (isCoreTool) onActiveToolChange(id as TimelineTool);
                 }}
               >
@@ -595,7 +610,14 @@ export function TimelineChrome({
               onA1SoloChange ? () => onA1SoloChange(!a1Solo) : undefined
             }
           />
-          <TrackHeader id="A2" type="audio" disabled muted label="Audio 2" rowHeight={trackRowH} />
+          <TrackHeader
+            id="A2"
+            type="audio"
+            disabled
+            label="Future track"
+            rowHeight={trackRowH}
+            hideTrackControls
+          />
         </div>
         <div
           ref={scrollRef}
@@ -775,6 +797,17 @@ export function TimelineChrome({
                             <span className="clip-thumb clip-thumb--placeholder" aria-hidden />
                           )}
                           <span className="clip-label">{clip.label}</span>
+                          {clipHasFxBadge(clip) ? (
+                            <span
+                              className="clip-fx-badge"
+                              aria-label={`${enabledEffectCount(clip.effects)} effects on clip`}
+                            >
+                              FX
+                              {enabledEffectCount(clip.effects) > 0
+                                ? ` ${enabledEffectCount(clip.effects)}`
+                                : ""}
+                            </span>
+                          ) : null}
                         </button>
                       </div>
                     );
@@ -923,6 +956,17 @@ export function TimelineChrome({
                         <span className="clip-thumb clip-thumb--placeholder" aria-hidden />
                       )}
                       <span className="clip-label">{clip.label}</span>
+                      {clipHasFxBadge(clip) ? (
+                        <span
+                          className="clip-fx-badge"
+                          aria-label={`${enabledEffectCount(clip.effects)} effects on clip`}
+                        >
+                          FX
+                          {enabledEffectCount(clip.effects) > 0
+                            ? ` ${enabledEffectCount(clip.effects)}`
+                            : ""}
+                        </span>
+                      ) : null}
                       {asset && !asset.hasVideo && (
                         <span className="clip-audio-badge" aria-hidden>
                           ♪
@@ -1018,7 +1062,7 @@ export function TimelineChrome({
                         ev.stopPropagation();
                         onSelectTransition?.(transition.id);
                       }}
-                      title={`Cross dissolve ${durationSecs.toFixed(2)}s`}
+                      title={`Cross dissolve at cut (${durationSecs.toFixed(2)}s overlap)`}
                     >
                       Fade
                     </button>
@@ -1237,6 +1281,7 @@ function TrackHeader({
   locked,
   onToggleHidden,
   onToggleLocked,
+  hideTrackControls = false,
   rowHeight = TRACK_ROW_COMPACT,
 }: {
   id: string;
@@ -1253,6 +1298,7 @@ function TrackHeader({
   locked?: boolean;
   onToggleHidden?: () => void;
   onToggleLocked?: () => void;
+  hideTrackControls?: boolean;
   rowHeight?: number;
 }) {
   return (
@@ -1274,6 +1320,7 @@ function TrackHeader({
           {expanded ? "▾" : "▸"}
         </button>
       )}
+      {hideTrackControls ? null : (
       <span className="track-header__icons">
         {onToggleLocked ? (
           <button
@@ -1331,6 +1378,7 @@ function TrackHeader({
           </button>
         )}
       </span>
+      )}
     </div>
   );
 }

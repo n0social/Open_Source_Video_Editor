@@ -44,8 +44,9 @@ export function InspectorTransitionsTab({
         <strong>Transitions</strong>
       </p>
       <p className="muted small inspector-chrome__hint">
-        Cross dissolve between adjacent clips (default {DEFAULT_CROSS_DISSOLVE_FRAMES} frames). Audio
-        crossfade is applied on export.
+        A transition belongs to the <strong>cut</strong> between two adjacent V1 clips (outgoing
+        tail + incoming head), not the per-clip filter stack on the Effects tab. Default{" "}
+        {DEFAULT_CROSS_DISSOLVE_FRAMES} frames. Audio crossfade is applied on export.
       </p>
 
       {active ? (

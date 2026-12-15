@@ -71,6 +71,10 @@ export interface TimelineClip extends ClipAudioMix {
   transform?: ClipTransform;
   color?: ClipColor;
   video?: ClipVideo;
+  /**
+   * Per-clip video filter stack (V1 / V2 media clips only). Order matches export.
+   * Not used for cut transitions — those live in the sequence `transitions[]` array.
+   */
   effects?: ClipEffectStub[];
   /** V1.18: playback speed on timeline (100 = realtime). */
   speedPercent?: number;
@@ -104,10 +108,16 @@ export type TimelineGap = {
 
 export type TimelineTrackItem = TimelineClip | TextTimelineClip | TimelineGap;
 
+/**
+ * Cut transition on V1 between two adjacent timeline clips (outgoing tail + incoming head).
+ * Stored on the sequence, not on `TimelineClip.effects`. Export blends pre-rendered segments.
+ */
 export type CrossDissolveTransition = {
   id: string;
   type: "crossDissolve";
+  /** Outgoing clip at the edit point (must be immediately before `trailingClipId` on V1). */
   leadingClipId: string;
+  /** Incoming clip at the edit point. */
   trailingClipId: string;
   durationFrames: number;
 };

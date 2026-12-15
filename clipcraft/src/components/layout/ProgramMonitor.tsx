@@ -244,7 +244,8 @@ export function ProgramMonitor({
   }, [isPlaying, context, playbackRate]);
 
   const hasPicture = context != null || overlayContext != null;
-  const transportDisabled = !hasPicture || duration <= 0;
+  /** Scrub/play work on the whole sequence timeline, including gaps between clips. */
+  const transportDisabled = duration <= 0;
   const contextTextClip =
     context && isTextClip(context.clip) ? context.clip : null;
   const clipVideo =

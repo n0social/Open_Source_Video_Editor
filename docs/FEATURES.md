@@ -6,6 +6,8 @@ What the **open-source offline video editor** in this repo will include. We take
 
 **Implementation plan:** [`BUILDSET.md`](./BUILDSET.md) maps every item below to build tasks and versions.
 
+**FAQ (in-app help):** [`FAQ.md`](./FAQ.md) — opened from the **?** button in the editor title bar.
+
 ---
 
 ## Research baseline: what “basics” mean in Premiere & Resolve
@@ -365,9 +367,31 @@ We update checkboxes as each version ships. Versions are **sequential**; patch r
 
 ---
 
+## Post-MVP — Effects Pack 1
+
+_Inspector Effects tab stack + timeline FX badge; FFmpeg export (`cursor/effects-pack1-8a33`)._
+
+- [x] Reorderable **effects stack** on Effects tab (add / remove / enable / per-effect params)
+- [x] **FX badge** on timeline clips when the stack is non-empty (or non-100% speed)
+- [x] **Gaussian blur** (`gblur`), **noise**, **mosaic** (`pixelize`), **posterize**, **crop** export on clip segments
+- [x] `effects[]` with `params` round-trip in `.prj` save/open
+- [ ] Program preview parity for full filter stack (export is authoritative)
+- [ ] Additional catalog effects (sharpen, vignette, etc.)
+
+---
+
 ## After V1.20
 
 V2.0 opens **optional** pro-adjacent features (LUTs, more transitions, multicam, stabilization) only if we keep the “simple offline editor” promise. See `CLIPCRAFT_PRODUCT_SPEC.md` for early V2 notes.
+
+---
+
+## Preview polish gate (train appendix)
+
+- **Playback vs edit gate:** Program/source scrub and play are not blocked when no timeline clip is selected; destructive edits (trim, inspector, ripple, effects) still require program focus + selection.
+- **Looks:** Grayscale and Cinematic presets map to clip color sliders; custom LUT files remain post-MVP.
+- **Waveforms:** A1 placement prefetches FFmpeg peak cache; timeline shows a loading skeleton until peaks decode.
+- **Export normalize:** Optional peak normalize skips `loudnorm` when the export has no audible audio.
 
 ---
 
