@@ -65,14 +65,18 @@ export function useStereoPeakMeter(
 
     const tick = () => {
       if (disposed) return;
-      const peak = peakFromAnalyser(analyser);
-      const next: [number, number] = [peak, peak];
-      setLevels((prev) =>
-        next[0] > prev[0] ? next : [prev[0] * 0.9, prev[1] * 0.9],
-      );
+      try {
+        const peak = peakFromAnalyser(analyser);
+        const next: [number, number] = [peak, peak];
+        setLevels((prev) =>
+          next[0] > prev[0] ? next : [prev[0] * 0.9, prev[1] * 0.9],
+        );
+      } catch {
+        setLevels([0, 0]);
+      }
       rafRef.current = requestAnimationFrame(tick);
     };
-    void ctx.resume();
+    void ctx.resume().catch(() => undefined);
     rafRef.current = requestAnimationFrame(tick);
 
     return () => {
