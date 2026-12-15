@@ -1789,7 +1789,11 @@ export default function App() {
         />
       )}
       {aboutDialogOpen && (
-        <AboutDialog ffmpegLabel={ffmpegLabel} onClose={() => setAboutDialogOpen(false)} />
+        <AboutDialog
+          ffmpegLabel={ffmpegLabel}
+          onClose={() => setAboutDialogOpen(false)}
+          onAutosaveIntervalChange={setAutosaveIntervalMinutes}
+        />
       )}
       {exportDialogOpen && (
         <div className="modal-backdrop" role="presentation" onClick={closeExportDialog}>

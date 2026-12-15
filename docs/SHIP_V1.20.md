@@ -1,6 +1,6 @@
 # RenderEdit Studio — V1.20 ship notes (MVP integration)
 
-**Integration branch:** `cursor/clipcraft-mvp-8a33`  
+**Integration branch:** `cursor/clipcraft-mvp-8a33` (includes merged `cursor/wave3-integration-8a33` for CI/test builds; app dir remains `clipcraft/`)  
 **App version:** `0.20.0` (MVP slice through feature roadmap **V1.19**)  
 **Suggested Git tag:** `v0.20.0-mvp` or `v0.20.0`
 
