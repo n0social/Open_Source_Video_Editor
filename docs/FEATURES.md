@@ -375,8 +375,8 @@ _Inspector Effects tab stack + timeline FX badge; FFmpeg export (`cursor/effects
 - [x] **FX badge** on timeline clips when the stack is non-empty (or non-100% speed)
 - [x] **Gaussian blur** (`gblur`), **noise**, **mosaic** (`pixelize`), **posterize**, **crop** export on clip segments
 - [x] `effects[]` with `params` round-trip in `.prj` save/open
-- [ ] Program preview parity for full filter stack (export is authoritative)
-- [ ] Additional catalog effects (sharpen, vignette, etc.)
+- [x] Program preview (Tier A CSS) for blur, crop, mosaic, sharpen, vignette; export authoritative
+- [x] Additional catalog effects **sharpen** (`unsharp`) and **vignette** (export + approx preview)
 
 ---
 

@@ -432,6 +432,7 @@ fn segment_video_filter_chain(
 fn effect_param_f64(params: &ClipEffectParams, key: &str, default: f64) -> f64 {
   let v = match key {
     "sigma" => params.sigma,
+    "amount" => params.amount,
     "strength" => params.strength,
     "block_size" => params.block_size,
     "levels" => params.levels,
@@ -490,6 +491,22 @@ fn single_effect_filter_fragment(effect: &ClipEffectStub) -> Option<String> {
         rp = filter_float(right),
         tp = filter_float(top),
         bp = filter_float(bottom),
+      ))
+    }
+    "sharpen" => {
+      let amount = effect_param_f64(p, "amount", 1.0).clamp(0.5, 2.0);
+      Some(format!(
+        "unsharp=luma_msize_x=5:luma_msize_y=5:luma_amount={}",
+        filter_float(amount)
+      ))
+    }
+    "vignette" => {
+      let strength = effect_param_f64(p, "strength", 40.0).clamp(1.0, 100.0);
+      let ratio = strength / 100.0;
+      let angle = std::f64::consts::FRAC_PI_2 * ratio;
+      Some(format!(
+        "vignette=angle={}:eval=init",
+        filter_float(angle)
       ))
     }
     _ => None,
@@ -1400,34 +1417,40 @@ fn hard_concat_two(
   merge_segments_via_concat(&list_path, &out.to_string_lossy(), quality, false)
 }
 
-/// Blend two fully rendered clip segments at the edit (xfade/acrossfade).
-/// Each input already includes that clip's transform/color/effects chain — transitions are not
-/// part of `segment_video_filter_chain`.
-fn merge_pair_with_xfade(
-  left: &Path,
-  right: &Path,
-  out: &Path,
-  transition_secs: f64,
-  quality: &ExportQuality,
-) -> Result<(), String> {
-  if transition_secs <= 0.05 {
-    return hard_concat_two(left, right, out, quality);
+/// Maps project `transition_type` wire values to bundled FFmpeg `xfade` `transition=` keywords.
+fn xfade_transition_keyword(transition_type: &str) -> Result<&'static str, String> {
+  let normalized = if transition_type.is_empty() {
+    "crossDissolve"
+  } else {
+    transition_type
+  };
+  match normalized {
+    "crossDissolve" => Ok("fade"),
+    "dipToBlack" => Ok("fadeblack"),
+    "wipeLeft" => Ok("wipeleft"),
+    "wipeRight" => Ok("wiperight"),
+    "wipeUp" => Ok("wipeup"),
+    "wipeDown" => Ok("wipedown"),
+    "irisOpen" => Ok("circleopen"),
+    other => Err(format!("Unsupported transition_type: {other}")),
   }
-  let left_probe = probe_media(left.to_str().ok_or("Left path UTF-8")?)?;
-  let right_probe = probe_media(right.to_str().ok_or("Right path UTF-8")?)?;
-  let offset = (left_probe.duration_secs - transition_secs).max(0.0);
-  if offset < 0.01 {
-    return Err("Transition is longer than the leading clip segment.".into());
-  }
-  let dur_s = filter_float(transition_secs);
-  let offset_s = filter_float(offset);
-  let left_s = left.to_string_lossy().into_owned();
-  let right_s = right.to_string_lossy().into_owned();
-  let out_s = out.to_string_lossy().into_owned();
+}
 
-  let mut filter = format!(
-    "[0:v][1:v]xfade=transition=fade:duration={dur_s}:offset={offset_s}[vout];"
-  );
+fn transition_uses_dip_audio(transition_type: &str) -> bool {
+  let normalized = if transition_type.is_empty() {
+    "crossDissolve"
+  } else {
+    transition_type
+  };
+  matches!(normalized, "dipToBlack")
+}
+
+fn append_crossfade_audio_filter(
+  filter: &mut String,
+  dur_s: &str,
+  left_probe: &MediaProbe,
+  right_probe: &MediaProbe,
+) {
   if left_probe.has_audio && right_probe.has_audio {
     filter.push_str(&format!(
       "[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];\
@@ -1455,6 +1478,92 @@ fn merge_pair_with_xfade(
       filter_float(right_probe.duration_secs)
     ));
   }
+}
+
+fn append_dip_audio_filter(
+  filter: &mut String,
+  dur_s: &str,
+  offset_s: &str,
+  left_probe: &MediaProbe,
+  right_probe: &MediaProbe,
+) {
+  if left_probe.has_audio && right_probe.has_audio {
+    filter.push_str(&format!(
+      "[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];\
+       [1:a]aformat=sample_rates=48000:channel_layouts=stereo[a1];\
+       [a0]afade=t=out:st={offset_s}:d={dur_s}[ao];\
+       [a1]afade=t=in:st=0:d={dur_s}[bi];\
+       [ao][bi]amix=inputs=2:duration=longest:dropout_transition=0[aout]"
+    ));
+  } else if left_probe.has_audio {
+    filter.push_str(&format!(
+      "[0:a]aformat=sample_rates=48000:channel_layouts=stereo,afade=t=out:st={offset_s}:d={dur_s}[aout]"
+    ));
+  } else if right_probe.has_audio {
+    filter.push_str(&format!(
+      "[1:a]aformat=sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0:d={dur_s}[aout]"
+    ));
+  } else {
+    filter.push_str(&format!(
+      "anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{},asetpts=N/SR/TB[aout]",
+      filter_float(left_probe.duration_secs + right_probe.duration_secs)
+    ));
+  }
+}
+
+/// Builds the `filter_complex` graph for blending two segments (unit-tested golden substrings).
+fn build_pairwise_transition_filter_complex(
+  transition_type: &str,
+  transition_secs: f64,
+  offset: f64,
+  left_probe: &MediaProbe,
+  right_probe: &MediaProbe,
+) -> Result<String, String> {
+  let xfade_name = xfade_transition_keyword(transition_type)?;
+  let dur_s = filter_float(transition_secs);
+  let offset_s = filter_float(offset);
+  let mut filter = format!(
+    "[0:v][1:v]xfade=transition={xfade_name}:duration={dur_s}:offset={offset_s}[vout];"
+  );
+  if transition_uses_dip_audio(transition_type) {
+    append_dip_audio_filter(&mut filter, &dur_s, &offset_s, left_probe, right_probe);
+  } else {
+    append_crossfade_audio_filter(&mut filter, &dur_s, left_probe, right_probe);
+  }
+  Ok(filter)
+}
+
+/// Blend two fully rendered clip segments at the edit (xfade + planned audio).
+/// Each input already includes that clip's transform/color/effects chain — transitions are not
+/// part of `segment_video_filter_chain`.
+fn merge_pair_with_xfade(
+  left: &Path,
+  right: &Path,
+  out: &Path,
+  transition_secs: f64,
+  transition_type: &str,
+  quality: &ExportQuality,
+) -> Result<(), String> {
+  if transition_secs <= 0.05 {
+    return hard_concat_two(left, right, out, quality);
+  }
+  let left_probe = probe_media(left.to_str().ok_or("Left path UTF-8")?)?;
+  let right_probe = probe_media(right.to_str().ok_or("Right path UTF-8")?)?;
+  let offset = (left_probe.duration_secs - transition_secs).max(0.0);
+  if offset < 0.01 {
+    return Err("Transition is longer than the leading clip segment.".into());
+  }
+  let left_s = left.to_string_lossy().into_owned();
+  let right_s = right.to_string_lossy().into_owned();
+  let out_s = out.to_string_lossy().into_owned();
+
+  let filter = build_pairwise_transition_filter_complex(
+    transition_type,
+    transition_secs,
+    offset,
+    &left_probe,
+    &right_probe,
+  )?;
 
   let mut args = vec![
     "-y".into(),
@@ -1776,7 +1885,14 @@ where
       });
       let left = merged.take().expect("merged path");
       if let Some(t) = trans {
-        merge_pair_with_xfade(&left, &seg_path, &next_out, t.duration_secs, &quality)?;
+        merge_pair_with_xfade(
+          &left,
+          &seg_path,
+          &next_out,
+          t.duration_secs,
+          &t.transition_type,
+          &quality,
+        )?;
       } else {
         hard_concat_two(&left, &seg_path, &next_out, &quality)?;
       }
@@ -2262,6 +2378,40 @@ mod tests {
   }
 
   #[test]
+  fn clip_effects_includes_sharpen_and_vignette() {
+    let clip = ExportClip {
+      effects: vec![
+        ClipEffectStub {
+          id: "s".into(),
+          kind: "sharpen".into(),
+          enabled: true,
+          params: ClipEffectParams {
+            amount: Some(1.2),
+            ..Default::default()
+          },
+        },
+        ClipEffectStub {
+          id: "v".into(),
+          kind: "vignette".into(),
+          enabled: true,
+          params: ClipEffectParams {
+            strength: Some(55.0),
+            ..Default::default()
+          },
+        },
+      ],
+      ..Default::default()
+    };
+    let fx = clip_effects_filter_fragment(&clip.effects).expect("fx");
+    assert!(fx.contains("unsharp=luma_msize_x=5"), "{fx}");
+    assert!(fx.contains("luma_amount=1.2"), "{fx}");
+    assert!(fx.contains("vignette=angle="), "{fx}");
+    let vf = segment_video_filter_chain(&clip, &ExportSequenceSettings::default()).expect("vf");
+    assert!(vf.contains("unsharp="), "{vf}");
+    assert!(vf.contains("vignette="), "{vf}");
+  }
+
+  #[test]
   fn clip_effects_skips_disabled_and_unknown() {
     let clip = ExportClip {
       effects: vec![
@@ -2391,6 +2541,73 @@ mod tests {
         .expect("vf");
     assert!(vf.contains("eq="), "{vf}");
     assert!(vf.contains("scale="), "{vf}");
+  }
+
+  fn stub_probe(duration_secs: f64, has_audio: bool) -> MediaProbe {
+    MediaProbe {
+      duration_secs,
+      width: Some(320),
+      height: Some(240),
+      video_fps: Some(30.0),
+      rotation_deg: None,
+      has_audio,
+      has_video: true,
+    }
+  }
+
+  #[test]
+  fn xfade_keyword_map_pack0_and_pack1() {
+    assert_eq!(xfade_transition_keyword("crossDissolve").unwrap(), "fade");
+    assert_eq!(xfade_transition_keyword("").unwrap(), "fade");
+    assert_eq!(xfade_transition_keyword("dipToBlack").unwrap(), "fadeblack");
+    assert_eq!(xfade_transition_keyword("wipeLeft").unwrap(), "wipeleft");
+    assert_eq!(xfade_transition_keyword("wipeRight").unwrap(), "wiperight");
+    assert_eq!(xfade_transition_keyword("wipeUp").unwrap(), "wipeup");
+    assert_eq!(xfade_transition_keyword("wipeDown").unwrap(), "wipedown");
+    assert_eq!(xfade_transition_keyword("irisOpen").unwrap(), "circleopen");
+    assert!(xfade_transition_keyword("notARealTransition").is_err());
+  }
+
+  #[test]
+  fn transition_filter_golden_cross_dissolve_uses_fade_and_acrossfade() {
+    let left = stub_probe(5.0, true);
+    let right = stub_probe(4.0, true);
+    let graph = build_pairwise_transition_filter_complex("crossDissolve", 0.5, 4.5, &left, &right)
+      .expect("graph");
+    assert!(graph.contains("xfade=transition=fade:duration=0.5:offset=4.5[vout];"), "{graph}");
+    assert!(graph.contains("acrossfade=d=0.5"), "{graph}");
+    assert!(!graph.contains("afade=t=out"), "{graph}");
+  }
+
+  #[test]
+  fn transition_filter_golden_wipe_uses_wipe_keyword_and_acrossfade() {
+    let left = stub_probe(3.0, true);
+    let right = stub_probe(3.0, true);
+    let graph = build_pairwise_transition_filter_complex("wipeRight", 0.25, 2.75, &left, &right)
+      .expect("graph");
+    assert!(graph.contains("xfade=transition=wiperight:duration=0.25"), "{graph}");
+    assert!(graph.contains("acrossfade=d=0.25"), "{graph}");
+  }
+
+  #[test]
+  fn transition_filter_golden_dip_to_black_uses_fadeblack_and_afade() {
+    let left = stub_probe(6.0, true);
+    let right = stub_probe(5.0, true);
+    let graph = build_pairwise_transition_filter_complex("dipToBlack", 0.4, 5.6, &left, &right)
+      .expect("graph");
+    assert!(graph.contains("xfade=transition=fadeblack:duration=0.4"), "{graph}");
+    assert!(graph.contains("afade=t=out:st=5.6:d=0.4"), "{graph}");
+    assert!(graph.contains("afade=t=in:st=0:d=0.4"), "{graph}");
+    assert!(!graph.contains("acrossfade"), "{graph}");
+  }
+
+  #[test]
+  fn transition_filter_golden_iris_uses_circleopen() {
+    let left = stub_probe(2.0, false);
+    let right = stub_probe(2.0, false);
+    let graph = build_pairwise_transition_filter_complex("irisOpen", 0.3, 1.7, &left, &right)
+      .expect("graph");
+    assert!(graph.contains("xfade=transition=circleopen:duration=0.3"), "{graph}");
   }
 
 }

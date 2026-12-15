@@ -51,6 +51,7 @@ impl Default for ClipColor {
 #[serde(default)]
 pub struct ClipEffectParams {
   pub sigma: Option<f64>,
+  pub amount: Option<f64>,
   pub strength: Option<f64>,
   pub block_size: Option<f64>,
   pub levels: Option<f64>,
