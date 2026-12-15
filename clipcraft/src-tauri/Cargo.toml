@@ -1,6 +1,6 @@
 [package]
 name = "clipcraft"
-version = "0.20.0"
+version = "0.20.1"
 description = "RenderEdit Studio — offline video editor"
 authors = ["you"]
 edition = "2021"
