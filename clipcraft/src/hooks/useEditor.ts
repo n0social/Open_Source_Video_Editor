@@ -42,6 +42,10 @@ import {
   timelineMaxDuration,
 } from "../lib/v2Track";
 import {
+  transitionPreviewAtTime,
+  type TransitionPreviewBlend,
+} from "../lib/transitionPreview";
+import {
   a1ClipFromAsset,
   isA1Clip,
   mirrorA1ToV1,
@@ -1425,7 +1429,35 @@ export function useEditor() {
     ],
   );
 
+  const transitionBlend = useMemo((): TransitionPreviewBlend | null => {
+    if (state.videoTrackFlags.v1Hidden) return null;
+    const preview = transitionPreviewAtTime(
+      state.clips,
+      state.playhead,
+      state.transitions,
+      state.sequenceFps,
+    );
+    return preview.mode === "blend" ? preview : null;
+  }, [
+    state.clips,
+    state.playhead,
+    state.transitions,
+    state.sequenceFps,
+    state.videoTrackFlags.v1Hidden,
+  ]);
+
   const playheadContext = useMemo(() => {
+    if (transitionBlend) {
+      const audioHit =
+        transitionBlend.progress > 0.5 ? transitionBlend.incoming : transitionBlend.outgoing;
+      const localTime = audioHit.sourceTime - audioHit.clip.trimIn;
+      return {
+        clip: audioHit.clip,
+        timelineOffset: audioHit.timelineOffset,
+        localTime,
+        sourceTime: audioHit.sourceTime,
+      };
+    }
     const base = programStack.v1 ?? programStack.v2;
     if (!base) return null;
     const localTime = isTextClip(base.clip)
@@ -1437,7 +1469,7 @@ export function useEditor() {
       localTime,
       sourceTime: base.sourceTime,
     };
-  }, [programStack]);
+  }, [programStack, transitionBlend]);
 
   const programOverlayContext = programStack.v2;
 
@@ -1668,6 +1700,7 @@ export function useEditor() {
     selectedTransition,
     canEditTransitions,
     playheadContext,
+    transitionBlend,
     programOverlayContext,
     a1PlayheadContext,
     setPlaying,

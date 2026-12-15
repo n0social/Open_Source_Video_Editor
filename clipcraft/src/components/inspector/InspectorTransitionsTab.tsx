@@ -10,6 +10,7 @@ import {
   transitionCatalogEntry,
   type TransitionType,
 } from "../../lib/transitionCatalog";
+import { transitionPreviewShowsApproximateBadge } from "../../lib/transitionPreview";
 import type { TimelineClip, TimelineTrackItem, TimelineTransition } from "../../types";
 
 export type InspectorTransitionsTabProps = {
@@ -54,8 +55,8 @@ export function InspectorTransitionsTab({
       <p className="muted small inspector-chrome__hint">
         A transition belongs to the <strong>cut</strong> between two adjacent V1 clips (outgoing
         tail + incoming head), not the per-clip filter stack on the Effects tab. Default{" "}
-        {DEFAULT_CROSS_DISSOLVE_FRAMES} frames. Export applies FFmpeg blends; program preview may
-        not match every type.
+        {DEFAULT_CROSS_DISSOLVE_FRAMES} frames. Export uses FFmpeg xfade; the program
+        monitor uses CSS overlap during the transition window (approximate for wipes and dips).
       </p>
 
       <div className="inspector-transitions__catalog">
@@ -100,6 +101,11 @@ export function InspectorTransitionsTab({
             <strong>{activeMeta.label}</strong>
           </p>
           <p className="muted small">{activeMeta.description}</p>
+          {transitionPreviewShowsApproximateBadge(active.type) ? (
+            <p className="inspector-transitions__preview-chip" role="status">
+              Preview approximate
+            </p>
+          ) : null}
           <label className="inspector-field">
             <span>Type</span>
             <select

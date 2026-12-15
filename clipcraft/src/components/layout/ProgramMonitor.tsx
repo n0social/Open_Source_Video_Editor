@@ -11,6 +11,11 @@ import type { ProgramMonitorFit } from "../../lib/sequenceSettings";
 import { safeMarginPercents } from "../../lib/sequenceSettings";
 import { useStereoPeakMeter } from "../../hooks/useStereoPeakMeter";
 import { mediaSrc } from "../../lib/tauri";
+import {
+  transitionLayerStyles,
+  transitionPreviewShowsApproximateBadge,
+  type TransitionPreviewBlend,
+} from "../../lib/transitionPreview";
 import { isTextClip, isTimelineClip } from "../../lib/timelineTrack";
 import type { A1TimelineClip, TextTimelineClip, TimelineClip } from "../../types";
 import { PeakMeter } from "./PeakMeter";
@@ -61,6 +66,7 @@ export type ProgramMonitorProps = {
     sourceTime: number;
     timelineOffset: number;
   } | null;
+  transitionBlend?: TransitionPreviewBlend | null;
   isPlaying: boolean;
   playbackRate?: number;
   playhead: number;
@@ -89,6 +95,7 @@ export function ProgramMonitor({
   onActivate,
   context,
   overlayContext = null,
+  transitionBlend = null,
   isPlaying,
   playbackRate = 1,
   playhead,
@@ -107,6 +114,8 @@ export function ProgramMonitor({
   showSafeMargins = false,
 }: ProgramMonitorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const outgoingVideoRef = useRef<HTMLVideoElement>(null);
+  const incomingVideoRef = useRef<HTMLVideoElement>(null);
   const overlayVideoRef = useRef<HTMLVideoElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [frameWidth, setFrameWidth] = useState(0);
@@ -116,14 +125,16 @@ export function ProgramMonitor({
   const playheadRef = useRef(playhead);
   const onProgramAdvanceRef = useRef(onProgramAdvance);
   const onClipTrimEndRef = useRef(onClipTrimEnd);
+  const transitionBlendRef = useRef(transitionBlend);
 
   playheadRef.current = playhead;
+  transitionBlendRef.current = transitionBlend;
   onProgramAdvanceRef.current = onProgramAdvance;
   onClipTrimEndRef.current = onClipTrimEnd;
 
   useEffect(() => {
     trimEndFiredForClip.current = null;
-  }, [context?.clip.id]);
+  }, [context?.clip.id, transitionBlend?.transition.id]);
 
   useEffect(() => {
     const el = frameRef.current;
@@ -133,7 +144,42 @@ export function ProgramMonitor({
     const ro = new ResizeObserver(() => measure());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [sequenceWidth, sequenceHeight, context?.clip.id, overlayContext?.clip.id]);
+  }, [
+    sequenceWidth,
+    sequenceHeight,
+    context?.clip.id,
+    overlayContext?.clip.id,
+    transitionBlend?.outgoing.clip.id,
+    transitionBlend?.incoming.clip.id,
+  ]);
+
+
+  const syncProgramVideo = (
+    video: HTMLVideoElement | null,
+    clip: TimelineClip,
+    sourceTime: number,
+  ) => {
+    if (!video) return;
+    const src = mediaSrc(clip.sourcePath);
+    if (!src) {
+      video.removeAttribute("src");
+      video.removeAttribute("data-src");
+      return;
+    }
+    if (video.getAttribute("data-src") !== src) {
+      video.setAttribute("data-src", src);
+      video.src = src;
+    }
+    if (Math.abs(video.currentTime - sourceTime) > 0.15) {
+      video.currentTime = sourceTime;
+    }
+    video.playbackRate = Math.max(0.1, Math.abs(playbackRate));
+    if (isPlaying && playbackRate > 0) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  };
 
   useEffect(() => {
     const video = videoRef.current;
@@ -153,6 +199,23 @@ export function ProgramMonitor({
   }, [context, onDecodeError]);
 
   useEffect(() => {
+    if (!transitionBlend) return;
+    const out = outgoingVideoRef.current;
+    const inc = incomingVideoRef.current;
+    syncProgramVideo(out, transitionBlend.outgoing.clip, transitionBlend.outgoing.sourceTime);
+    syncProgramVideo(inc, transitionBlend.incoming.clip, transitionBlend.incoming.sourceTime);
+    if (out) {
+      out.volume = a1Solo ? 0 : effectiveClipVolume(transitionBlend.outgoing.clip);
+      out.muted = a1Solo || (transitionBlend.outgoing.clip.audioMuted ?? false);
+    }
+    if (inc) {
+      inc.volume = 0;
+      inc.muted = true;
+    }
+  }, [transitionBlend, isPlaying, playbackRate, a1Solo]);
+
+  useEffect(() => {
+    if (transitionBlend) return;
     const video = videoRef.current;
     if (!video || !context || isTextClip(context.clip)) return;
 
@@ -185,7 +248,7 @@ export function ProgramMonitor({
     } else {
       video.pause();
     }
-  }, [context, isPlaying, playbackRate, a1Solo]);
+  }, [context, isPlaying, playbackRate, a1Solo, transitionBlend]);
 
   useEffect(() => {
     const video = overlayVideoRef.current;
@@ -252,25 +315,39 @@ export function ProgramMonitor({
       setMeterMedia(null);
       return;
     }
-    setMeterMedia(a1Solo && a1Context ? a1AudioRef.current : videoRef.current);
-  }, [isPlaying, a1Solo, a1Context, context, meterKey]);
+    setMeterMedia(
+      a1Solo && a1Context
+        ? a1AudioRef.current
+        : transitionBlend
+          ? outgoingVideoRef.current
+          : videoRef.current,
+    );
+  }, [isPlaying, a1Solo, a1Context, context, meterKey, transitionBlend]);
   const peakLevels = useStereoPeakMeter(meterMedia, !!(context && isPlaying), meterKey);
 
   useEffect(() => {
-    if (!isPlaying || !context || playbackRate <= 0) return;
-    const video = videoRef.current;
-    if (!video) return;
+    if (!isPlaying || playbackRate <= 0) return;
 
     let raf = 0;
     const loop = () => {
-      const active = context;
-      if (!active) return;
-      const { clip, timelineOffset } = active;
-      const trimEnd = clip.trimOut;
-      const localFromVideo = video.currentTime - clip.trimIn;
-      const globalFromVideo = timelineOffset + localFromVideo;
+      const currentBlend = transitionBlendRef.current;
+      const driveVideo = currentBlend ? outgoingVideoRef.current : videoRef.current;
+      const driveActive = currentBlend
+        ? {
+            clip: currentBlend.outgoing.clip,
+            timelineOffset: currentBlend.outgoing.timelineOffset,
+            sourceTime: currentBlend.outgoing.sourceTime,
+          }
+        : context;
+      if (!driveVideo || !driveActive || isTextClip(driveActive.clip)) return;
 
-      if (video.currentTime >= trimEnd - 0.04) {
+      const { clip, timelineOffset } = driveActive;
+      const trimEnd = clip.trimOut;
+      const localFromVideo = driveVideo.currentTime - clip.trimIn;
+      const globalFromVideo = timelineOffset + localFromVideo;
+      const inOverlap = currentBlend != null && currentBlend.progress < 0.98;
+
+      if (!inOverlap && driveVideo.currentTime >= trimEnd - 0.04) {
         if (trimEndFiredForClip.current !== clip.id) {
           trimEndFiredForClip.current = clip.id;
           onClipTrimEndRef.current?.();
@@ -280,17 +357,18 @@ export function ProgramMonitor({
         Math.abs(globalFromVideo - playheadRef.current) > 0.12
       ) {
         onProgramAdvanceRef.current(Math.max(timelineOffset, globalFromVideo));
-      } else if (Math.abs(video.currentTime - active.sourceTime) > 0.12) {
-        video.currentTime = Math.min(active.sourceTime, trimEnd - 0.02);
+      } else if (Math.abs(driveVideo.currentTime - driveActive.sourceTime) > 0.12) {
+        driveVideo.currentTime = Math.min(driveActive.sourceTime, trimEnd - 0.02);
       }
 
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, context, playbackRate]);
+  }, [isPlaying, context, playbackRate, transitionBlend]);
 
-  const hasPicture = context != null || overlayContext != null;
+  const hasPicture =
+    transitionBlend != null || context != null || overlayContext != null;
   /** Scrub/play work on the whole sequence timeline, including gaps between clips. */
   const transportDisabled = duration <= 0;
   const contextTextClip =
@@ -298,8 +376,18 @@ export function ProgramMonitor({
   const overlayTextClip =
     overlayContext && isTextClip(overlayContext.clip) ? overlayContext.clip : null;
   const displayScale = frameWidth > 0 ? frameWidth / sequenceWidth : 1;
+  const blendOutgoingLayer = transitionBlend
+    ? programClipLayer(transitionBlend.outgoing.clip, programFit, displayScale)
+    : null;
+  const blendIncomingLayer = transitionBlend
+    ? programClipLayer(transitionBlend.incoming.clip, programFit, displayScale)
+    : null;
+  const transitionType = transitionBlend?.transition.type ?? "crossDissolve";
+  const transitionProgress = transitionBlend?.progress ?? 0;
+  const showApproxBadge =
+    transitionBlend != null && transitionPreviewShowsApproximateBadge(transitionType);
   const baseLayer =
-    context && isTimelineClip(context.clip)
+    !transitionBlend && context && isTimelineClip(context.clip)
       ? programClipLayer(context.clip, programFit, displayScale)
       : null;
   const overlayLayer =
@@ -327,7 +415,34 @@ export function ProgramMonitor({
             style={{ aspectRatio: `${sequenceWidth} / ${sequenceHeight}` }}
           >
             <div className="program-monitor__composition">
-              {contextTextClip ? (
+              {transitionBlend && blendOutgoingLayer && blendIncomingLayer ? (
+                <>
+                  <ProgramClipLayerView
+                    videoRef={outgoingVideoRef}
+                    layer={blendOutgoingLayer}
+                    overlay={false}
+                    programFit={programFit}
+                    roleClass="program-monitor__clip-layer--transition-outgoing"
+                    transitionStyle={transitionLayerStyles(
+                      "outgoing",
+                      transitionType,
+                      transitionProgress,
+                    )}
+                  />
+                  <ProgramClipLayerView
+                    videoRef={incomingVideoRef}
+                    layer={blendIncomingLayer}
+                    overlay
+                    programFit={programFit}
+                    roleClass="program-monitor__clip-layer--transition-incoming"
+                    transitionStyle={transitionLayerStyles(
+                      "incoming",
+                      transitionType,
+                      transitionProgress,
+                    )}
+                  />
+                </>
+              ) : contextTextClip ? (
                 <div
                   className="program-monitor__text-overlay program-monitor__text-overlay--base"
                   style={{
@@ -368,6 +483,14 @@ export function ProgramMonitor({
                 />
               ) : null}
             </div>
+            {showApproxBadge ? (
+              <span
+                className="program-monitor__preview-badge"
+                title="Export uses FFmpeg xfade; program monitor uses CSS overlap."
+              >
+                Preview approximate
+              </span>
+            ) : null}
             {showSafeMargins ? (
               <div className="program-monitor__safe-margins" aria-hidden>
                 <span
@@ -406,23 +529,35 @@ function ProgramClipLayerView({
   layer,
   overlay,
   programFit,
+  roleClass = "",
+  transitionStyle,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   layer: ReturnType<typeof programClipLayer>;
   overlay: boolean;
   programFit: ProgramMonitorFit;
+  roleClass?: string;
+  transitionStyle?: CSSProperties;
 }) {
+  const filterParts = [layer.videoStyle?.filter, transitionStyle?.filter].filter(
+    (f): f is string => typeof f === "string" && f.length > 0,
+  );
+  const videoStyle: CSSProperties = {
+    ...layer.videoStyle,
+    ...transitionStyle,
+    ...(filterParts.length ? { filter: filterParts.join(" ") } : {}),
+  };
   const video = (
     <video
       ref={videoRef}
       className={`${layer.videoClass}${overlay ? " program-monitor__video--overlay" : ""} program-monitor__video--${programFit}`}
       playsInline
-      style={layer.videoStyle}
+      style={Object.keys(videoStyle).length ? videoStyle : undefined}
     />
   );
   return (
     <div
-      className={`${layer.layerClass}${overlay ? " program-monitor__clip-layer--overlay" : ""}`}
+      className={`${layer.layerClass}${overlay ? " program-monitor__clip-layer--overlay" : ""}${roleClass ? ` ${roleClass}` : ""}`}
       style={layer.layerStyle}
     >
       {layer.innerStyle ? (

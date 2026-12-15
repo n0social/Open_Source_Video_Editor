@@ -155,6 +155,7 @@ export default function App() {
     selectedTransition,
     canEditTransitions,
     playheadContext,
+    transitionBlend,
     programOverlayContext,
     a1PlayheadContext,
     setPlaying,
@@ -1145,6 +1146,7 @@ export default function App() {
   );
 
   const handleClipTrimEnd = useCallback(() => {
+    if (transitionBlend && transitionBlend.progress < 0.95) return;
     if (!playheadContext) return;
     const clipEnd =
       playheadContext.timelineOffset + timelineDurationForClip(playheadContext.clip);
@@ -1154,7 +1156,7 @@ export default function App() {
       return;
     }
     dispatch({ type: "SET_PLAYHEAD", time: clipEnd + 0.001 });
-  }, [dispatch, duration, playheadContext, setPlaying]);
+  }, [dispatch, duration, playheadContext, setPlaying, transitionBlend]);
 
   const sequenceFps = projectSequence.fps;
 
@@ -1491,6 +1493,7 @@ export default function App() {
           isActive={state.activeMonitor === "program"}
           onActivate={() => dispatch({ type: "SET_ACTIVE_MONITOR", monitor: "program" })}
           context={playheadContext}
+          transitionBlend={transitionBlend}
           overlayContext={programOverlayContext}
           isPlaying={state.isPlaying}
           playbackRate={state.programPlaybackRate}
