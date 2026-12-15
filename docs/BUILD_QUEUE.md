@@ -75,7 +75,7 @@ Track ordered work for Train A close-out and Wave 1+. Update checkboxes when a s
 
 Recommended order: **Save/Export UX → Effects** (rationale in roadmap doc).
 
-- [ ] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · [`SAVE_EXPORT_SYSTEM.md`](./SAVE_EXPORT_SYSTEM.md) · Wave 1 (#65) + Wave 2 (#66) merged; **Wave 3 integration** (`cursor/wave3-integration-8a33` → **`cursor/clipcraft-mvp-8a33`**, tip `e426eca`+) landed on MVP train for test builds (#71–#73 + save-before-export, stale export range, relink batch, offline media, recovery/export, autosave interval; preview/effects/settings polish, RenderEdit Studio CI/release workflow names)
+- [x] **Post-MVP-SE** Deep save / export UX — [`FEATURE_ROADMAP_POST_MVP.md`](./FEATURE_ROADMAP_POST_MVP.md) §3 · [`SAVE_EXPORT_SYSTEM.md`](./SAVE_EXPORT_SYSTEM.md) · Wave 1 (#65) + Wave 2 (#66) merged; **Wave 3 integration** (`cursor/wave3-integration-8a33` → **`cursor/clipcraft-mvp-8a33`**, tip `e426eca`+) landed on MVP train for test builds (#71–#73 + save-before-export, stale export range, relink batch, offline media, recovery/export, autosave interval; preview/effects/settings polish, RenderEdit Studio CI/release workflow names)
 - [x] **Post-MVP-FX** Effects Pack 1 (stack UI + export) — `cursor/effects-pack1-8a33` · §1 · [`research/effects.md`](./research/effects.md)
 - [x] **Post-MVP-FX+** Preview parity + expanded catalog — `cursor/post-mvp-fx-plus-8a33` · §1
 - ~~**Post-MVP-TPL** Templates tab~~ — **cancelled** (out of scope; see roadmap §2)
