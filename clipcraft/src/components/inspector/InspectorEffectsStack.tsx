@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createPack1Effect,
   effectDisplayLabel,
@@ -20,11 +20,21 @@ type Props = {
   clip: TimelineClip;
   disabled?: boolean;
   onChange: (patch: Partial<TimelineClip>) => void;
+  preferAddKind?: Pack1EffectKind;
 };
 
-export function InspectorEffectsStack({ clip, disabled = false, onChange }: Props) {
+export function InspectorEffectsStack({
+  clip,
+  disabled = false,
+  onChange,
+  preferAddKind,
+}: Props) {
   const effects = useMemo(() => normalizeClipEffects(clip.effects), [clip.effects]);
   const [addKind, setAddKind] = useState<Pack1EffectKind>("gblur");
+
+  useEffect(() => {
+    if (preferAddKind) setAddKind(preferAddKind);
+  }, [preferAddKind]);
 
   const setEffects = (next: ClipEffectStub[]) => {
     onChange({ effects: next.length ? next : undefined });
@@ -61,8 +71,8 @@ export function InspectorEffectsStack({ clip, disabled = false, onChange }: Prop
         Effects stack
       </h3>
       <p className="muted small">
-        {enabledEffectCount(effects)} active · order is top-to-bottom in the list (export runs after
-        transform &amp; color)
+        {enabledEffectCount(effects)} active on this clip · order is top-to-bottom (export runs after
+        transform &amp; color, before any cut cross dissolve)
       </p>
 
       {effects.length === 0 ? (

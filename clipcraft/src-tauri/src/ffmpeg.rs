@@ -183,6 +183,32 @@ fn clip_speed_video_filter_fragment(speed_percent: f64) -> Option<String> {
   Some(format!("setpts={}*PTS", filter_float(factor)))
 }
 
+/// True when export output may carry non-muted audio from V1 segments or A1 mix.
+pub(crate) fn export_timeline_has_audible_audio(
+  clips: &[ExportClip],
+  a1_mix: &[ExportA1MixClip],
+  clip_probes: &[MediaProbe],
+) -> bool {
+  for (clip, probe) in clips.iter().zip(clip_probes.iter()) {
+    if probe.has_audio && !clip.audio_muted {
+      return true;
+    }
+  }
+  for clip in a1_mix {
+    if clip.audio_muted {
+      continue;
+    }
+    if clip.source_path.is_empty() {
+      continue;
+    }
+    if clip.trim_out_secs <= clip.trim_in_secs {
+      continue;
+    }
+    return true;
+  }
+  false
+}
+
 fn segment_audio_filter(clip: &ExportClip) -> Option<String> {
   let mut parts: Vec<String> = Vec::new();
   if clip.audio_muted {
@@ -1374,6 +1400,9 @@ fn hard_concat_two(
   merge_segments_via_concat(&list_path, &out.to_string_lossy(), quality, false)
 }
 
+/// Blend two fully rendered clip segments at the edit (xfade/acrossfade).
+/// Each input already includes that clip's transform/color/effects chain — transitions are not
+/// part of `segment_video_filter_chain`.
 fn merge_pair_with_xfade(
   left: &Path,
   right: &Path,
@@ -1784,7 +1813,7 @@ where
     mix_a1_clips_on_export(output_path, a1_mix, &quality)?;
   }
 
-  if normalize_peak {
+  if normalize_peak && export_timeline_has_audible_audio(clips, a1_mix, &clip_probes) {
     on_progress(ExportProgress {
       phase: "normalize".into(),
       current: 1,
@@ -2282,6 +2311,59 @@ mod tests {
   fn clip_rotation_filter_uses_transpose_for_90() {
     let rot = clip_rotation_filter_fragment(90.0).expect("rot");
     assert_eq!(rot, "transpose=1");
+  }
+
+  #[test]
+  fn export_timeline_has_audible_audio_respects_mute_and_a1() {
+    let probe_video_only = MediaProbe {
+      duration_secs: 1.0,
+      width: Some(320),
+      height: Some(240),
+      video_fps: None,
+      rotation_deg: None,
+      has_audio: false,
+      has_video: true,
+    };
+    let probe_with_audio = MediaProbe {
+      has_audio: true,
+      ..probe_video_only.clone()
+    };
+    let clip_muted = ExportClip {
+      audio_muted: true,
+      ..Default::default()
+    };
+    let clip_unmuted = ExportClip {
+      audio_muted: false,
+      ..Default::default()
+    };
+    assert!(!export_timeline_has_audible_audio(
+      &[clip_muted.clone()],
+      &[],
+      &[probe_with_audio.clone()],
+    ));
+    assert!(!export_timeline_has_audible_audio(
+      &[clip_unmuted.clone()],
+      &[],
+      &[probe_video_only.clone()],
+    ));
+    assert!(export_timeline_has_audible_audio(
+      &[clip_unmuted],
+      &[],
+      &[probe_with_audio],
+    ));
+    let a1 = ExportA1MixClip {
+      source_path: "/tmp/a.wav".into(),
+      trim_in_secs: 0.0,
+      trim_out_secs: 1.0,
+      audio_muted: false,
+      ..Default::default()
+    };
+    assert!(export_timeline_has_audible_audio(&[], &[a1.clone()], &[]));
+    let a1_muted = ExportA1MixClip {
+      audio_muted: true,
+      ..a1
+    };
+    assert!(!export_timeline_has_audible_audio(&[], &[a1_muted], &[]));
   }
 
   #[test]

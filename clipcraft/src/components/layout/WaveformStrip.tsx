@@ -19,7 +19,7 @@ export function WaveformStrip({
   widthPx,
   heightPx,
 }: WaveformStripProps) {
-  const peaks = useAudioPeaks(sourcePath);
+  const { peaks, status } = useAudioPeaks(sourcePath);
 
   const pathD = useMemo(() => {
     if (!peaks || peaks.length < 4 || widthPx < 2 || heightPx < 4) return "";
@@ -52,11 +52,13 @@ export function WaveformStrip({
   }, [peaks, trimIn, trimOut, widthPx, heightPx, sourceDurationSecs]);
 
   if (!pathD) {
+    const loading = status === "loading";
     return (
       <div
-        className="waveform-strip waveform-strip--placeholder"
+        className={`waveform-strip waveform-strip--placeholder${loading ? " waveform-strip--loading" : ""}`}
         style={{ width: widthPx, height: heightPx }}
         aria-hidden
+        aria-busy={loading}
       />
     );
   }

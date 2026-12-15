@@ -1427,6 +1427,20 @@ body {
   );
 }
 
+.waveform-strip--loading {
+  animation: waveform-strip-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes waveform-strip-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .waveform-strip__trace {
   fill: none;
   stroke: rgba(120, 220, 170, 0.92);

@@ -9,6 +9,8 @@ import { InspectorStubSections } from "../inspector/InspectorStubSections";
 import { SequenceMarkersSection } from "../inspector/SequenceMarkersSection";
 import type { ClipAudioMix } from "../../lib/audioLevels";
 import { TitleClipSection } from "../inspector/TitleClipSection";
+export type InspectorTab = "edit" | "effects" | "transitions";
+
 import type {
   A1TimelineClip,
   MediaAsset,
@@ -73,9 +75,10 @@ export type InspectorPanelProps = {
   onDeleteMarker?: (id: string) => void;
   onAddMarker?: () => void;
   onClearExportRange?: () => void;
+  inspectorTab?: InspectorTab;
+  onInspectorTabChange?: (tab: InspectorTab) => void;
+  effectsCropFocusToken?: number;
 };
-
-type InspectorTab = "edit" | "effects" | "transitions";
 
 export function InspectorPanel({
   clips,
@@ -126,8 +129,16 @@ export function InspectorPanel({
   onDeleteMarker,
   onAddMarker,
   onClearExportRange,
+  inspectorTab,
+  onInspectorTabChange,
+  effectsCropFocusToken = 0,
 }: InspectorPanelProps) {
-  const [tab, setTab] = useState<InspectorTab>("edit");
+  const [internalTab, setInternalTab] = useState<InspectorTab>("edit");
+  const tab = inspectorTab ?? internalTab;
+  const setTab = (next: InspectorTab) => {
+    onInspectorTabChange?.(next);
+    if (inspectorTab === undefined) setInternalTab(next);
+  };
   const showVideoColorEdit = !!(canEditClip && clip);
   const showStandaloneA1 =
     !!(a1Clip && a1Clip.linkState !== "linked" && canEditA1Clip && onA1Change);
@@ -154,7 +165,7 @@ export function InspectorPanel({
           aria-selected={tab === "effects"}
           aria-controls="inspector-tabpanel-effects"
           className={`tab-strip__tab ${tab === "effects" ? "tab-strip__tab--active" : ""}`}
-          title="Speed & effects"
+          title="Per-clip speed and filter stack"
           onClick={() => setTab("effects")}
         >
           Effects
@@ -166,7 +177,7 @@ export function InspectorPanel({
           aria-selected={tab === "transitions"}
           aria-controls="inspector-tabpanel-transitions"
           className={`tab-strip__tab ${tab === "transitions" ? "tab-strip__tab--active" : ""}`}
-          title="Transitions"
+          title="Cross dissolve at cut between adjacent V1 clips"
           onClick={() => setTab("transitions")}
         >
           Transitions
@@ -314,6 +325,7 @@ export function InspectorPanel({
               sourceAsset={previewAsset}
               sourceMarks={sourceMarks}
               onChange={onChange}
+              preferAddKind={effectsCropFocusToken != null && effectsCropFocusToken > 0 ? "crop" : undefined}
             />
           </div>
         )}
