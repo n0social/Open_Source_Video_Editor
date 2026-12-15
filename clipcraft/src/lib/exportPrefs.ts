@@ -8,8 +8,8 @@ type ExportPrefs = {
   /** True while an export encode is running; left set if the app exits before `markExportSessionEnded`. */
   exportInProgress?: boolean;
   defaultExportQuality?: ExportQuality;
-  defaultNormalizePeak?: boolean;
-  defaultWriteChapters?: boolean;
+  /** When true, each clip exports at its probed source frame rate (when available). */
+  defaultMatchSourceFps?: boolean;
 };
 
 const EXPORT_QUALITIES: ExportQuality[] = ["high", "balanced", "compact"];
@@ -23,8 +23,7 @@ function normalizeExportQuality(raw: unknown): ExportQuality {
 
 export type ExportDefaults = {
   quality: ExportQuality;
-  normalizePeak: boolean;
-  writeChapters: boolean;
+  matchSourceFps: boolean;
   lastExportPath: string | null;
 };
 
@@ -32,14 +31,13 @@ export async function readExportDefaults(): Promise<ExportDefaults> {
   const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
   return {
     quality: normalizeExportQuality(prefs.defaultExportQuality),
-    normalizePeak: Boolean(prefs.defaultNormalizePeak),
-    writeChapters: Boolean(prefs.defaultWriteChapters),
+    matchSourceFps: prefs.defaultMatchSourceFps !== false,
     lastExportPath: prefs.lastExportPath ?? null,
   };
 }
 
 export async function writeExportDefaults(
-  patch: Partial<Pick<ExportDefaults, "quality" | "normalizePeak" | "writeChapters">>,
+  patch: Partial<Pick<ExportDefaults, "quality" | "matchSourceFps">>,
 ): Promise<void> {
   const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
   await writeAppDataJson(PREFS_FILE, {
@@ -47,10 +45,9 @@ export async function writeExportDefaults(
     ...(patch.quality !== undefined
       ? { defaultExportQuality: normalizeExportQuality(patch.quality) }
       : {}),
-    ...(patch.normalizePeak !== undefined
-      ? { defaultNormalizePeak: patch.normalizePeak }
+    ...(patch.matchSourceFps !== undefined
+      ? { defaultMatchSourceFps: patch.matchSourceFps }
       : {}),
-    ...(patch.writeChapters !== undefined ? { defaultWriteChapters: patch.writeChapters } : {}),
   });
 }
 
@@ -77,7 +74,6 @@ export async function rememberLastExportPath(outputPath: string): Promise<void> 
   const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});
   await writeAppDataJson(PREFS_FILE, { ...prefs, lastExportPath: outputPath });
 }
-
 
 export async function markExportSessionStarted(): Promise<void> {
   const prefs = await readAppDataJson<ExportPrefs>(PREFS_FILE, {});

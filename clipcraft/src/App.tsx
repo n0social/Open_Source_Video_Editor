@@ -18,7 +18,10 @@ import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
-import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import {
+  UnsavedChangesDialog,
+  type UnsavedChangesIntent,
+} from "./components/UnsavedChangesDialog";
 import { SaveBeforeExportDialog } from "./components/SaveBeforeExportDialog";
 import { RelinkMediaDialog } from "./components/RelinkMediaDialog";
 import { RecoveryRestoreDialog } from "./components/RecoveryRestoreDialog";
@@ -73,9 +76,12 @@ import {
 import { frameRatesDiffer } from "./lib/clipTransformPreview";
 import { programFitFromSequence, safeMarginsFromSequence } from "./lib/sequenceSettings";
 import { defaultProjectSnapshot, type OseprojSequence } from "./oseproj";
-import { readDefaultDeleteMode, writeDefaultDeleteMode } from "./lib/editorPrefs";
+import { readDefaultDeleteMode } from "./lib/editorPrefs";
 import type { ClipAudioMix } from "./lib/audioLevels";
-import { youtubeChaptersText } from "./lib/exportChapters";
+import {
+  EXPORT_QUALITY_HINT,
+  EXPORT_QUALITY_OPTION_LABEL,
+} from "./lib/exportQuality";
 import { canExportTimeline } from "./lib/exportBuild";
 import {
   captureExportRangeSnapshot,
@@ -93,7 +99,6 @@ import { timelineDurationForClip } from "./lib/clipSpeed";
 import { canSplitAtTime } from "./lib/time";
 import {
   exportTimeline,
-  writeTextFile,
   getFfmpegVersion,
   isTauri,
   onExportFinished,
@@ -106,12 +111,6 @@ import {
 } from "./lib/tauri";
 import type { DeleteMode, ExportProgress, ExportQuality, MediaAsset } from "./types";
 
-
-const EXPORT_QUALITY_HINT: Record<ExportQuality, string> = {
-  high: "CRF 18 — best quality, slower encode; keeps source resolution.",
-  balanced: "CRF 23 — recommended for most uploads; keeps source resolution.",
-  compact: "CRF 28 — smaller file; video scaled to max 1280px width (≈720p cap).",
-};
 
 const IMPORT_FORMATS_HINT =
   "MP4, MOV, MKV, WebM, AVI, and M4V. Files stay on disk — nothing is uploaded.";
@@ -136,8 +135,8 @@ type PendingExit =
 type PendingExportAction = "open-dialog" | "run-export";
 
 async function destroyAppWindow(): Promise<void> {
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  await getCurrentWindow().destroy();
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("exit_app");
 }
 
 export default function App() {
@@ -224,8 +223,7 @@ export default function App() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("edit");
   const [effectsCropFocusToken, setEffectsCropFocusToken] = useState(0);
   const [quality, setQuality] = useState<ExportQuality>("balanced");
-  const [exportNormalizePeak, setExportNormalizePeak] = useState(false);
-  const [exportWriteChapters, setExportWriteChapters] = useState(false);
+  const [exportMatchSourceFps, setExportMatchSourceFps] = useState(true);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const exportRangeOpenSnapshotRef = useRef<ExportRangeSnapshot | null>(null);
   const [exportRangeStaleAck, setExportRangeStaleAck] = useState(false);
@@ -242,7 +240,7 @@ export default function App() {
   const [ffmpegLabel, setFfmpegLabel] = useState("Checking FFmpeg…");
   const [banner, setBanner] = useState<BannerState | null>(null);
   const [projectPath, setProjectPath] = useState<string | null>(null);
-  const [defaultDeleteMode, setDefaultDeleteMode] = useState<DeleteMode>(() => readDefaultDeleteMode());
+  const [defaultDeleteMode] = useState<DeleteMode>(() => readDefaultDeleteMode());
   const [projectTitle, setProjectTitle] = useState(() => defaultProjectSnapshot().title);
   const [projectSequence, setProjectSequence] = useState<OseprojSequence>(
     () => defaultProjectSnapshot().sequence,
@@ -252,6 +250,8 @@ export default function App() {
   const [appPhase, setAppPhase] = useState<AppPhase>("welcome");
   const [recentProjects, setRecentProjects] = useState<RecentProjectEntry[]>([]);
   const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false);
+  const [unsavedDialogIntent, setUnsavedDialogIntent] =
+    useState<UnsavedChangesIntent>("leave");
   const [unsavedSaving, setUnsavedSaving] = useState(false);
   const [saveBeforeExportOpen, setSaveBeforeExportOpen] = useState(false);
   const [saveBeforeExportSaving, setSaveBeforeExportSaving] = useState(false);
@@ -362,8 +362,7 @@ export default function App() {
     void readAutosaveIntervalMinutes().then(setAutosaveIntervalMinutes);
     void readExportDefaults().then((defaults) => {
       setQuality(defaults.quality);
-      setExportNormalizePeak(defaults.normalizePeak);
-      setExportWriteChapters(defaults.writeChapters);
+      setExportMatchSourceFps(defaults.matchSourceFps);
     });
   }, []);
 
@@ -399,6 +398,7 @@ export default function App() {
       }
       if (projectDirtyRef.current) {
         pendingExitRef.current = { kind: "close-app" };
+        setUnsavedDialogIntent("quit");
         setUnsavedDialogOpen(true);
         return;
       }
@@ -541,8 +541,7 @@ export default function App() {
         void rememberLastExportPath(p.output_path);
         void writeExportDefaults({
           quality,
-          normalizePeak: exportNormalizePeak,
-          writeChapters: exportWriteChapters,
+          matchSourceFps: exportMatchSourceFps,
         });
         showBanner(
           `Export finished. Your video was saved to ${p.output_path}`,
@@ -563,9 +562,9 @@ export default function App() {
           width: projectSequence.width,
           height: projectSequence.height,
           fps: projectSequence.fps,
+          matchSourceFps: exportMatchSourceFps,
         },
         {
-          normalizePeak: exportNormalizePeak,
           transitions: state.transitions,
           v2Track: state.v2Clips,
           v2Visible: !state.videoTrackFlags.v2Hidden,
@@ -573,10 +572,6 @@ export default function App() {
           rangeEndSecs: range?.end ?? null,
         },
       );
-      if (exportWriteChapters && state.markers.length > 0) {
-        const chapterPath = output.replace(/\.[^.]+$/, "") + "_chapters.txt";
-        await writeTextFile(chapterPath, youtubeChaptersText(state.markers));
-      }
       if (!sawExportFinished) {
         const fileLabel = basename(output);
         const summary = `Export finished — ${fileLabel}`;
@@ -584,8 +579,7 @@ export default function App() {
         void rememberLastExportPath(output);
         void writeExportDefaults({
           quality,
-          normalizePeak: exportNormalizePeak,
-          writeChapters: exportWriteChapters,
+          matchSourceFps: exportMatchSourceFps,
         });
         showBanner(`Export finished. Your video was saved to ${output}`, "success", output);
       }
@@ -600,8 +594,7 @@ export default function App() {
   }, [
     duration,
     exportRangeStaleAck,
-    exportNormalizePeak,
-    exportWriteChapters,
+    exportMatchSourceFps,
     projectSequence.height,
     projectSequence.fps,
     projectSequence.width,
@@ -832,6 +825,17 @@ export default function App() {
     }
   }, [applyLoadedProject, dismissRecovery, showBanner]);
 
+  const openUnsavedExitDialog = useCallback((pending: PendingExit) => {
+    pendingExitRef.current = pending;
+    setUnsavedDialogIntent(pending.kind === "close-app" ? "quit" : "leave");
+    setUnsavedDialogOpen(true);
+  }, []);
+
+  const dismissUnsavedDialog = useCallback(() => {
+    pendingExitRef.current = null;
+    setUnsavedDialogOpen(false);
+  }, []);
+
   const executePendingExit = useCallback(
     async (pending: PendingExit | null) => {
       if (!pending) return;
@@ -875,16 +879,22 @@ export default function App() {
     [applyLoadedProject, refreshRecentProjects, showBanner],
   );
 
+  const discardUnsavedAndExit = useCallback(() => {
+    const pending = pendingExitRef.current;
+    pendingExitRef.current = null;
+    setUnsavedDialogOpen(false);
+    void executePendingExit(pending);
+  }, [executePendingExit]);
+
   const guardEditorExit = useCallback(
     (pending: PendingExit) => {
       if (appPhase === "editor" && projectDirty) {
-        pendingExitRef.current = pending;
-        setUnsavedDialogOpen(true);
+        openUnsavedExitDialog(pending);
         return;
       }
       void executePendingExit(pending);
     },
-    [appPhase, executePendingExit, projectDirty],
+    [appPhase, executePendingExit, openUnsavedExitDialog, projectDirty],
   );
 
   const applyEmptyProject = useCallback(() => {
@@ -1447,17 +1457,10 @@ export default function App() {
         />
         <UnsavedChangesDialog
           open={unsavedDialogOpen}
+          intent={unsavedDialogIntent}
           saving={unsavedSaving}
-          onCancel={() => {
-            pendingExitRef.current = null;
-            setUnsavedDialogOpen(false);
-          }}
-          onDiscard={() => {
-            const pending = pendingExitRef.current;
-            pendingExitRef.current = null;
-            setUnsavedDialogOpen(false);
-            void executePendingExit(pending);
-          }}
+          onDismiss={dismissUnsavedDialog}
+          onDiscard={() => void discardUnsavedAndExit()}
           onSave={() => void confirmUnsavedSave()}
         />
         <RecoveryRestoreDialog
@@ -1666,10 +1669,6 @@ export default function App() {
           }
           clipThumbnails={clipThumbnails}
           defaultDeleteMode={defaultDeleteMode}
-          onDefaultDeleteModeChange={(mode) => {
-            setDefaultDeleteMode(mode);
-            writeDefaultDeleteMode(mode);
-          }}
           canReplaceFromSource={Boolean(sourceAsset?.hasVideo && canEditClip)}
           onReplaceClipFromSource={(clipId) => {
             if (!sourceAsset?.hasVideo) return;
@@ -1850,17 +1849,10 @@ export default function App() {
     />
       {settingsDialogOpen && (
         <SettingsDialog
-          defaultDeleteMode={defaultDeleteMode}
-          onDefaultDeleteModeChange={(mode) => {
-            setDefaultDeleteMode(mode);
-            writeDefaultDeleteMode(mode);
-          }}
           exportQuality={quality}
           onExportQualityChange={setQuality}
-          exportNormalizePeak={exportNormalizePeak}
-          onExportNormalizePeakChange={setExportNormalizePeak}
-          exportWriteChapters={exportWriteChapters}
-          onExportWriteChaptersChange={setExportWriteChapters}
+          exportMatchSourceFps={exportMatchSourceFps}
+          onExportMatchSourceFpsChange={setExportMatchSourceFps}
           onAutosaveIntervalChange={setAutosaveIntervalMinutes}
           onOpenAbout={() => setAboutDialogOpen(true)}
           onClose={() => setSettingsDialogOpen(false)}
@@ -1914,30 +1906,13 @@ export default function App() {
                 aria-labelledby="export-quality-label"
                 aria-describedby="export-quality-hint"
               >
-                <option value="high">High</option>
-                <option value="balanced">Balanced</option>
-                <option value="compact">Compact (720p)</option>
+                <option value="high">{EXPORT_QUALITY_OPTION_LABEL.high}</option>
+                <option value="balanced">{EXPORT_QUALITY_OPTION_LABEL.balanced}</option>
+                <option value="compact">{EXPORT_QUALITY_OPTION_LABEL.compact}</option>
               </select>
               <span id="export-quality-hint" className="muted small modal-field__hint">
                 {EXPORT_QUALITY_HINT[quality]}
               </span>
-            </label>
-            <label className="modal-field modal-field--checkbox">
-              <input
-                type="checkbox"
-                checked={exportNormalizePeak}
-                onChange={(e) => setExportNormalizePeak(e.target.checked)}
-              />
-              Normalize audio peak to −1 dBTP
-            </label>
-            <label className="modal-field modal-field--checkbox">
-              <input
-                type="checkbox"
-                checked={exportWriteChapters}
-                disabled={state.markers.length === 0}
-                onChange={(e) => setExportWriteChapters(e.target.checked)}
-              />
-              Write YouTube chapters sidecar (.txt) from markers
             </label>
             <div className="modal-card__actions">
               <button
@@ -2026,17 +2001,10 @@ export default function App() {
       <ShortcutOverlay open={shortcutOverlayOpen} onClose={() => setShortcutOverlayOpen(false)} />
       <UnsavedChangesDialog
         open={unsavedDialogOpen}
+        intent={unsavedDialogIntent}
         saving={unsavedSaving}
-        onCancel={() => {
-          pendingExitRef.current = null;
-          setUnsavedDialogOpen(false);
-        }}
-        onDiscard={() => {
-          const pending = pendingExitRef.current;
-          pendingExitRef.current = null;
-          setUnsavedDialogOpen(false);
-          void executePendingExit(pending);
-        }}
+        onDismiss={dismissUnsavedDialog}
+        onDiscard={() => void discardUnsavedAndExit()}
         onSave={() => void confirmUnsavedSave()}
       />
       <SaveBeforeExportDialog

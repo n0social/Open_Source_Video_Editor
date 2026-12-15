@@ -55,10 +55,21 @@ fi
 
 mkdir -p "$DEST"
 
+dest_binary_name() {
+  local name="$1"
+  if [[ "$TRIPLE" == *windows* ]]; then
+    echo "${name}.exe"
+  else
+    echo "$name"
+  fi
+}
+
 copy_binary() {
   local name="$1"
   local src="$2"
-  local dest="$DEST/$name"
+  local dest_name
+  dest_name="$(dest_binary_name "$name")"
+  local dest="$DEST/$dest_name"
   if [[ ! -f "$src" ]]; then
     echo "error: missing $src" >&2
     return 1
@@ -66,6 +77,18 @@ copy_binary() {
   cp -f "$src" "$dest"
   chmod +x "$dest" 2>/dev/null || true
   echo "  installed $dest"
+}
+
+copy_windows_ffmpeg_dlls() {
+  [[ "$TRIPLE" == *windows* ]] || return 0
+  local bin_dir="${FFMPEG_BIN%/*}"
+  [[ -d "$bin_dir" ]] || return 0
+  shopt -s nullglob
+  for dll in "$bin_dir"/*.dll; do
+    cp -f "$dll" "$DEST/"
+    echo "  installed $DEST/$(basename "$dll")"
+  done
+  shopt -u nullglob
 }
 
 resolve_src() {
@@ -115,5 +138,6 @@ fi
 
 copy_binary "ffmpeg" "$FFMPEG_BIN"
 copy_binary "ffprobe" "$FFPROBE_BIN"
+copy_windows_ffmpeg_dlls
 
 echo "Done. Release builds ship via tauri.conf.json bundle.resources (binaries/). Run tauri build after bundling."

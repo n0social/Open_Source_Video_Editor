@@ -202,7 +202,7 @@ export async function exportTimeline(
   a1Track: A1TrackItem[],
   outputPath: string,
   quality: ExportQuality,
-  sequence: { width: number; height: number; fps: number },
+  sequence: { width: number; height: number; fps: number; matchSourceFps?: boolean },
   options: ExportTimelineOptions = {},
 ): Promise<void> {
   const {
@@ -246,6 +246,7 @@ export async function exportTimeline(
         width: sequence.width,
         height: sequence.height,
         fps: sequence.fps,
+        match_source_fps: sequence.matchSourceFps !== false,
       },
       normalize_peak: normalizePeak,
       ...(rangeStartSecs != null && rangeEndSecs != null
