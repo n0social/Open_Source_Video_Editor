@@ -1,4 +1,4 @@
-# ClipCraft release & bundle artifacts (B-0-02 / B-1.20-08)
+# RenderEdit Studio release & bundle artifacts (B-0-02 / B-1.20-08)
 
 ## Workflows
 
