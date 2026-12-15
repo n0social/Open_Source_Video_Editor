@@ -30,7 +30,14 @@ export type InspectorPanelProps = {
   selectedTransition: TimelineTransition | null;
   sequenceFps: number;
   canEditTransitions: boolean;
-  onAddCrossDissolve: (leadingClipId: string) => void;
+  onAddTransition: (
+    leadingClipId: string,
+    transitionType: import("../../lib/transitionCatalog").TransitionType,
+  ) => void;
+  onSetTransitionType: (
+    id: string,
+    transitionType: import("../../lib/transitionCatalog").TransitionType,
+  ) => void;
   onUpdateTransition: (id: string, durationFrames: number) => void;
   onRemoveTransition: (id: string) => void;
   clip: TimelineClip | null;
@@ -86,7 +93,8 @@ export function InspectorPanel({
   selectedTransition,
   sequenceFps,
   canEditTransitions,
-  onAddCrossDissolve,
+  onAddTransition,
+  onSetTransitionType,
   onUpdateTransition,
   onRemoveTransition,
   clip,
@@ -342,7 +350,8 @@ export function InspectorPanel({
               selectedTransition={selectedTransition}
               sequenceFps={sequenceFps}
               canEdit={canEditTransitions}
-              onAddCrossDissolve={onAddCrossDissolve}
+              onAddTransition={onAddTransition}
+              onSetTransitionType={onSetTransitionType}
               onUpdateTransition={onUpdateTransition}
               onRemoveTransition={onRemoveTransition}
             />

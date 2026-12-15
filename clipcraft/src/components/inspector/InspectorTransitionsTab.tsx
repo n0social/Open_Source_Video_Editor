@@ -5,6 +5,11 @@ import {
   framesFromSecs,
   transitionDurationSecs,
 } from "../../lib/transitions";
+import {
+  TRANSITION_CATALOG,
+  transitionCatalogEntry,
+  type TransitionType,
+} from "../../lib/transitionCatalog";
 import type { TimelineClip, TimelineTrackItem, TimelineTransition } from "../../types";
 
 export type InspectorTransitionsTabProps = {
@@ -14,7 +19,8 @@ export type InspectorTransitionsTabProps = {
   selectedTransition: TimelineTransition | null;
   sequenceFps: number;
   canEdit: boolean;
-  onAddCrossDissolve: (leadingClipId: string) => void;
+  onAddTransition: (leadingClipId: string, transitionType: TransitionType) => void;
+  onSetTransitionType: (id: string, transitionType: TransitionType) => void;
   onUpdateTransition: (id: string, durationFrames: number) => void;
   onRemoveTransition: (id: string) => void;
 };
@@ -26,12 +32,14 @@ export function InspectorTransitionsTab({
   selectedTransition,
   sequenceFps,
   canEdit,
-  onAddCrossDissolve,
+  onAddTransition,
+  onSetTransitionType,
   onUpdateTransition,
   onRemoveTransition,
 }: InspectorTransitionsTabProps) {
   const active = selectedTransition;
   const durSecs = active ? transitionDurationSecs(active, sequenceFps) : 0;
+  const activeMeta = active ? transitionCatalogEntry(active.type) : null;
 
   const pairForAdd = selectedClip ? adjacentClipPairAt(clips, selectedClip.id) : null;
   const hasTransitionOnPair =
@@ -46,14 +54,71 @@ export function InspectorTransitionsTab({
       <p className="muted small inspector-chrome__hint">
         A transition belongs to the <strong>cut</strong> between two adjacent V1 clips (outgoing
         tail + incoming head), not the per-clip filter stack on the Effects tab. Default{" "}
-        {DEFAULT_CROSS_DISSOLVE_FRAMES} frames. Audio crossfade is applied on export.
+        {DEFAULT_CROSS_DISSOLVE_FRAMES} frames. Export applies FFmpeg blends; program preview may
+        not match every type.
       </p>
 
-      {active ? (
+      <div className="inspector-transitions__catalog">
+        <p className="inspector-chrome__meta">
+          <strong>Catalog</strong>
+        </p>
+        <ul className="inspector-transitions__catalog-list">
+          {TRANSITION_CATALOG.map((entry) => (
+            <li key={entry.type}>
+              <button
+                type="button"
+                className={`btn btn--compact inspector-transitions__catalog-btn${
+                  active?.type === entry.type ? " inspector-transitions__catalog-btn--active" : ""
+                }`}
+                disabled={
+                  !canEdit || (!active && (!pairForAdd || Boolean(hasTransitionOnPair)))
+                }
+                title={entry.description}
+                onClick={() => {
+                  if (active) {
+                    if (active.type !== entry.type) {
+                      onSetTransitionType(active.id, entry.type);
+                    }
+                  } else if (pairForAdd && !hasTransitionOnPair) {
+                    onAddTransition(pairForAdd.leading.id, entry.type);
+                  }
+                }}
+              >
+                {entry.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {canEdit && pairForAdd && !hasTransitionOnPair && !active ? (
+          <p className="muted small">Click a type to add it after “{selectedClip?.label ?? "clip"}”.</p>
+        ) : null}
+      </div>
+
+      {active && activeMeta ? (
         <div className="inspector-transitions__active">
           <p className="inspector-chrome__meta">
-            <strong>Cross dissolve</strong>
+            <strong>{activeMeta.label}</strong>
           </p>
+          <p className="muted small">{activeMeta.description}</p>
+          <label className="inspector-field">
+            <span>Type</span>
+            <select
+              disabled={!canEdit}
+              value={active.type}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (next !== active.type) {
+                  onSetTransitionType(active.id, next as TransitionType);
+                }
+              }}
+            >
+              {TRANSITION_CATALOG.map((entry) => (
+                <option key={entry.type} value={entry.type}>
+                  {entry.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="inspector-field">
             <span>Duration (frames)</span>
             <input
@@ -92,28 +157,11 @@ export function InspectorTransitionsTab({
             disabled={!canEdit}
             onClick={() => onRemoveTransition(active.id)}
           >
-            Remove crossfade
+            Remove transition
           </button>
         </div>
       ) : (
-        <p className="muted small">Select a fade block on the timeline, or add one below.</p>
-      )}
-
-      {canEdit && pairForAdd ? (
-        <button
-          type="button"
-          className="btn btn--compact"
-          disabled={Boolean(hasTransitionOnPair)}
-          onClick={() => onAddCrossDissolve(pairForAdd.leading.id)}
-        >
-          Add crossfade after “{selectedClip?.label ?? "clip"}”
-        </button>
-      ) : (
-        <p className="muted small">
-          {canEdit
-            ? "Select a timeline clip with an adjacent next clip (no gap) to add a crossfade."
-            : "Program monitor — select a timeline clip or transition to edit."}
-        </p>
+        <p className="muted small">Select a transition block on the timeline to edit duration.</p>
       )}
     </div>
   );

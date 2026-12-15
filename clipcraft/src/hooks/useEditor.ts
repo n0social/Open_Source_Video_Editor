@@ -21,6 +21,7 @@ import {
   pruneTransitionsToTimeline,
   stripTransitionsForClip,
 } from "../lib/transitions";
+import type { TransitionType } from "../lib/transitionCatalog";
 import { liftDeleteAt, rippleCloseAllGaps, rippleDeleteAt } from "../lib/timelineDelete";
 import { isTextClip, isTimelineClip, isTimelineGap, trackItemDuration } from "../lib/timelineTrack";
 import { newTextClip } from "../lib/titleClip";
@@ -138,6 +139,8 @@ type Action =
   | { type: "SELECT_CLIP"; id: string | null }
   | { type: "SELECT_TRANSITION"; id: string | null }
   | { type: "ADD_CROSS_DISSOLVE"; leadingClipId: string }
+  | { type: "ADD_TRANSITION"; leadingClipId: string; transitionType: TransitionType }
+  | { type: "SET_TRANSITION_TYPE"; id: string; transitionType: TransitionType }
   | { type: "UPDATE_TRANSITION"; id: string; durationFrames: number; skipHistory?: boolean }
   | { type: "REMOVE_TRANSITION"; id: string }
   | { type: "SET_PLAYHEAD"; time: number }
@@ -475,7 +478,13 @@ function reducer(state: State, action: Action): State {
       });
     case "SET_SEQUENCE_FPS":
       return state.sequenceFps === action.fps ? state : { ...state, sequenceFps: action.fps };
-    case "ADD_CROSS_DISSOLVE": {
+    case "ADD_CROSS_DISSOLVE":
+      return reducer(state, {
+        type: "ADD_TRANSITION",
+        leadingClipId: action.leadingClipId,
+        transitionType: "crossDissolve",
+      });
+    case "ADD_TRANSITION": {
       if (!computeCanEditTransitions(state.activeMonitor, state.selectedClipId, state.selectedTransitionId)) {
         return state;
       }
@@ -490,7 +499,7 @@ function reducer(state: State, action: Action): State {
       );
       const transition: TimelineTransition = {
         id: newId(),
-        type: "crossDissolve",
+        type: action.transitionType,
         leadingClipId: pair.leading.id,
         trailingClipId: pair.trailing.id,
         durationFrames,
@@ -501,6 +510,17 @@ function reducer(state: State, action: Action): State {
         selectedTransitionId: transition.id,
         selectedClipId: null,
       });
+    }
+    case "SET_TRANSITION_TYPE": {
+      if (
+        !computeCanEditTransitions(state.activeMonitor, state.selectedClipId, state.selectedTransitionId)
+      ) {
+        return state;
+      }
+      const transitions = state.transitions.map((t) =>
+        t.id === action.id ? { ...t, type: action.transitionType } : t,
+      );
+      return { ...state, transitions };
     }
     case "UPDATE_TRANSITION": {
       const existing = state.transitions.find((t) => t.id === action.id);
