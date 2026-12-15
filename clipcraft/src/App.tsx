@@ -18,7 +18,10 @@ import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { AboutDialog } from "./components/AboutDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { WelcomeScreen } from "./components/WelcomeScreen";
-import { UnsavedChangesDialog } from "./components/UnsavedChangesDialog";
+import {
+  UnsavedChangesDialog,
+  type UnsavedChangesIntent,
+} from "./components/UnsavedChangesDialog";
 import { SaveBeforeExportDialog } from "./components/SaveBeforeExportDialog";
 import { RelinkMediaDialog } from "./components/RelinkMediaDialog";
 import { RecoveryRestoreDialog } from "./components/RecoveryRestoreDialog";
@@ -247,6 +250,8 @@ export default function App() {
   const [appPhase, setAppPhase] = useState<AppPhase>("welcome");
   const [recentProjects, setRecentProjects] = useState<RecentProjectEntry[]>([]);
   const [unsavedDialogOpen, setUnsavedDialogOpen] = useState(false);
+  const [unsavedDialogIntent, setUnsavedDialogIntent] =
+    useState<UnsavedChangesIntent>("leave");
   const [unsavedSaving, setUnsavedSaving] = useState(false);
   const [saveBeforeExportOpen, setSaveBeforeExportOpen] = useState(false);
   const [saveBeforeExportSaving, setSaveBeforeExportSaving] = useState(false);
@@ -393,6 +398,7 @@ export default function App() {
       }
       if (projectDirtyRef.current) {
         pendingExitRef.current = { kind: "close-app" };
+        setUnsavedDialogIntent("quit");
         setUnsavedDialogOpen(true);
         return;
       }
@@ -819,6 +825,17 @@ export default function App() {
     }
   }, [applyLoadedProject, dismissRecovery, showBanner]);
 
+  const openUnsavedExitDialog = useCallback((pending: PendingExit) => {
+    pendingExitRef.current = pending;
+    setUnsavedDialogIntent(pending.kind === "close-app" ? "quit" : "leave");
+    setUnsavedDialogOpen(true);
+  }, []);
+
+  const dismissUnsavedDialog = useCallback(() => {
+    pendingExitRef.current = null;
+    setUnsavedDialogOpen(false);
+  }, []);
+
   const executePendingExit = useCallback(
     async (pending: PendingExit | null) => {
       if (!pending) return;
@@ -862,16 +879,22 @@ export default function App() {
     [applyLoadedProject, refreshRecentProjects, showBanner],
   );
 
+  const discardUnsavedAndExit = useCallback(() => {
+    const pending = pendingExitRef.current;
+    pendingExitRef.current = null;
+    setUnsavedDialogOpen(false);
+    void executePendingExit(pending);
+  }, [executePendingExit]);
+
   const guardEditorExit = useCallback(
     (pending: PendingExit) => {
       if (appPhase === "editor" && projectDirty) {
-        pendingExitRef.current = pending;
-        setUnsavedDialogOpen(true);
+        openUnsavedExitDialog(pending);
         return;
       }
       void executePendingExit(pending);
     },
-    [appPhase, executePendingExit, projectDirty],
+    [appPhase, executePendingExit, openUnsavedExitDialog, projectDirty],
   );
 
   const applyEmptyProject = useCallback(() => {
@@ -1434,17 +1457,10 @@ export default function App() {
         />
         <UnsavedChangesDialog
           open={unsavedDialogOpen}
+          intent={unsavedDialogIntent}
           saving={unsavedSaving}
-          onCancel={() => {
-            pendingExitRef.current = null;
-            setUnsavedDialogOpen(false);
-          }}
-          onDiscard={() => {
-            const pending = pendingExitRef.current;
-            pendingExitRef.current = null;
-            setUnsavedDialogOpen(false);
-            void executePendingExit(pending);
-          }}
+          onDismiss={dismissUnsavedDialog}
+          onDiscard={() => void discardUnsavedAndExit()}
           onSave={() => void confirmUnsavedSave()}
         />
         <RecoveryRestoreDialog
@@ -1985,17 +2001,10 @@ export default function App() {
       <ShortcutOverlay open={shortcutOverlayOpen} onClose={() => setShortcutOverlayOpen(false)} />
       <UnsavedChangesDialog
         open={unsavedDialogOpen}
+        intent={unsavedDialogIntent}
         saving={unsavedSaving}
-        onCancel={() => {
-          pendingExitRef.current = null;
-          setUnsavedDialogOpen(false);
-        }}
-        onDiscard={() => {
-          const pending = pendingExitRef.current;
-          pendingExitRef.current = null;
-          setUnsavedDialogOpen(false);
-          void executePendingExit(pending);
-        }}
+        onDismiss={dismissUnsavedDialog}
+        onDiscard={() => void discardUnsavedAndExit()}
         onSave={() => void confirmUnsavedSave()}
       />
       <SaveBeforeExportDialog
