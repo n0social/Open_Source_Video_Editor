@@ -7,6 +7,7 @@ Open-source **offline** desktop video editor — no ads, no watermarks, no requi
 - **[Feature list](docs/FEATURES.md)** (what we are building, by version)
 - [Full product & design spec](docs/CLIPCRAFT_PRODUCT_SPEC.md)
 - App source: [`clipcraft/`](clipcraft/) — **RenderEdit Studio** (folder name unchanged)
+- Integration branch `cursor/clipcraft-mvp-8a33` is the legacy train name for MVP merges into `main`.
 
 ## Quick start
 
