@@ -2,7 +2,7 @@
 
 **Branch:** `cursor/implementation-research-8a33`  
 **Build ID:** **B-AU-00** (see [`AUDIO_EFFECTS_PACKAGES.md`](../AUDIO_EFFECTS_PACKAGES.md))  
-**Research:** Pack 0 § in same doc; video pattern in [`01-fx-foundation.md`](./01-fx-foundation.md)
+**Research:** Pack 0 § in same doc; video pattern in [`02-post-mvp-fx-plus.md`](./02-post-mvp-fx-plus.md) / Pack 1 `effects[]`
 
 Pack 0 delivers **schema, serialization, inspector shell, and no-op/skeleton export hooks** — no compressor/EQ until Pack B/A.
 

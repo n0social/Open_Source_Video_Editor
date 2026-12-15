@@ -1,7 +1,7 @@
 # 07 — Effects Pack 2 (motion tile, replicate, emboss, feather, ramp)
 
 **Branch:** `cursor/implementation-research-8a33`  
-**Prerequisite:** [`01-fx-foundation.md`](./01-fx-foundation.md) (FX-01 catalog + chain insertion)  
+**Prerequisite:** Pack 1 + [`02-post-mvp-fx-plus.md`](./02-post-mvp-fx-plus.md) (effects catalog + `segment_video_filter_chain` insertion)  
 **Research:** [`EFFECTS_DIFFICULTY_ASSESSMENT.md`](../EFFECTS_DIFFICULTY_ASSESSMENT.md) §5–§7 Pack 2
 
 Pack 2 ships **static** stylize/framing effects (no temporal dissolve). All are **M** difficulty — preview partial or export-first.
@@ -132,7 +132,7 @@ setpts (speed)
 
 ## 4. Catalog & schema
 
-Extend `effectCatalog.ts` (from **01**) with Pack 2 kinds:
+Extend `effectCatalog.ts` (from Pack 1 / **02**) with Pack 2 kinds:
 
 | `kind` | Param keys |
 |--------|------------|
@@ -168,7 +168,7 @@ Wire: reuse existing `effects[]` on `ExportClipWire` (`clip-schema.ts` already h
 | **FX-P2-3** | Edge Feather (requires Pack 1 crop merged) |
 | **FX-P2-4** | Ramp + canvas preview approx |
 
-**Parallelism:** P2-1 and P2-2 disjoint after **01**; P2-3 blocked on crop.
+**Parallelism:** P2-1 and P2-2 disjoint after Pack 1 on integration tip; P2-3 blocked on crop.
 
 ---
 
