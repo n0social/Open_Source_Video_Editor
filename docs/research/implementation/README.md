@@ -15,6 +15,7 @@ These notes are **implementation plans**, not user docs. They cite current code 
 |---|-----|--------|-------|---------|
 | 01 | [`01-post-mvp-se-gate.md`](./01-post-mvp-se-gate.md) | **Ready** | Coordinator | **Post-MVP-SE** gate checklist, Wave 0 **1c** MVP tag script, `FEATURES.md` / `BUILDSET.md` sync process. |
 | 02 | [`02-post-mvp-fx-plus.md`](./02-post-mvp-fx-plus.md) | **Ready** | Agent-Effects | **Post-MVP-FX+**: sharpen/vignette catalog, `clipEffectsPreview.ts`, CSS preview parity with Pack 1 export. |
+| 02b | [`02-post-mvp-fx-plus-preview-deep-dive.md`](./02-post-mvp-fx-plus-preview-deep-dive.md) | **Ready** | Agent-Effects / Playback | **FX stack program preview**: CSS vs canvas vs WebGL tiers, per-effect parity table, perf, phases, risks (Sky deep-dive). |
 | 03 | [`03-transitions-pack-0.md`](./03-transitions-pack-0.md) | **Ready** | Agent-Transitions | Export plumbing: `transition_type` → `xfade=transition=`, dip vs `acrossfade` audio planner (**T-01–T-03**). |
 | 04 | [`04-transitions-pack-1.md`](./04-transitions-pack-1.md) | **Ready** | Agent-Transitions | Transition catalog UI: wipe/dip/iris picker mirroring effects UX; timeline labels. |
 | 05 | [`05-transition-preview.md`](./05-transition-preview.md) | **Ready** | Agent-Playback | Program monitor compositing today; **cross dissolve** RAF/CSS opacity between adjacent V1 clips; wipe `clip-path` prototype; limitations vs export `xfade`; **Preview approximate** chip UX. |

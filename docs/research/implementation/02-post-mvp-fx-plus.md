@@ -60,6 +60,8 @@ Out of scope for this PR train: Camera blur, twirl, GL shaders, blend modes ([`.
 
 ## CSS preview design (follow color pattern)
 
+**Deep-dive (architecture, parity %, perf, phases):** [`02-post-mvp-fx-plus-preview-deep-dive.md`](./02-post-mvp-fx-plus-preview-deep-dive.md).
+
 Reference implementation: [`clipcraft/src/lib/clipColorPreview.ts`](../../../clipcraft/src/lib/clipColorPreview.ts) — builds a single `filter` string; neutral → `undefined`; ProgramMonitor applies on video element.
 
 Proposed module: `clipcraft/src/lib/clipEffectsPreview.ts`
