@@ -50,8 +50,8 @@ export function ClipVideoSection({ clip, disabled = false, onChange }: Props) {
         </button>
       </div>
       <p className="muted small inspector-section__hint">
-        Opacity previews in the program monitor. Blend modes apply when layered (V2+) on export;
-        until then only Normal composites.
+        Opacity previews in the program monitor. On V2+ layers, export uses the selected blend mode;
+        program preview may differ from export for Multiply, Screen, and Overlay.
       </p>
       <label className="stub-control">
         <span className="stub-control__label">Blend mode</span>
@@ -70,7 +70,7 @@ export function ClipVideoSection({ clip, disabled = false, onChange }: Props) {
       </label>
       {blendNeedsV2 ? (
         <p className="muted small inspector-section__hint" role="status">
-          Non-normal blend is stored; V1.16 export composites Normal overlays at 100% opacity.
+          Preview may show Normal stacking; export applies {video.blendMode} on the V2 composite.
         </p>
       ) : null}
       <label className="stub-control">
