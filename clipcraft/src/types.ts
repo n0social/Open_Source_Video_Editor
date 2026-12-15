@@ -1,4 +1,4 @@
-import type { ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
+import type { A1AudioEffectStub, ClipColor, ClipEffectStub, ClipTransform, ClipVideo } from "./clip-schema";
 import type { ClipAudioMix } from "./lib/audioLevels";
 import type { TransitionType } from "./lib/transitionCatalog";
 
@@ -77,6 +77,8 @@ export interface TimelineClip extends ClipAudioMix {
    * Not used for cut transitions — those live in the sequence `transitions[]` array.
    */
   effects?: ClipEffectStub[];
+  a1Effects?: A1AudioEffectStub[];
+  a1EffectsSchema?: number;
   /** V1.18: playback speed on timeline (100 = realtime). */
   speedPercent?: number;
   /** V1.18: when true, export uses atempo chain so pitch stays natural. */
@@ -96,6 +98,8 @@ export interface A1TimelineClip extends ClipAudioMix {
   /** Set when this row mirrors a V1 clip. */
   linkedVideoClipId?: string;
   linkState?: "linked" | "detached" | "standalone";
+  a1Effects?: A1AudioEffectStub[];
+  a1EffectsSchema?: number;
 }
 
 export type A1TrackItem = A1TimelineClip | TimelineGap;

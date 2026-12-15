@@ -176,7 +176,15 @@ export function detachAudioForClip(
   const aItem = a1[vIndex];
   const nextA1 = [...a1];
   if (aItem && isA1Clip(aItem)) {
-    nextA1[vIndex] = { ...aItem, linkState: "detached" };
+    nextA1[vIndex] = {
+      ...aItem,
+      linkState: "detached",
+      ...(aItem.a1Effects?.length
+        ? {}
+        : vItem.a1Effects?.length
+          ? { a1Effects: vItem.a1Effects, a1EffectsSchema: vItem.a1EffectsSchema }
+          : {}),
+    };
   }
   return { v1: nextV1, a1: nextA1 };
 }

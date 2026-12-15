@@ -39,6 +39,8 @@ pub struct ExportClip {
   pub speed_percent: f64,
   #[serde(default = "default_maintain_pitch")]
   pub maintain_pitch: bool,
+  #[serde(default)]
+  pub a1_effects: Vec<ClipEffectStub>,
 }
 
 fn default_blend_mode() -> String {
@@ -101,6 +103,7 @@ impl Default for ExportClip {
       audio_muted: false,
       speed_percent: default_speed_percent(),
       maintain_pitch: default_maintain_pitch(),
+      a1_effects: Vec::new(),
     }
   }
 }
@@ -132,6 +135,8 @@ pub struct ExportA1MixClip {
   pub trim_out_secs: f64,
   pub audio_gain_db: f64,
   pub audio_muted: bool,
+  #[serde(default)]
+  pub a1_effects: Vec<ClipEffectStub>,
 }
 
 impl Default for ExportA1MixClip {
@@ -143,7 +148,46 @@ impl Default for ExportA1MixClip {
       trim_out_secs: 0.0,
       audio_gain_db: 0.0,
       audio_muted: false,
+      a1_effects: Vec::new(),
     }
+  }
+}
+
+fn a1_audio_effect_kind_fragment(kind: &str, params: &ClipEffectParams) -> Option<String> {
+  match kind {
+    "highpass" => {
+      let f = params.cutoff_hz.unwrap_or(80.0).clamp(20.0, 800.0);
+      Some(format!("highpass=f={}", filter_float(f)))
+    }
+    "compressor" => {
+      let threshold = params.threshold_db.unwrap_or(-18.0).clamp(-60.0, 0.0);
+      let ratio = params.ratio.unwrap_or(3.0).clamp(1.0, 20.0);
+      Some(format!(
+        "acompressor=threshold={}dB:ratio={}",
+        filter_float(threshold),
+        filter_float(ratio)
+      ))
+    }
+    _ => None,
+  }
+}
+
+fn a1_audio_effects_filter_fragment(effects: &[ClipEffectStub]) -> Option<String> {
+  let mut parts: Vec<String> = Vec::new();
+  for effect in effects {
+    if !effect.enabled {
+      continue;
+    }
+    if let Some(fragment) = a1_audio_effect_kind_fragment(&effect.kind, &effect.params) {
+      if !fragment.is_empty() {
+        parts.push(fragment);
+      }
+    }
+  }
+  if parts.is_empty() {
+    None
+  } else {
+    Some(parts.join(","))
   }
 }
 
@@ -220,6 +264,9 @@ fn segment_audio_filter(clip: &ExportClip) -> Option<String> {
     if let Some(atempo) = atempo_chain_audio_filter(clip.speed_percent) {
       parts.push(atempo);
     }
+  }
+  if let Some(fx) = a1_audio_effects_filter_fragment(&clip.a1_effects) {
+    parts.push(fx);
   }
   if parts.is_empty() {
     None
@@ -1244,6 +1291,9 @@ fn a1_mix_audio_filter_chain(clip: &ExportA1MixClip, input_label: &str, out_labe
   }
   if clip.audio_gain_db.abs() >= 1e-6 {
     chain.push_str(&format!(",volume={}dB", filter_float(clip.audio_gain_db)));
+  }
+  if let Some(fx) = a1_audio_effects_filter_fragment(&clip.a1_effects) {
+    chain.push_str(&format!(",{fx}"));
   }
   chain.push_str(&format!(",adelay={delay_ms}|{delay_ms}[{out_label}]"));
   chain
@@ -2301,10 +2351,25 @@ mod tests {
       trim_out_secs: 1.25,
       audio_gain_db: -3.0,
       audio_muted: false,
+      ..Default::default()
     };
     let json = serde_json::to_string(&clip).expect("serialize");
     let back: ExportA1MixClip = serde_json::from_str(&json).expect("deserialize");
     assert_eq!(clip, back);
+  }
+
+  #[test]
+  fn a1_audio_effects_highpass_fragment() {
+    let mut params = ClipEffectParams::default();
+    params.cutoff_hz = Some(120.0);
+    let effects = vec![ClipEffectStub {
+      id: "afx-1".into(),
+      kind: "highpass".into(),
+      enabled: true,
+      params,
+    }];
+    let chain = a1_audio_effects_filter_fragment(&effects).expect("chain");
+    assert!(chain.contains("highpass=f=120"));
   }
 
   #[test]

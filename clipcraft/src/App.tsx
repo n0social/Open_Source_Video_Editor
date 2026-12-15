@@ -86,6 +86,8 @@ import { effectiveExportRange } from "./lib/sequenceMarkers";
 import { isTimelineClip, timelineClipsOnly } from "./lib/timelineTrack";
 import { findClipTrack } from "./lib/v2Track";
 import { isA1Clip } from "./lib/a1Track";
+import { A1_EFFECTS_SCHEMA_VERSION, type A1AudioEffectStub } from "./clip-schema";
+import { normalizeA1AudioEffects } from "./lib/a1AudioEffects";
 import { createPack1Effect, normalizeClipEffects } from "./lib/clipEffects";
 import { timelineDurationForClip } from "./lib/clipSpeed";
 import { canSplitAtTime } from "./lib/time";
@@ -649,6 +651,72 @@ export default function App() {
     }
     return null;
   }, [
+    canEditClip,
+    canEditTimelineSelection,
+    dispatch,
+    selectedA1Clip,
+    selectedClip,
+    state.assets,
+    state.clips,
+  ]);
+
+  const inspectorAudioEffects = useMemo(() => {
+    if (!canEditTimelineSelection) return null;
+    const onClip = (id: string, fx: A1AudioEffectStub[] | undefined) => {
+      const normalized = fx?.length ? normalizeA1AudioEffects(fx) : undefined;
+      dispatch({
+        type: "UPDATE_CLIP",
+        id,
+        patch: {
+          a1Effects: normalized,
+          a1EffectsSchema: normalized?.length ? A1_EFFECTS_SCHEMA_VERSION : undefined,
+        },
+      });
+    };
+    const onA1 = (id: string, fx: A1AudioEffectStub[] | undefined) => {
+      const normalized = fx?.length ? normalizeA1AudioEffects(fx) : undefined;
+      dispatch({
+        type: "UPDATE_A1_CLIP",
+        id,
+        patch: {
+          a1Effects: normalized,
+          a1EffectsSchema: normalized?.length ? A1_EFFECTS_SCHEMA_VERSION : undefined,
+        },
+      });
+    };
+    if (selectedClip) {
+      const asset = state.assets.find((a) => a.id === selectedClip.assetId);
+      if (!asset?.hasAudio && selectedClip.audioLink === "off") return null;
+      if (selectedClip.audioLink === "detached") return null;
+      return {
+        label: selectedClip.label,
+        effects: selectedClip.a1Effects,
+        canEdit: canEditClip,
+        onChange: (fx: A1AudioEffectStub[] | undefined) => onClip(selectedClip.id, fx),
+      };
+    }
+    if (selectedA1Clip && selectedA1Clip.linkState !== "linked") {
+      return {
+        label: selectedA1Clip.label,
+        effects: selectedA1Clip.a1Effects,
+        canEdit: canEditA1Clip,
+        onChange: (fx: A1AudioEffectStub[] | undefined) => onA1(selectedA1Clip.id, fx),
+      };
+    }
+    if (selectedA1Clip?.linkedVideoClipId) {
+      const v = state.clips.find((c) => c.id === selectedA1Clip.linkedVideoClipId);
+      if (v && isTimelineClip(v)) {
+        return {
+          label: v.label,
+          effects: v.a1Effects,
+          canEdit: canEditClip,
+          onChange: (fx: A1AudioEffectStub[] | undefined) => onClip(v.id, fx),
+        };
+      }
+    }
+    return null;
+  }, [
+    canEditA1Clip,
     canEditClip,
     canEditTimelineSelection,
     dispatch,
@@ -1765,6 +1833,10 @@ export default function App() {
           inspectorTab={inspectorTab}
           onInspectorTabChange={setInspectorTab}
           effectsCropFocusToken={effectsCropFocusToken}
+          audioEffectsLabel={inspectorAudioEffects?.label ?? null}
+          audioEffectsStack={inspectorAudioEffects?.effects}
+          canEditAudioEffects={inspectorAudioEffects?.canEdit ?? false}
+          onAudioEffectsChange={inspectorAudioEffects?.onChange}
         />
       }
       statusBar={
