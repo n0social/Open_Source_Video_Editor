@@ -3,7 +3,7 @@
 **Branch:** `cursor/research-effects-difficulty-8a33`  
 **Status:** Research only (no implementation)  
 **Last updated:** 2026-12-14  
-**Baseline:** `origin/cursor/wave3-integration-8a33` (RenderEdit Studio / ClipCraft — Tauri + React + bundled FFmpeg)  
+**Baseline:** `origin/cursor/wave3-integration-8a33` (RenderEdit Studio — Tauri + React + bundled FFmpeg)  
 **Audience:** Coordinator (Sky), Agent-Effects, export (S6), inspector (S2)
 
 **Companion docs:** [`effects.md`](./effects.md) · [`transitions.md`](./transitions.md) · [`FEATURE_ROADMAP_POST_MVP.md`](../FEATURE_ROADMAP_POST_MVP.md) · [`CLIP_SCHEMA.md`](../../clipcraft/src/CLIP_SCHEMA.md)

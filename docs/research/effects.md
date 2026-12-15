@@ -1,6 +1,6 @@
 # Video effects research (transform, opacity, crop, speed)
 
-**Scope:** Research only — no implementation. Informs ClipCraft’s offline Tauri + React editor from MVP through V1.20.
+**Scope:** Research only — no implementation. Informs RenderEdit Studio’s offline Tauri + React editor from MVP through V1.20.
 
 **Companion plans:** [`FEATURES.md`](../FEATURES.md) (what users get) · [`BUILDSET.md`](../BUILDSET.md) (build IDs and versions) · [`FFMPEG.md`](../FFMPEG.md) (bundled FFmpeg).
 
@@ -10,7 +10,7 @@
 
 ## Summary
 
-Professional NLEs treat **transform, opacity, crop, and speed** as clip-local properties with a predictable inspector UX and a clear **render order** (spatial ops → composite → time). ClipCraft’s roadmap already mirrors that model in UI mockups and defers real behavior to **V1.13–V1.18** (inspector sliders, V2 compositing, speed) while keeping MVP export as **trimmed segments + FFmpeg concat**.
+Professional NLEs treat **transform, opacity, crop, and speed** as clip-local properties with a predictable inspector UX and a clear **render order** (spatial ops → composite → time). RenderEdit Studio’s roadmap already mirrors that model in UI mockups and defers real behavior to **V1.13–V1.18** (inspector sliders, V2 compositing, speed) while keeping MVP export as **trimmed segments + FFmpeg concat**.
 
 For a Tauri MVP, the pragmatic path is:
 
@@ -25,7 +25,7 @@ Effect **stack order** should be modeled explicitly in the project schema (even 
 
 ## User expectations (Premiere Pro & DaVinci Resolve)
 
-Editors trained on Premiere or Resolve expect the same **mental model** described in [`FEATURES.md`](../FEATURES.md): clip-focused controls, immediate program feedback, and export that matches what they set. Below is how the two apps handle the four “basic” effect families ClipCraft plans around.
+Editors trained on Premiere or Resolve expect the same **mental model** described in [`FEATURES.md`](../FEATURES.md): clip-focused controls, immediate program feedback, and export that matches what they set. Below is how the two apps handle the four “basic” effect families RenderEdit Studio plans around.
 
 ### Where controls live
 
@@ -34,11 +34,11 @@ Editors trained on Premiere or Resolve expect the same **mental model** describe
 | **Premiere Pro** | **Effect Controls** panel (clip selected on timeline). Fixed effects always present; added effects appear in a reorderable list. | Clip-level; no need to park playhead on clip to edit ([Adobe: viewing effects](https://helpx.adobe.com/premiere-pro/using/viewing-adjusting-effects-keyframes.html)). |
 | **Resolve (Edit page)** | **Inspector → Video** (and Audio for linked audio). Controls grouped into collapsible sections (Transform, Cropping, Composite, Retime, etc.). | Clip-level; redesigned Inspector uses toggles per group and per-control reset ([Resolve 21 manual: Inspector](https://docs.imaster.org/davinci-resolve-21-manual/part-6-edit/ch.-44-using-the-inspector-in-the-edit-page)). |
 
-ClipCraft’s mockup aligns with Resolve’s **right-hand inspector + Edit tab sections** (transform/color/video) and Premiere’s **single inspector for the selected clip** — not a separate “Effects bin” for basics.
+RenderEdit Studio’s mockup aligns with Resolve’s **right-hand inspector + Edit tab sections** (transform/color/video) and Premiere’s **single inspector for the selected clip** — not a separate “Effects bin” for basics.
 
 ### Transform (position, scale, rotation)
 
-| Parameter | Premiere (Motion — fixed effect) | Resolve (Inspector → Transform) | ClipCraft target |
+| Parameter | Premiere (Motion — fixed effect) | Resolve (Inspector → Transform) | RenderEdit Studio target |
 |-----------|----------------------------------|----------------------------------|------------------|
 | Scale | **Scale** % (uniform); optional non-uniform width | **Zoom X / Y** (linkable) | **B-1.13-06** — scale slider; uniform first |
 | Position | **Position** (often draggable in Program Monitor) | **Position X / Y** | Same build ID |
@@ -66,7 +66,7 @@ Users expect opacity to **preview in the program monitor** and to **composite ov
 
 **User expectation:** Crop **reveals transparency** for layers below — not a destructive re-export of source files. Crop ≠ zoom: crop hides edges; zoom reframes content ([community summary](https://videomontazher.com/en/edit/inspector-transform-crop)).
 
-ClipCraft mockup does not yet expose crop UI; recommend **percentage crop + optional zoom-to-fill** (Premiere-like) for V1.13+ inspector parity, with softness deferred.
+RenderEdit Studio mockup does not yet expose crop UI; recommend **percentage crop + optional zoom-to-fill** (Premiere-like) for V1.13+ inspector parity, with softness deferred.
 
 ### Speed / duration
 
@@ -77,17 +77,17 @@ ClipCraft mockup does not yet expose crop UI; recommend **percentage crop + opti
 
 **V1.x scope per FEATURES:** Constant **speed %** (50–200%), **fit to fill**, optional **pitch-maintained audio**, rotation on export — **not** full time remapping curves or optical flow (**out of scope** same as Lumetri/Fusion depth).
 
-**Expectation gap to manage:** Premiere users often hit **time remapping + opacity/scale keyframes** fighting each other (keyframes tied to source time vs. remapped timeline time). Workaround: **nest** clip or reorder effects ([Adobe community](https://community.adobe.com/t5/premiere-pro-ideas/please-respect-motion-opacity-keyframes-when-time-remapping-a-clip/idi-p/13535435)). ClipCraft should **define one canonical pipeline order** in software rather than leaving it ambiguous.
+**Expectation gap to manage:** Premiere users often hit **time remapping + opacity/scale keyframes** fighting each other (keyframes tied to source time vs. remapped timeline time). Workaround: **nest** clip or reorder effects ([Adobe community](https://community.adobe.com/t5/premiere-pro-ideas/please-respect-motion-opacity-keyframes-when-time-remapping-a-clip/idi-p/13535435)). RenderEdit Studio should **define one canonical pipeline order** in software rather than leaving it ambiguous.
 
 ### Inspector UX patterns (both apps)
 
-Shared patterns worth copying for ClipCraft:
+Shared patterns worth copying for RenderEdit Studio:
 
 - **Clip-scoped:** Changing inspector values affects the **selected timeline clip**, not the bin original.
 - **Expand/collapse** sections (Transform, Video, etc.).
 - **Numeric scrub** on labels (drag value) plus sliders.
 - **Reset per section** (Resolve) or default reset on effect (Premiere).
-- **Keyframes** on most parameters in pro apps — ClipCraft can ship **static values only** in V1.13–V1.18 and still meet “basics parity” if called out in UI (“keyframes in V2.0”).
+- **Keyframes** on most parameters in pro apps — RenderEdit Studio can ship **static values only** in V1.13–V1.18 and still meet “basics parity” if called out in UI (“keyframes in V2.0”).
 
 ### Stack order (how effects compose)
 
@@ -102,7 +102,7 @@ Fixed effects cannot be reordered relative to each other; **Transform** / **Alph
 
 **Resolve (Edit page Inspector groups):** Practical order for compositing is **Retime (speed) → Transform → Crop → Opacity (Composite)** when thinking about export, with transitions handled as separate timeline objects.
 
-**Recommendation for ClipCraft data model:**
+**Recommendation for RenderEdit Studio data model:**
 
 ```text
 timeline_time → [retime: speed ratio] → [decode frame]
@@ -117,7 +117,7 @@ Persist this as an ordered list in `.oseproj` even if the UI only exposes one �
 
 ---
 
-## Technical options for ClipCraft (Tauri + React)
+## Technical options for RenderEdit Studio (Tauri + React)
 
 ### Current architecture (V1.0)
 
@@ -151,7 +151,7 @@ Compact quality already applies `scale='min(1280,iw)':-2` on segments — any pe
 
 ### Option B — GPU / hardware decode-encode
 
-| Use case | Fit for ClipCraft V1.x |
+| Use case | Fit for RenderEdit Studio V1.x |
 |----------|-------------------------|
 | **NVENC / QSV / VideoToolbox** final encode | **Yes** — **B-1.20-02** after filter graph produces frames |
 | **hwaccel** decode (`-hwaccel cuda` etc.) | Maybe for preview proxies; portable fallback required |

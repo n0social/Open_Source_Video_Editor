@@ -1,4 +1,4 @@
-# ClipCraft debug reports
+# RenderEdit Studio debug reports
 
 Rolling index of integration debug passes before version merges.
 

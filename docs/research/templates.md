@@ -9,7 +9,7 @@
 
 ## 1. Summary
 
-ClipCraft’s approved UI places **Templates** beside **Project Media** in the left bin. V1.0 ships that tab as a **disabled stub** (“Coming soon”) so layout matches the mockup without committing to template content before project save, multi-track, titles, and transitions exist.
+RenderEdit Studio’s approved UI places **Templates** beside **Project Media** in the left bin. V1.0 ships that tab as a **disabled stub** (“Coming soon”) so layout matches the mockup without committing to template content before project save, multi-track, titles, and transitions exist.
 
 This document compares how **DaVinci Resolve**, **Adobe Premiere Pro**, and **CapCut** handle templates; separates **full project templates** from **motion/title building blocks**; proposes **file formats** for an offline open-source editor; covers **legal and asset** constraints; and maps a **phased delivery** aligned with the FEATURES roadmap.
 
@@ -51,7 +51,7 @@ When enabled, **Templates** should reuse the same chrome as Project Media (searc
 | Drag to timeline | Only after timeline supports gaps, placeholders, and multi-track (late V1.x). |
 | Search / filter | By category (Vlog, Promo, Podcast clip), aspect (16:9, 9:16), duration. |
 
-**Do not** mirror CapCut’s TikTok/community gallery in V1—ClipCraft is offline-first and has no account or CDN for third-party template discovery.
+**Do not** mirror CapCut’s TikTok/community gallery in V1—RenderEdit Studio is offline-first and has no account or CDN for third-party template discovery.
 
 ---
 
@@ -69,7 +69,7 @@ Resolve mixes several template concepts:
 
 Third-party marketplaces often ship lazy **project-only** titles (open `.drp`, copy-paste one title)—power users prefer **`.drfx` / macro `.setting`** for library integration.
 
-**Takeaways for ClipCraft:** Full-project templates are heavy and relink-prone; **library-installed presets** scale better for lower thirds and intros once we have a title engine.
+**Takeaways for RenderEdit Studio:** Full-project templates are heavy and relink-prone; **library-installed presets** scale better for lower thirds and intros once we have a title engine.
 
 ### 3.2 Adobe Premiere Pro
 
@@ -95,7 +95,7 @@ CapCut’s template story is **mobile-first and cloud-gated**:
 
 Desktop “offline” only shows **built-in** templates already on disk—no discovery without network.
 
-**Takeaways for ClipCraft:** CapCut proves **placeholder-based** “swap your clips” is popular, but **desktop + offline + no account** forces a **small, curated, fully local** pack—not a social template store.
+**Takeaways for RenderEdit Studio:** CapCut proves **placeholder-based** “swap your clips” is popular, but **desktop + offline + no account** forces a **small, curated, fully local** pack—not a social template store.
 
 ### 3.4 Open-source editors (reference)
 
@@ -104,7 +104,7 @@ Desktop “offline” only shows **built-in** templates already on disk—no dis
 | **OpenShot** | SVG **title templates** in Title Editor; user drops `*.svg` into `title_templates/`; **project** is JSON `.osp` (usable as API template via load). |
 | **Kdenlive** | `.kdenlivetitle` in user `titles/` folder; **template titles** with `%s` placeholder; optional KDE Store download (online). |
 
-These are closer to ClipCraft’s constraints: **file-based**, **offline**, **no proprietary MOGRT**.
+These are closer to RenderEdit Studio’s constraints: **file-based**, **offline**, **no proprietary MOGRT**.
 
 ---
 
@@ -130,7 +130,7 @@ Avoid calling the HTML mockup a “UI template”—FEATURES.md uses “full tem
 
 ## 5. File formats
 
-### 5.1 ClipCraft project baseline (prerequisite)
+### 5.1 RenderEdit Studio project baseline (prerequisite)
 
 BUILDSET **S5** / V1.2 targets **`.oseproj`** (JSON): bin references, sequence, trims, **paths to media**, not embedded video blobs.
 
@@ -181,7 +181,7 @@ My_Vlog_Starter.clipcraft-template/
 | Source | Path |
 |--------|------|
 | Shipped with app | `$RESOURCE/templates/` (read-only) |
-| User-installed | OS app data: `ClipCraft/templates/` |
+| User-installed | OS app data: `RenderEdit Studio/templates/` |
 | Developer / power user | Import folder or `.clipcraft-template` zip |
 
 ### 5.3 Proposed: title / motion preset (`.clipcraft-title`)
@@ -292,7 +292,7 @@ Index built at compile time or checked in; CI validates every template opens and
 
 ### 7.4 Third-party template ecosystems
 
-Selling or importing Envato/Motion Array/Adobe Stock MOGRTs is **out of scope** for the OSS core; users may use those tools externally and import plain media into ClipCraft.
+Selling or importing Envato/Motion Array/Adobe Stock MOGRTs is **out of scope** for the OSS core; users may use those tools externally and import plain media into RenderEdit Studio.
 
 ---
 
@@ -335,7 +335,7 @@ Aligned with [BUILDSET.md](../BUILDSET.md) and [FEATURES.md](../FEATURES.md):
 
 ## 10. References
 
-- ClipCraft UI: [mockup-source.html](../images/mockup-source.html), [FEATURES.md](../FEATURES.md) § UI mockup chrome  
+- RenderEdit Studio UI: [mockup-source.html](../images/mockup-source.html), [FEATURES.md](../FEATURES.md) § UI mockup chrome  
 - Adobe: [Motion Graphics templates (.mogrt)](https://helpx.adobe.com/premiere-pro/using/motion-graphics-templates.html)  
 - Blackmagic: [Fusion Reference Manual — Templates / title macros](https://documents.blackmagicdesign.com/UserManuals/Fusion18_Manual.pdf)  
 - CapCut: [Use and export templates](https://www.capcut.com/help/use-and-export-templates-in-capcut) (platform limitations)  

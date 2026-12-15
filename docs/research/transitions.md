@@ -11,7 +11,7 @@
 
 ## 1. Summary
 
-ClipCraft V1.14 ships **one** transition type on V1: **cross dissolve** (video + matched audio crossfade), default **12 frames**, duration adjustable on the timeline. Export uses FFmpeg **`xfade`** (video) and **`acrossfade`** (audio). Wipes, dips, and a transition library are **out of scope** for V1.14 but documented here so V2 / post–V1.20 work does not fight the first data model.
+RenderEdit Studio V1.14 ships **one** transition type on V1: **cross dissolve** (video + matched audio crossfade), default **12 frames**, duration adjustable on the timeline. Export uses FFmpeg **`xfade`** (video) and **`acrossfade`** (audio). Wipes, dips, and a transition library are **out of scope** for V1.14 but documented here so V2 / post–V1.20 work does not fight the first data model.
 
 Today’s export path (**per-clip segments → `concat` demuxer → copy/remux**) has **no overlap** between clips. Any dissolve requires **re-timing**: the tail of clip *A* and the head of clip *B* must be decoded **concurrently** for `duration` seconds. That is the main engineering shift for `B-1.14-02`.
 
@@ -40,11 +40,11 @@ Today’s export path (**per-clip segments → `concat` demuxer → copy/remux**
 
 ## 3. Timeline UX — Premiere Pro vs DaVinci Resolve
 
-ClipCraft mockup already shows a **“Fade”** block straddling a cut (`docs/images/mockup-source.html`). V1.14 should feel familiar to both references without adopting their full libraries.
+RenderEdit Studio mockup already shows a **“Fade”** block straddling a cut (`docs/images/mockup-source.html`). V1.14 should feel familiar to both references without adopting their full libraries.
 
 ### 3.1 Adobe Premiere Pro (simplified mental model)
 
-| Aspect | Behavior | ClipCraft takeaway |
+| Aspect | Behavior | RenderEdit Studio takeaway |
 |--------|----------|-------------------|
 | Placement | Drag **Video Transitions → Dissolve → Cross Dissolve** onto **edit point** between adjacent clips | **Transitions** tab + “Add crossfade” on selected cut (`B-1.14-03`) |
 | Default length | Preference-based (often ~1 s); red bar between clips | **12 frames** at **sequence fps** (`FEATURES.md`; fps from V1.13) |
@@ -56,7 +56,7 @@ Premiere keeps transitions as **objects on the edit**, not inside either clip �
 
 ### 3.2 DaVinci Resolve (Edit page)
 
-| Aspect | Behavior | ClipCraft takeaway |
+| Aspect | Behavior | RenderEdit Studio takeaway |
 |--------|----------|-------------------|
 | Placement | **Effects** → Video Transitions → drag to **center handle** on cut | Same as mockup center-weighted block |
 | Duration | Inspector + drag handles on timeline | Inspector numeric field can follow in V1.14+ polish |
@@ -65,7 +65,7 @@ Premiere keeps transitions as **objects on the edit**, not inside either clip �
 
 Resolve’s **transition centered on the cut** matches the mockup width ~ overlap region. Avoid Resolve’s multi-page workflow; keep everything on the main Edit timeline.
 
-### 3.3 ClipCraft UX decisions (recommended)
+### 3.3 RenderEdit Studio UX decisions (recommended)
 
 1. **One transition per adjacent pair** on V1 (no stacked transitions).
 2. **Selection:** clicking the fade block selects the transition; inspector shows duration (frames + seconds).

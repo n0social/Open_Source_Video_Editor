@@ -15,7 +15,7 @@
 
 ## Manual / UI verification (cloud VM)
 
-Environment: `DISPLAY=:1`, `npm run tauri dev`, window title **ClipCraft**.
+Environment: `DISPLAY=:1`, `npm run tauri dev`, window title **RenderEdit Studio**.
 
 | Journey | Result | Notes |
 |---------|--------|-------|
@@ -38,7 +38,7 @@ Environment: `DISPLAY=:1`, `npm run tauri dev`, window title **ClipCraft**.
 | Merge / CI | — | — | N/A (PR #25 merged) |
 | Blockers | None identified on mvp after merge | — | — |
 | Import UX | Sample cards in empty bin are decorative only (no click-to-import) | P3 | Open |
-| Branding | Top bar shows “Video Editor”; window/title is ClipCraft | P3 | Open |
+| Branding | Top bar shows “Video Editor”; window/title is RenderEdit Studio | P3 | Open |
 | Test coverage | No automated FE/E2E; cloud agent cannot fully script Tauri native dialogs | P2 | Open (process) |
 | Export | Unit tests cover `Balanced` + concat fallback; High/Compact not separate tests | P3 | Open |
 | V1.1+ stubs | Timeline tools (crop, ripple, text, link), Templates tab, inspector stubs | P3 | Expected / queued in BUILD_QUEUE |

@@ -3,7 +3,7 @@
 **Branch:** `cursor/research-transitions-difficulty-8a33`  
 **Status:** Research only (no implementation)  
 **Last updated:** 2026-12-14  
-**Baseline:** `origin/cursor/wave3-integration-8a33` (RenderEdit Studio / ClipCraft — Tauri + React + bundled FFmpeg)  
+**Baseline:** `origin/cursor/wave3-integration-8a33` (RenderEdit Studio — Tauri + React + bundled FFmpeg)  
 **Audience:** Coordinator (Sky), Agent-Transitions, export (S6), timeline UI (S2/S9), playback (S4)
 
 **Companion docs:** [`transitions.md`](./transitions.md) · [`EFFECTS_DIFFICULTY_ASSESSMENT.md`](./EFFECTS_DIFFICULTY_ASSESSMENT.md) (transition rows in effects pack) · [`FEATURES.md`](../FEATURES.md) · [`BUILDSET.md`](../BUILDSET.md) · [`CLIP_SCHEMA.md`](../../clipcraft/src/CLIP_SCHEMA.md)

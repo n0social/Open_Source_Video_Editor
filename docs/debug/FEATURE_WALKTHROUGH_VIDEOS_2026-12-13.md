@@ -1,6 +1,6 @@
 # Feature walkthrough debug videos (2026-12-13)
 
-Per-feature screen recordings of the ClipCraft MVP shell and wired editor flows. Captured with `npm run tauri dev` running in tmux (`clipcraft-tauri-dev`) against `cursor/clipcraft-mvp-8a33`, sample media generated at `clipcraft/public/sample-walkthrough.mp4` (`ffmpeg` testsrc + sine), and the desktop UI driven while recording via `RecordScreen`.
+Per-feature screen recordings of the RenderEdit Studio MVP shell and wired editor flows. Captured with `npm run tauri dev` running in tmux (`clipcraft-tauri-dev`) against `cursor/clipcraft-mvp-8a33`, sample media generated at `clipcraft/public/sample-walkthrough.mp4` (`ffmpeg` testsrc + sine), and the desktop UI driven while recording via `RecordScreen`.
 
 Artifacts are stored on the agent VM at:
 

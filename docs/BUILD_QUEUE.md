@@ -1,4 +1,4 @@
-# ClipCraft / RenderEdit Studio build queue (coordinator)
+# RenderEdit Studio build queue (coordinator)
 
 **Product:** RenderEdit Studio (rebrand — see [`RENDEREDIT_REBRAND.md`](./RENDEREDIT_REBRAND.md))  
 **Integration branch:** `cursor/clipcraft-mvp-8a33`  

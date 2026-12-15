@@ -4,7 +4,7 @@
 **App version:** `0.20.0` (MVP slice through feature roadmap **V1.19**)  
 **Suggested Git tag:** `v0.20.0-mvp` or `v0.20.0`
 
-RenderEdit Studio is the user-facing name for the ClipCraft codebase (`clipcraft/` crate id unchanged).
+RenderEdit Studio is the product name; the codebase lives under `clipcraft/` (crate id unchanged). “ClipCraft” is a deprecated codename.
 
 ## What ships in this slice
 
@@ -39,7 +39,7 @@ git tag -a v0.20.0-mvp -m "RenderEdit Studio MVP — V1.0–V1.19 + V1.20 ship p
 git push origin v0.20.0-mvp
 ```
 
-Then watch **ClipCraft Release** for draft artifacts. Publish after [`V120_SMOKE_CHECKLIST.md`](./debug/V120_SMOKE_CHECKLIST.md) passes on one platform.
+Then watch **RenderEdit Studio Release** for draft artifacts. Publish after [`V120_SMOKE_CHECKLIST.md`](./debug/V120_SMOKE_CHECKLIST.md) passes on one platform.
 
 ## CHANGELOG excerpt
 
