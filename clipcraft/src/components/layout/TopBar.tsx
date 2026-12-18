@@ -248,6 +248,17 @@ export const TopBar = forwardRef<HTMLButtonElement, TopBarProps>(function TopBar
         ) : null}
       </div>
       <div className="top-bar__actions">
+        {onSaveProject ? (
+          <button
+            type="button"
+            className="btn"
+            onClick={onSaveProject}
+            title="Save the project (.prj). This does not export a video."
+            aria-label="Save project"
+          >
+            Save
+          </button>
+        ) : null}
         <button
           ref={exportButtonRef}
           type="button"

@@ -988,8 +988,29 @@ pub fn ensure_audio_peaks(source_path: &str, cache_dir: &Path) -> Result<Vec<f32
   Ok(peaks)
 }
 
+fn probe_failure_detail(stderr: &str) -> String {
+  let lines: Vec<&str> = stderr
+    .lines()
+    .map(str::trim)
+    .filter(|line| !line.is_empty())
+    .filter(|line| !line.contains("no version information available"))
+    .filter(|line| !line.starts_with("libEGL"))
+    .collect();
+  if lines.is_empty() {
+    "the file could not be read. Choose a video or audio file.".into()
+  } else {
+    lines.join(" ")
+  }
+}
+
 pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
   let input = std::path::Path::new(path);
+  if input.is_dir() {
+    return Err("Choose a media file, not a folder.".into());
+  }
+  if !input.exists() {
+    return Err(format!("File not found: {path}"));
+  }
   let input_arg = std::fs::canonicalize(input)
     .unwrap_or_else(|_| input.to_path_buf())
     .to_string_lossy()
@@ -1010,12 +1031,7 @@ pub fn probe_media(path: &str) -> Result<MediaProbe, String> {
 
   if !output.status.success() {
     let stderr = String::from_utf8_lossy(&output.stderr);
-    let hint = if stderr.trim().is_empty() {
-      " Check that the file exists and bundled FFmpeg (ffprobe) is intact."
-    } else {
-      ""
-    };
-    return Err(format!("ffprobe failed:{hint} {stderr}"));
+    return Err(format!("Could not read media: {}", probe_failure_detail(&stderr)));
   }
 
   let json: serde_json::Value = serde_json::from_slice(&output.stdout)

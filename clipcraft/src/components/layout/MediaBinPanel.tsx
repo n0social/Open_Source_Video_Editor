@@ -1,14 +1,6 @@
 import { useState } from "react";
 import type { MediaAsset } from "../../types";
 
-const PLACEHOLDER_ITEMS = [
-  { id: "placeholder-beach", name: "Beach_01.mp4", kind: "video" as const },
-  { id: "placeholder-tropical", name: "Tropical_View.mp4", kind: "video" as const },
-  { id: "placeholder-surfing", name: "Surfing.mp4", kind: "video" as const },
-  { id: "placeholder-promo", name: "Promo_Sting.mov", kind: "video" as const },
-  { id: "placeholder-music", name: "Background_Music.mp3", kind: "audio" as const },
-];
-
 export type MediaBinPanelProps = {
   assets?: MediaAsset[];
   selectedAssetId?: string | null;
@@ -53,13 +45,7 @@ export function MediaBinPanel({
       kind: a.hasVideo ? ("video" as const) : ("audio" as const),
     }));
 
-  const showPlaceholders = !hasImportedAssets;
-  const placeholderItems = showPlaceholders
-    ? PLACEHOLDER_ITEMS.filter(
-        (p) => !query || p.name.toLowerCase().includes(query.toLowerCase()),
-      )
-    : [];
-  const items = showPlaceholders ? placeholderItems : imported;
+  const items = imported;
 
   return (
     <aside className="media-bin" aria-label="Project media">
@@ -101,15 +87,16 @@ export function MediaBinPanel({
           </span>
         )}
       </div>
-      {showPlaceholders && placeholderItems.length > 0 && (
-        <p className="media-bin__samples-label muted small">Samples</p>
-      )}
       <div className="media-bin__grid" role="list">
-        {items.length === 0 && hasImportedAssets ? (
-          <p className="media-bin__empty muted small">No media matches your search.</p>
+        {items.length === 0 ? (
+          <p className="media-bin__empty muted small">
+            {hasImportedAssets
+              ? "No media matches your search."
+              : "No media yet. Use + to import a video."}
+          </p>
         ) : (
           items.map((item) => {
-            const selectable = !showPlaceholders && !!onSelectAsset;
+            const selectable = !!onSelectAsset;
             const selected = selectable && selectedAssetId === item.id;
             const offline = selectable && offlineSet.has(item.id);
             const draggable = selectable && draggableSet.has(item.id) && !offline;
@@ -117,17 +104,15 @@ export function MediaBinPanel({
               <button
                 key={item.id}
                 type="button"
-                className={`media-card ${showPlaceholders ? "media-card--placeholder" : ""} ${selected ? "media-card--selected" : ""} ${draggable ? "media-card--draggable" : ""} ${offline ? "media-card--offline" : ""}`}
+                className={`media-card ${selected ? "media-card--selected" : ""} ${draggable ? "media-card--draggable" : ""} ${offline ? "media-card--offline" : ""}`}
                 role="listitem"
                 disabled={!selectable}
                 aria-pressed={selectable ? selected : undefined}
                 draggable={draggable}
                 title={
-                  selectable
-                    ? offline
-                      ? `${item.name} — offline (file missing). Relink or remove from timeline.`
-                      : `${item.name} — click to load source monitor`
-                    : item.name
+                  offline
+                    ? `${item.name} — offline (file missing). Relink or remove from timeline.`
+                    : `${item.name} — click to load source monitor`
                 }
                 onDoubleClick={() => {
                   if (selectable) onSelectAsset?.(item.id);

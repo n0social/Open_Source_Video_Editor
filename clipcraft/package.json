@@ -2,7 +2,7 @@
   "name": "clipcraft",
   "private": true,
   "description": "RenderEdit Studio — offline desktop video editor (Tauri)",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
