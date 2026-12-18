@@ -1178,10 +1178,12 @@ export default function App() {
   const importDialogRef = useRef<HTMLDivElement>(null);
   const importCancelRef = useRef<HTMLButtonElement>(null);
 
+  const importChooseRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!exportDialogOpen && !importDialogOpen && !shortcutOverlayOpen) return;
     const dialogEl = exportDialogOpen ? exportDialogRef.current : importDialogRef.current;
-    const focusEl = exportDialogOpen ? exportCancelRef.current : importCancelRef.current;
+    const focusEl = exportDialogOpen ? exportCancelRef.current : importChooseRef.current;
     focusEl?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -1392,7 +1394,16 @@ export default function App() {
           programIsPlaying: state.isPlaying,
           sourceIsPlaying: state.sourceIsPlaying,
           blockForModal:
-            exportDialogOpen || importDialogOpen || shortcutOverlayOpen || appPhase === "welcome",
+            exportDialogOpen ||
+            importDialogOpen ||
+            shortcutOverlayOpen ||
+            settingsDialogOpen ||
+            aboutDialogOpen ||
+            unsavedDialogOpen ||
+            saveBeforeExportOpen ||
+            relinkDialogOpen ||
+            recoveryDialogOpen ||
+            appPhase === "welcome",
         },
         shortcutActions,
       );
@@ -1403,6 +1414,12 @@ export default function App() {
     duration,
     exportDialogOpen,
     importDialogOpen,
+    settingsDialogOpen,
+    aboutDialogOpen,
+    unsavedDialogOpen,
+    saveBeforeExportOpen,
+    relinkDialogOpen,
+    recoveryDialogOpen,
     shortcutActions,
     shortcutOverlayOpen,
     sourceAsset,
@@ -1880,7 +1897,7 @@ export default function App() {
               Export video
             </h2>
             <p id="export-dialog-desc" className="muted small">
-              Exports an MP4 video file. Use <strong>Save project</strong> in the project menu to keep your timeline
+              Exports an MP4 video file. Use <strong>Save</strong> in the title bar (or the .prj menu) to keep your timeline
               as a <code>.prj</code> file.
             </p>
             <p className="muted small">
@@ -1991,7 +2008,12 @@ export default function App() {
               >
                 Cancel
               </button>
-              <button type="button" className="btn btn--export" onClick={confirmImport}>
+              <button
+                ref={importChooseRef}
+                type="button"
+                className="btn btn--export"
+                onClick={confirmImport}
+              >
                 Choose files…
               </button>
             </div>

@@ -329,7 +329,11 @@ export function ProgramMonitor({
     if (!isPlaying || playbackRate <= 0) return;
 
     let raf = 0;
-    const loop = () => {
+    let lastNow = performance.now();
+    let endFired = false;
+    const loop = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
+      lastNow = now;
       const currentBlend = transitionBlendRef.current;
       const driveVideo = currentBlend ? outgoingVideoRef.current : videoRef.current;
       const driveActive = currentBlend
@@ -339,7 +343,36 @@ export function ProgramMonitor({
             sourceTime: currentBlend.outgoing.sourceTime,
           }
         : context;
-      if (!driveVideo || !driveActive || isTextClip(driveActive.clip)) return;
+
+      const mediaLive =
+        !!driveVideo &&
+        !!driveActive &&
+        !isTextClip(driveActive.clip) &&
+        driveVideo.error == null &&
+        driveVideo.readyState >= 2 &&
+        !driveVideo.paused &&
+        !driveVideo.ended;
+
+      if (driveActive && !mediaLive) {
+        const next = playheadRef.current + dt * playbackRate;
+        if (next >= duration - 1e-3) {
+          onProgramAdvanceRef.current?.(duration);
+          if (!endFired) {
+            endFired = true;
+            onTogglePlay();
+          }
+        } else {
+          endFired = false;
+          onProgramAdvanceRef.current?.(next);
+        }
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+
+      if (!driveVideo || !driveActive || isTextClip(driveActive.clip)) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
 
       const { clip, timelineOffset } = driveActive;
       const trimEnd = clip.trimOut;
@@ -365,7 +398,7 @@ export function ProgramMonitor({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, context, playbackRate, transitionBlend]);
+  }, [isPlaying, context, playbackRate, transitionBlend, duration, onTogglePlay]);
 
   const hasPicture =
     transitionBlend != null || context != null || overlayContext != null;

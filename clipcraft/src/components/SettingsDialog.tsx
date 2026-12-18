@@ -146,8 +146,8 @@ export function SettingsDialog({
             Match source frame rate on export (recommended for phone / 29.97 fps footage)
           </label>
           <p className="muted small settings-dialog__hint">
-            When on, each clip keeps its probed fps when possible. Turn off to force the sequence
-            frame rate ({`Project → Sequence`} fps) for every clip.
+            When on, each clip keeps its own frame rate when the file reports one. Turn off to force the
+            sequence frame rate for every clip.
           </p>
           {isTauri() && lastExportPath ? (
             <p className="muted small settings-dialog__hint" title={lastExportPath}>
